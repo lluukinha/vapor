@@ -6,6 +6,8 @@
   "scripts": {
     "electron:build": "tsc",
     "electron:start": "npm run electron:build && electron .",
+    "build": "tsc",
+    "start": "npm run electron:build && electron .",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "author": "Lucas D.S.",
