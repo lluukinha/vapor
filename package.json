@@ -2,13 +2,19 @@
   "name": "vapor",
   "version": "1.0.0",
   "description": "Vapor IPTV",
-  "main": "index.js",
+  "main": "dist-electron/main.js",
   "scripts": {
+    "electron:build": "tsc",
+    "electron:start": "npm run electron:build && electron .",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
-  "author": "",
+  "author": "Lucas D.S.",
   "license": "ISC",
   "devDependencies": {
-    "electron": "^39.2.7"
+    "@types/electron": "^1.6.12",
+    "@types/node": "^25.0.1",
+    "electron": "^39.2.7",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
   }
 }
