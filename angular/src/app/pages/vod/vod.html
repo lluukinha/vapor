@@ -2,7 +2,7 @@
   <div class="flex w-2/4">
     <div class="w-80 overflow-auto">
       <div
-        *ngFor="let cat of liveCategories$ | async"
+        *ngFor="let cat of filteredCategories$ | async"
         class="category py-1 px-1"
         (click)="openCategory(cat)"
       >
@@ -24,7 +24,7 @@
 
   </div>
 
-  <div class="w-2/4">
+  <div class="w-2/4 flex flex-col">
     <app-player
       [channel]="selectedChannel"
       [isVod]="true"
@@ -32,5 +32,6 @@
     />
 
     <button (click)="goHome()">voltar</button>
+    <input type="search" name="search" [ngModel]="filter$ | async" placeholder="buscar" (ngModelChange)="filter$.next($event)" />
   </div>
 </div>

@@ -55,6 +55,6 @@ export class ElectronService {
   private toCategories(groups: Record<string, IChannel[]>): ChannelCategory[] {
       return Object.entries(groups)
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([name, channels]) => ({ name, channels }));
+        .map(([name, channels]) => ({ name, channels: channels.sort((a, b) => a.name.localeCompare(b.name)) }));
     }
 }
