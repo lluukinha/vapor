@@ -25,7 +25,8 @@ function createWindow() {
     win.loadURL('http://localhost:4200');
   } else {
     win.loadFile(
-      path.join(__dirname, '../renderer/index.html')
+      // path.join(__dirname, '../renderer/index.html')
+      path.join(process.resourcesPath, 'app.asar', 'renderer', 'browser', 'index.csr.html')
     );
   }
 }
@@ -54,6 +55,24 @@ ipcMain.handle('load-session', async () => {
   return JSON.parse(content);
 });
 
+export function getFfmpegPath() {
+  const isDev = !app.isPackaged;
+
+  if (process.platform === 'darwin') {
+    return isDev
+      ? path.join(process.cwd(), 'resources', 'ffmpeg-mac', 'ffmpeg')
+      : path.join(process.resourcesPath, 'ffmpeg-mac', 'ffmpeg');
+  }
+
+  if (process.platform === 'win32') {
+    return isDev
+      ? path.join(process.cwd(), 'resources', 'ffmpeg-win', 'ffmpeg.exe')
+      : path.join(process.resourcesPath, 'ffmpeg-win', 'ffmpeg.exe');
+  }
+
+  throw new Error('Unsupported platform');
+}
+
 // 🔥 PROXY IPTV VIA FFMPEG
 const server = http.createServer((req, res) => {
   if (!req.url?.startsWith('/stream')) {
@@ -70,13 +89,7 @@ const server = http.createServer((req, res) => {
   }
 
   console.log('🎬 Iniciando FFmpeg para:', target);
-  const ffmpegPath = path.join(
-    process.resourcesPath,
-    'ffmpeg',
-    process.platform === 'win32' ? 'ffmpeg-win/bin/ffmpeg.exe' :
-    process.platform === 'darwin' ? 'ffmpeg-mac/ffmpeg' :
-    'linux/ffmpeg'
-  );
+  const ffmpegPath = getFfmpegPath();
 
   const ffmpeg = spawn(ffmpegPath, [
   '-loglevel', 'error',

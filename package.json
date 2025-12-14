@@ -13,14 +13,18 @@
     "files": [
       "dist-electron/**/*",
       "renderer/**/*"
-    ]
-  },
-  "extraResources": [
+    ],
+    "extraResources": [
     {
-      "from": "resources",
-      "to": "ffmpeg"
+      "from": "resources/ffmpeg-mac",
+      "to": "ffmpeg-mac"
+    },
+    {
+      "from": "resources/ffmpeg-win",
+      "to": "ffmpeg-win"
     }
-  ],
+  ]
+  },
   "scripts": {
     "electron:build": "tsc",
     "electron:start": "npm run electron:build && electron .",
@@ -28,6 +32,10 @@
     "start": "npm run electron:build && electron .",
     "dist:win": "npm run build && electron-builder --win",
     "dist:linux": "npm run build && electron-builder --linux",
+    "dist:mac": "npm run build && electron-builder --mac",
+    "build:angular": "cd angular && npx ng build",
+    "copy:renderer": "node scripts/copy-renderer.js",
+    "build:renderer": "npm run build:angular && npm run copy:renderer",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "author": "Lucas D.S.",
