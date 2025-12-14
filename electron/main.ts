@@ -10,9 +10,13 @@ function createWindow() {
   const win = new BrowserWindow({
     width: 1280,
     height: 720, // 16:9
-    resizable: false,
-    maximizable: false,
-    fullscreenable: false,
+    minWidth: 1280,
+    minHeight: 720,
+    resizable: true,
+    maximizable: true,
+    fullscreenable: true,
+    titleBarStyle: 'hidden',
+    title: 'Vapor IPTV',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true

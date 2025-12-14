@@ -1,35 +1,51 @@
 <div class="flex justify-between h-full overflow-hidden">
   <div class="flex">
     <div class="w-80 overflow-auto">
-      <div
-        *ngFor="let cat of liveCategories$ | async"
-        class="category py-1 px-1"
-        (click)="openCategory(cat)"
-      >
-        {{ cat.name }} ({{ cat.channels.length }})
+      <div class="relative flex flex-col rounded-lg shadow-sm">
+        <nav class="flex flex-col gap-1 p-1.5">
+          <div
+            role="button"
+            class="text-slate-300 flex w-full items-center rounded-md p-3 transition-all hover:bg-slate-100 focus:bg-slate-100 active:bg-slate-100 select-none"
+            [class.bg-slate-100]="selectedCategory?.name === cat.name"
+            [class.text-slate-900]="selectedCategory?.name === cat.name"
+            *ngFor="let cat of liveCategories$ | async"
+            (click)="openCategory(cat)"
+          >
+            {{ cat.name }} ({{ cat.channels.length }})
+          </div>
+        </nav>
       </div>
     </div>
 
   <div class="w-80 overflow-auto">
-    <div
-      *ngIf="selectedCategory"
-      class="channel py-1 px-1"
-    >
-      <h3>{{ selectedCategory.name }}</h3>
-      <div *ngFor="let channel of selectedCategory.channels" (click)="selectChannel(channel)">
-        {{ channel.name }}
-      </div>
+    <div class="relative flex flex-col rounded-lg shadow-sm" *ngIf="selectedCategory">
+      <nav class="flex flex-col gap-1 p-1.5">
+        <div
+          role="button"
+          class="text-slate-300 flex w-full items-center rounded-md p-3 transition-all hover:bg-slate-100 focus:bg-slate-100 active:bg-slate-100 select-none"
+          [class.bg-slate-100]="selectedChannel?.name === channel.name"
+          [class.text-slate-900]="selectedChannel?.name === channel.name"
+          *ngFor="let channel of selectedCategory.channels"
+          (click)="selectChannel(channel)"
+        >
+          {{ channel.name }}
+        </div>
+      </nav>
     </div>
   </div>
 
   </div>
 
-  <div>
-    <app-player
-      [channel]="selectedChannel"
-      *ngIf="selectedChannel"
-    />
+  <div class="w-2/4">
+    <div class="player bg-black h-80">
+      <app-player
+        class="w-full h-full"
+        [channel]="selectedChannel"
+        *ngIf="selectedChannel"
+      />
 
-    <div (click)="goHome()">voltar</div>
+    </div>
+
+    <button class="absolute bottom-4 right-4" (click)="goHome()">voltar</button>
   </div>
 </div>
