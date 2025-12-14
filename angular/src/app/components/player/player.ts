@@ -26,13 +26,13 @@ export class PlayerComponent {
     console.log('▶️ Tocando via proxy:', this._playerUrl);
 
     const proxyUrl = `http://localhost:3333/stream?url=${encodeURIComponent(url)}`;
-    const sourceUrl = this.isVod ? url : proxyUrl;
+    const sourceUrl = proxyUrl;
 
     video.src = sourceUrl;
     video.muted = true;
     video.autoplay = true;
     video.playsInline = true;
-    video.controls = this.isVod;
+    video.controls = true;
 
     video.load();
 
