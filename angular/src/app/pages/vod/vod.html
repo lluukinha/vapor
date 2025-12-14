@@ -1,0 +1,36 @@
+<div class="flex justify-between h-full overflow-hidden">
+  <div class="flex w-2/4">
+    <div class="w-80 overflow-auto">
+      <div
+        *ngFor="let cat of liveCategories$ | async"
+        class="category py-1 px-1"
+        (click)="openCategory(cat)"
+      >
+        {{ cat.name }} ({{ cat.channels.length }})
+      </div>
+    </div>
+
+  <div class="w-80 overflow-auto">
+    <div
+      *ngIf="selectedCategory"
+      class="channel py-1 px-1"
+    >
+      <h3>{{ selectedCategory.name }}</h3>
+      <div *ngFor="let channel of selectedCategory.channels" (click)="selectChannel(channel)">
+        {{ channel.name }}
+      </div>
+    </div>
+  </div>
+
+  </div>
+
+  <div class="w-2/4">
+    <app-player
+      [channel]="selectedChannel"
+      [isVod]="true"
+      *ngIf="selectedChannel"
+    />
+
+    <button (click)="goHome()">voltar</button>
+  </div>
+</div>

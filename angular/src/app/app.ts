@@ -1,6 +1,7 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { ElectronService } from './services/electron.service';
+import { firstValueFrom } from 'rxjs';
 
 @Component({
   selector: 'app-root',
@@ -14,11 +15,13 @@ export class App implements OnInit {
   private readonly _router = inject(Router);
 
   async ngOnInit() {
-    const session = await this._electron.loadSession();
+    await this._electron.loadSession();
 
-    if (session) {
+    const hasSession = await firstValueFrom(this._electron.hasSession$);
+
+    if (hasSession) {
       console.log('📦 Sessão encontrada');
-      this._router.navigateByUrl('/channels');
+      this._router.navigateByUrl('/home');
     } else {
       console.log('🔐 Nenhuma sessão');
       this._router.navigateByUrl('/login');

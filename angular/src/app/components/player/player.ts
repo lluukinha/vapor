@@ -19,16 +19,20 @@ export class PlayerComponent {
     this.play(v.url);
   };
 
+  @Input() isVod: boolean = false;
+
   play(url: string) {
-    const proxiedUrl = `http://localhost:3333/stream?url=${encodeURIComponent(url)}`;
     const video = this.videoRef.nativeElement;
     console.log('▶️ Tocando via proxy:', this._playerUrl);
 
-    video.src = proxiedUrl;
+    const proxyUrl = `http://localhost:3333/stream?url=${encodeURIComponent(url)}`;
+    const sourceUrl = this.isVod ? url : proxyUrl;
+
+    video.src = sourceUrl;
     video.muted = true;
     video.autoplay = true;
     video.playsInline = true;
-    video.controls = true;
+    video.controls = this.isVod;
 
     video.load();
 
@@ -48,8 +52,16 @@ export class PlayerComponent {
       console.error('❌ video error', video.error);
     });
 
-    video.play().catch(err => {
+    video.play()
+      .then(() => {
+        // 🔊 libera áudio logo após iniciar
+        video.muted = false;
+      })
+    .catch(err => {
       console.error('❌ play() failed', err);
+      video.src = proxyUrl;
+      video.load();
+      video.play().catch(console.error);
     });
   }
 

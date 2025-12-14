@@ -1,14 +1,14 @@
-<div class="flex justify-between h-screen overflow-hidden">
+<div class="flex justify-between h-full overflow-hidden">
   <div class="flex">
     <div class="w-80 overflow-auto">
-    <div
-      *ngFor="let cat of liveCategories$ | async"
-      class="category py-1 px-1"
-      (click)="openCategory(cat)"
-    >
-      {{ cat.name }} ({{ cat.channels.length }})
+      <div
+        *ngFor="let cat of liveCategories$ | async"
+        class="category py-1 px-1"
+        (click)="openCategory(cat)"
+      >
+        {{ cat.name }} ({{ cat.channels.length }})
+      </div>
     </div>
-  </div>
 
   <div class="w-80 overflow-auto">
     <div
@@ -29,5 +29,7 @@
       [channel]="selectedChannel"
       *ngIf="selectedChannel"
     />
+
+    <div (click)="goHome()">voltar</div>
   </div>
 </div>

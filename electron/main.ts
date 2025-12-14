@@ -70,7 +70,9 @@ export function getFfmpegPath() {
       : path.join(process.resourcesPath, 'ffmpeg-win', 'ffmpeg.exe');
   }
 
-  throw new Error('Unsupported platform');
+  return "ffmpeg";
+
+  // throw new Error('Unsupported platform');
 }
 
 // 🔥 PROXY IPTV VIA FFMPEG

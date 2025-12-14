@@ -4,6 +4,7 @@ import { BehaviorSubject, filter, map } from 'rxjs';
 import { ChannelCategory, IChannel, ParsedPlaylist } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { PlayerComponent } from '../../components/player/player';
+import { Router } from '@angular/router';
 
 @Component({
   standalone: true,
@@ -14,36 +15,12 @@ import { PlayerComponent } from '../../components/player/player';
 })
 export class ChannelsComponent {
   private _electron = inject(ElectronService);
+  private _router = inject(Router);
 
-  private _channelGroups$ = new BehaviorSubject<ParsedPlaylist | null>(null);
-
-  public liveCategories$ = this._channelGroups$
-    .pipe(
-      filter(v => !!v),
-      map(channelGroups => this.toCategories(channelGroups!.live))
-    );
-
-  public vodCategories$ = this._channelGroups$
-    .pipe(
-      filter(v => !!v),
-      map(channelGroups => this.toCategories(channelGroups!.vod))
-    );
+  public liveCategories$ = this._electron.liveCategories$;
 
   public selectedCategory?: ChannelCategory;
   public selectedChannel?: IChannel;
-
-  async ngAfterViewInit() {
-    const session = await this._electron.loadSession();
-
-    if (!session?.channels) {
-      console.error('Nenhum canal encontrado');
-      return;
-    }
-
-    console.log({ session: session.channels });
-
-    this._channelGroups$.next(session.channels);
-  }
 
   openCategory(category: ChannelCategory) {
     this.selectedCategory = category;
@@ -53,9 +30,7 @@ export class ChannelsComponent {
     this.selectedChannel = channel;
   }
 
-  private toCategories(groups: Record<string, IChannel[]>): ChannelCategory[] {
-    return Object.entries(groups)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([name, channels]) => ({ name, channels }));
+  goHome() {
+    this._router.navigateByUrl('home');
   }
 }
