@@ -70,8 +70,15 @@ const server = http.createServer((req, res) => {
   }
 
   console.log('🎬 Iniciando FFmpeg para:', target);
+  const ffmpegPath = path.join(
+    process.resourcesPath,
+    'ffmpeg',
+    process.platform === 'win32' ? 'ffmpeg-win/bin/ffmpeg.exe' :
+    process.platform === 'darwin' ? 'ffmpeg-mac/ffmpeg' :
+    'linux/ffmpeg'
+  );
 
-  const ffmpeg = spawn('ffmpeg', [
+  const ffmpeg = spawn(ffmpegPath, [
   '-loglevel', 'error',
 
   // IPTV costuma cair, isso mantém vivo
