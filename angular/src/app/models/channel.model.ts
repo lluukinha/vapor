@@ -6,21 +6,34 @@ export interface IChannel {
   group: string;
   url: string;
   type: MediaTypeEnum;
+  episode?: number;
 }
 
-type ChannelGroups = Record<string, IChannel[]>;
+export type ChannelGroups = Record<string, IChannel[]>;
 
 export interface ParsedPlaylist {
   live: ChannelGroups;
   vod: ChannelGroups;
+  series: ChannelGroups;
 }
 
 export enum MediaTypeEnum {
   LIVE = "live",
-  VOD = "vod"
+  VOD = "vod",
+  SERIES = "series"
 }
 
 export interface ChannelCategory {
   name: string;
   channels: IChannel[];
+}
+
+export interface ISeriesSeason {
+  season: number;
+  episodes: IChannel[];
+}
+
+export interface ISeriesShow {
+  name: string;
+  seasons: ISeriesSeason[];
 }

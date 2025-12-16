@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { ISession } from '../models/session.model';
 import { BehaviorSubject, filter, map } from 'rxjs';
-import { ChannelCategory, IChannel } from '../models/channel.model';
+import { ChannelCategory, ChannelGroups, IChannel, ISeriesShow } from '../models/channel.model';
 
 @Injectable({ providedIn: 'root' })
 export class ElectronService {
@@ -21,6 +21,12 @@ export class ElectronService {
     .pipe(
       filter(v => !!v),
       map(channelGroups => this.toCategories(channelGroups!.vod))
+    );
+
+  public seriesCategories$ = this._channelGroups$
+    .pipe(
+      filter(v => !!v),
+      map(channelGroups => this.groupSeries(channelGroups!.series))
     );
 
   fetchText(url: string): Promise<string> {
@@ -53,8 +59,64 @@ export class ElectronService {
   }
 
   private toCategories(groups: Record<string, IChannel[]>): ChannelCategory[] {
-      return Object.entries(groups)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([name, channels]) => ({ name, channels: channels.sort((a, b) => a.name.localeCompare(b.name)) }));
-    }
+    return Object.entries(groups)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, channels]) => ({ name, channels: channels.sort((a, b) => a.name.localeCompare(b.name)) }));
+  }
+
+  private parseSeriesInfo(name: string): { show: string; season: number; episode: number; } | null {
+    const match =
+      name.match(/(.+?)\s*[Ss](\d{1,2})[Ee](\d{1,2})/) ||
+      name.match(/(.+?)\s*(\d{1,2})x(\d{1,2})/);
+
+    if (!match) return null;
+
+    return {
+      show: match[1].trim(),
+      season: Number(match[2]),
+      episode: Number(match[3])
+    };
+  }
+
+  private groupSeries(seriesByCategory: ChannelGroups): Record<string, ISeriesShow[]> {
+    const result: Record<string, ISeriesShow[]> = {};
+
+    Object.entries(seriesByCategory).forEach(([category, channels]) => {
+      result[category] = [];
+
+      channels.forEach(channel => {
+        const info = this.parseSeriesInfo(channel.name);
+        if (!info) return;
+
+        const { show, season, episode } = info;
+
+        // 🔎 encontra ou cria a série
+        let series = result[category].find(s => s.name === show);
+        if (!series) {
+          series = { name: show, seasons: [] };
+          result[category].push(series);
+        }
+
+        // 🔎 encontra ou cria a temporada
+        let seasonObj = series.seasons.find(s => s.season === season);
+        if (!seasonObj) {
+          seasonObj = { season, episodes: [] };
+          series.seasons.push(seasonObj);
+        }
+
+        seasonObj.episodes.push({
+          ...channel,
+          episode
+        });
+      });
+
+      // 🔢 ordenar temporadas e episódios
+      result[category].forEach(series => {
+        series.seasons.sort((a, b) => a.season - b.season);
+        series.seasons.forEach(season => season.episodes.sort((a: any, b: any) => a.episode - b.episode));
+      });
+    });
+
+    return result;
+  }
 }

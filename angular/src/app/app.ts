@@ -10,17 +10,16 @@ import { firstValueFrom } from 'rxjs';
   styleUrl: './app.scss'
 })
 export class App implements OnInit {
-  protected readonly title = signal('angular');
+  protected readonly title = signal('Vapor IPTV');
   private readonly _electron = inject(ElectronService);
   private readonly _router = inject(Router);
 
   async ngOnInit() {
     await this._electron.loadSession();
-
     const hasSession = await firstValueFrom(this._electron.hasSession$);
-
     if (hasSession) {
       console.log('📦 Sessão encontrada');
+      // this._router.navigateByUrl('/login');
       this._router.navigateByUrl('/home');
     } else {
       console.log('🔐 Nenhuma sessão');

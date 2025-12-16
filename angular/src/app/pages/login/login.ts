@@ -1,63 +1,65 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ElectronService } from '../../services/electron.service';
 import { IptvService } from '../../services/iptv.service';
 import { Router } from '@angular/router';
+import { CommonModule } from '@angular/common';
 
 @Component({
   selector: 'app-login',
   templateUrl: './login.html',
   standalone: true,
-  imports: [FormsModule]
+  imports: [CommonModule, FormsModule]
 })
 export class LoginComponent {
-  host = '';
-  username = '';
-  password = '';
-  type = 'm3u_plus';
-  output = 'ts';
+  private _electron = inject(ElectronService);
+  private _iptv = inject(IptvService);
+  private _router = inject(Router);
 
-  constructor(
-    private electron: ElectronService,
-    private iptv: IptvService,
-    private router: Router
-  ) {}
+  public host = '';
+  public username = '';
+  public password = '';
+  public url = '';
+  public outputMessage = "";
+  public useUrl = false;
+  // host = '';
+  // username = '';
+  // password = '';
+  private type = 'm3u_plus';
+  private output = 'ts';
 
   async login() {
-    const url = `${this.host}/get.php?username=${this.username}&password=${this.password}&type=${this.type}&output=${this.output}`;
+    const url = this.useUrl ? this.url : `${this.host}/get.php?username=${this.username}&password=${this.password}&type=${this.type}&output=${this.output}`;
 
-    this.output = 'Baixando playlist...';
+    this.outputMessage = 'Baixando playlist...';
 
      try {
-      const text = await this.electron.fetchText(url);
+      const text = await this._electron.fetchText(url);
       console.log('🟢 Resposta recebida, tamanho:', text?.length);
-      this.output = text.slice(0, 300);
 
-      const channels = this.iptv.parseM3U(text);
+      if (!text.startsWith('#EXTM3U')) {
+        this.outputMessage = 'Resposta inválida';
+        return;
+      }
 
-      await this.electron.saveSession({
+      this.outputMessage = text.slice(0, 300);
+
+      const channels = this._iptv.parseM3U(text);
+
+      await this._electron.saveSession({
         host: this.host,
         username: this.username,
         password: this.password,
-        raw: text,
+        url,
         channels
       });
 
       console.log('💾 sessão salva');
-      this.router.navigateByUrl('/channels');
+      this._router.navigateByUrl('/channels');
 
     } catch (err) {
       console.error('🔴 Erro no login:', err);
-      this.output = 'Erro ao baixar playlist';
+      this.outputMessage = 'Erro ao baixar playlist';
     }
-
-    // const text = await this.electronApi.fetchText(url);
-
-    // if (!text.startsWith('#EXTM3U')) {
-    //   this.output = 'Resposta inválida';
-    //   return;
-    // }
-
-    // this.output = 'Playlist válida!';
   }
 }

@@ -4,6 +4,6 @@ export interface ISession {
   host: string;
   username: string;
   password: string;
-  raw: string;
+  url: string;
   channels: ParsedPlaylist;
 }

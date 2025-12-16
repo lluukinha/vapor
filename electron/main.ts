@@ -7,6 +7,9 @@ import { spawn } from 'child_process';
 const SESSION_FILE = 'session.json';
 
 function createWindow() {
+
+  const isDev = !app.isPackaged;
+
   const win = new BrowserWindow({
     width: 1280,
     height: 720, // 16:9
@@ -15,15 +18,13 @@ function createWindow() {
     resizable: true,
     maximizable: true,
     fullscreenable: true,
-    titleBarStyle: 'hidden',
+    titleBarStyle: isDev ? 'default' : 'hidden',
     title: 'Vapor IPTV',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true
     }
   });
-
-  const isDev = !app.isPackaged;
 
   if (isDev) {
     win.loadURL('http://localhost:4200');
@@ -70,13 +71,11 @@ export function getFfmpegPath() {
 
   if (process.platform === 'win32') {
     return isDev
-      ? path.join(process.cwd(), 'resources', 'ffmpeg-win', 'ffmpeg.exe')
+      ? path.join(process.cwd(), 'resources', 'ffmpeg-win', 'bin', 'ffmpeg.exe')
       : path.join(process.resourcesPath, 'ffmpeg-win', 'ffmpeg.exe');
   }
 
   return "ffmpeg";
-
-  // throw new Error('Unsupported platform');
 }
 
 // 🔥 PROXY IPTV VIA FFMPEG
@@ -98,40 +97,39 @@ const server = http.createServer((req, res) => {
   const ffmpegPath = getFfmpegPath();
 
   const ffmpeg = spawn(ffmpegPath, [
-  '-loglevel', 'error',
+    '-loglevel', 'error',
 
-  // IPTV costuma cair, isso mantém vivo
-  '-reconnect', '1',
-  '-reconnect_streamed', '1',
-  '-reconnect_delay_max', '5',
+    // IPTV costuma cair, isso mantém vivo
+    '-reconnect', '1',
+    '-reconnect_streamed', '1',
+    '-reconnect_delay_max', '5',
 
-  '-i', target,
+    '-i', target,
 
-  // 🔥 FORÇAR TRANSCODE
-  '-c:v', 'libx264',
-  '-preset', 'veryfast',
-  '-tune', 'zerolatency',
-  '-profile:v', 'baseline',
-  '-level', '3.0',
+    // 🔥 FORÇAR TRANSCODE
+    '-c:v', 'libx264',
+    '-preset', 'veryfast',
+    '-tune', 'zerolatency',
+    '-profile:v', 'baseline',
+    '-level', '3.0',
+    '-c:a', 'aac',
+    '-ar', '44100',
+    '-ac', '2',
 
-  '-c:a', 'aac',
-  '-ar', '44100',
-  '-ac', '2',
+    // 🔥 MP4 STREAMÁVEL
+    '-f', 'mp4',
+    '-movflags', 'frag_keyframe+empty_moov',
 
-  // 🔥 MP4 STREAMÁVEL
-  '-f', 'mp4',
-  '-movflags', 'frag_keyframe+empty_moov',
-
-  'pipe:1'
-]);
+    'pipe:1'
+  ]);
 
   res.writeHead(200, {
-  'Content-Type': 'video/mp4',
-  'Access-Control-Allow-Origin': '*',
-  'Accept-Ranges': 'bytes',
-  'Cache-Control': 'no-cache',
-  'Connection': 'keep-alive'
-});
+    'Content-Type': 'video/mp4',
+    'Access-Control-Allow-Origin': '*',
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': 'no-cache',
+    'Connection': 'keep-alive'
+  });
 
   ffmpeg.stdout.pipe(res);
 
@@ -149,9 +147,5 @@ const server = http.createServer((req, res) => {
 server.listen(3333, () => {
   console.log(`🎥 FFmpeg stream proxy em http://localhost:${3333}`);
 });
-
-// server.listen(3333, () => {
-//   console.log('🎥 Stream proxy running on http://localhost:3333');
-// });
 
 app.whenReady().then(createWindow);

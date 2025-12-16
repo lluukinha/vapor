@@ -1,6 +1,33 @@
-<input [(ngModel)]="host" placeholder="Host" />
-<input [(ngModel)]="username" placeholder="Usuário" />
-<input [(ngModel)]="password" type="password" placeholder="Senha" />
+<div class="flex flex-col justify-around h-full items-center">
+
+  <div class="flex w-full justify-center text-7xl">
+    Vapor
+  </div>
+
+  <div class="flex gap-2">
+    <button [class.opacity-50]="!useUrl" (click)="useUrl = true">
+      USAR URL
+    </button>
+
+    <button [class.opacity-50]="useUrl" (click)="useUrl = false">
+      USAR LOGIN E SENHA
+    </button>
+  </div>
+
+  @if (useUrl) {
+  <div class="w-1/2 flex flex-col text-black">
+    <input [(ngModel)]="host" placeholder="http://example.com/get.php?..." class="p-2 rounded" />
+  </div>
+  } @else {
+  <div class="w-1/3 flex flex-col gap-2 text-black">
+    <input [(ngModel)]="host" placeholder="http://example.com" class="p-2 rounded" />
+    <input [(ngModel)]="username" placeholder="User" class="p-2 rounded" />
+    <input [(ngModel)]="password" type="password" placeholder="Password" class="p-2 rounded" />
+  </div>
+}
+
 <button (click)="login()">Entrar</button>
 
-<pre>{{ output }}</pre>
+<pre>{{ outputMessage }}</pre>
+
+</div>

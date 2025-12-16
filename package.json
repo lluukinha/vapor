@@ -38,6 +38,8 @@
     "electron:start": "npm run electron:build && electron .",
     "build": "tsc",
     "start": "npm run electron:build && electron .",
+    "dev": "npm run start",
+    "dev:angular": "cd angular && npx ng serve",
     "build:angular": "cd angular && npx ng build --configuration production --base-href ./ --deploy-url ./",
     "copy:renderer": "node scripts/copy-renderer.js",
     "build:renderer": "npm run build:angular && npm run copy:renderer",
