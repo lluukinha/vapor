@@ -28,7 +28,7 @@
         "to": "ffmpeg-mac"
       },
       {
-        "from": "resources/ffmpeg-win",
+        "from": "resources/ffmpeg-win/bin",
         "to": "ffmpeg-win"
       }
     ]
