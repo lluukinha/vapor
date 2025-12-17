@@ -43,7 +43,7 @@ export class PlayerComponent implements OnDestroy {
     video.muted = true;
     video.autoplay = true;
     video.playsInline = true;
-    video.controls = this.isVod;
+    video.controls = true;
 
     video.load();
 

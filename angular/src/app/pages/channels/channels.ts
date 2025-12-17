@@ -58,26 +58,42 @@ export class ChannelsComponent implements OnInit, OnDestroy {
           break;
           case 'down': {
             if (isFullscreen) break;
-            if (this.activeSection === 'category' && this.activeCategoryIndex < (categories.length - 1)) {
-              this.activeCategoryIndex += 1;
+            if (this.activeSection === 'category') {
+              if (this.activeCategoryIndex < (categories.length - 1)) {
+                this.activeCategoryIndex += 1;
+              } else {
+                this.activeCategoryIndex = 0;
+              }
               this.scrollCategoryIntoView();
             }
 
-            else if (this.activeSection === 'channels' && this.activeChannelIndex < (this.selectedCategory!.channels.length - 1)) {
-              this.activeChannelIndex += 1;
+            else if (this.activeSection === 'channels') {
+              if (this.activeChannelIndex < (this.selectedCategory!.channels.length - 1)) {
+                this.activeChannelIndex += 1;
+              } else {
+                this.activeChannelIndex = 0;
+              }
               this.scrollChannelIntoView();
             }
           }
           break;
           case 'up': {
             if (isFullscreen) break;
-            if (this.activeSection === 'category' && this.activeCategoryIndex > 0) {
-              this.activeCategoryIndex -= 1;
+            if (this.activeSection === 'category') {
+              if (this.activeCategoryIndex > 0) {
+                this.activeCategoryIndex -= 1;
+              } else {
+                this.activeCategoryIndex = categories.length - 1;
+              }
               this.scrollCategoryIntoView();
             }
 
-            else if (this.activeSection === 'channels' && this.activeChannelIndex > 0) {
-              this.activeChannelIndex -= 1;
+            else if (this.activeSection === 'channels') {
+              if (this.activeChannelIndex > 0) {
+                this.activeChannelIndex -= 1;
+              } else {
+                this.activeChannelIndex = this.selectedCategory!.channels.length - 1;
+              }
               this.scrollChannelIntoView();
             }
           }
