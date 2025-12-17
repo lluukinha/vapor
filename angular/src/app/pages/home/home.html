@@ -3,13 +3,18 @@
 <div class="flex h-full flex-col w-full justify-around">
 
   <div class="flex w-full justify-center text-7xl">
-    Vapor {{ selectedSectionIndex }}
+    Vapor
   </div>
 
   <div class="flex justify-around items-center">
 
     @for (section of sections; track section.id) {
-      <button class="bg-gray-800 p-8 rounded-xl" [class.ring-4]="selectedSectionIndex === $index">
+      <button
+        class="bg-gray-800 p-8 rounded-xl"
+        [class.ring-4]="selectedSectionIndex === $index"
+        (mouseenter)="selectedSectionIndex = $index"
+        (click)="section.method()"
+      >
         {{ section.name }}
         <p [innerHtml]="section.icon"></p>
       </button>

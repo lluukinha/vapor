@@ -18,8 +18,7 @@ function createWindow() {
     resizable: true,
     maximizable: true,
     fullscreenable: true,
-    // titleBarStyle: isDev ? 'default' : 'hidden',
-    titleBarStyle: 'customButtonsOnHover',
+    autoHideMenuBar: true,
     title: 'Vapor IPTV',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

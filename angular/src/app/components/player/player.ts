@@ -1,7 +1,6 @@
-import { ChangeDetectorRef, Component, ElementRef, inject, Input, OnDestroy, ViewChild } from '@angular/core';
+import { Component, ElementRef, Input, OnDestroy, ViewChild } from '@angular/core';
 import { IChannel } from '../../models/channel.model';
-import { Subject, takeUntil } from 'rxjs';
-import { GamepadService } from '../../services/gamepad.service';
+import { Subject } from 'rxjs';
 
 @Component({
   standalone: true,
@@ -13,12 +12,11 @@ import { GamepadService } from '../../services/gamepad.service';
 export class PlayerComponent implements OnDestroy {
   @ViewChild('video', { static: true }) videoRef!: ElementRef<HTMLVideoElement>;
 
-  private _gamepad = inject(GamepadService);
-  private _cdr = inject(ChangeDetectorRef);
   private readonly _destroy$ = new Subject<void>();
   private _playerUrl: string = "";
 
-  @Input({ required: true }) set channel(v: IChannel) {
+  @Input({ required: true }) set channel(v: IChannel | null) {
+    if (!v) return;
     this._playerUrl = v.url;
     this.play(v.url);
   };
@@ -26,24 +24,12 @@ export class PlayerComponent implements OnDestroy {
   @Input() canSetFullscreen: boolean = false;
   @Input() isVod: boolean = false;
 
-  constructor() {
-    this._gamepad.buttonPressed$
-      .pipe(takeUntil(this._destroy$))
-      .subscribe(async button => {
-        if (button === null || !this.canSetFullscreen) return;
-
-        switch (button) {
-          case 'confirm': {
-            this.videoRef.nativeElement.requestFullscreen();
-          }
-          break;
-          case 'cancel': {
-            document.exitFullscreen();
-          }
-        }
-
-        this._cdr.detectChanges();
-      });
+  setFullscreen(isFullscreen: boolean) {
+    if (isFullscreen) {
+      this.videoRef.nativeElement.requestFullscreen();
+    } else {
+      document.exitFullscreen();
+    }
   }
 
   play(url: string) {
@@ -57,7 +43,7 @@ export class PlayerComponent implements OnDestroy {
     video.muted = true;
     video.autoplay = true;
     video.playsInline = true;
-    video.controls = true;
+    video.controls = this.isVod;
 
     video.load();
 
@@ -75,6 +61,9 @@ export class PlayerComponent implements OnDestroy {
 
     video.addEventListener('error', () => {
       console.error('❌ video error', video.error);
+      video.src = proxyUrl;
+      video.load();
+      video.play().catch(console.error);
     });
 
     video.play()
@@ -94,6 +83,5 @@ export class PlayerComponent implements OnDestroy {
     this._destroy$.next();
     this._destroy$.complete();
   }
-
 }
 

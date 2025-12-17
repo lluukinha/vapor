@@ -1,16 +1,18 @@
 <div class="flex justify-between h-full overflow-hidden">
-  <div class="flex">
-    {{ activeSection }}
-    <div class="w-80 overflow-auto" [class.opacity-50]="activeSection === 'channels'">
+  <div class="flex w-2/4">
+    <div class="w-1/2 overflow-auto" [class.opacity-50]="activeSection === 'channels'">
       <div class="relative flex flex-col rounded-lg shadow-sm">
         <nav class="flex flex-col gap-1 p-1.5">
           @for (cat of liveCategories$ | async; track cat.name) {
             <div
+              #categoryItem
               role="button"
               class="text-slate-300 flex w-full items-center rounded-md p-3 transition-all select-none"
               [class.bg-slate-100]="selectedCategory?.name === cat.name"
               [class.text-slate-900]="selectedCategory?.name === cat.name"
-              [class.bg-red-100]="activeCategoryIndex === $index"
+              [class.ring-4]="activeCategoryIndex === $index && activeSection === 'category'"
+              (click)="selectCategory(cat)"
+              (mouseenter)="onCategoryHover($index)"
             >
               {{ cat.name }} ({{ cat.channels.length }})
             </div>
@@ -19,18 +21,22 @@
       </div>
     </div>
 
-  <div class="w-80 overflow-auto" [class.opacity-50]="activeSection === 'category'">
+  <div class="w-1/2 overflow-auto" [class.opacity-50]="activeSection === 'category'">
     @if (selectedCategory) {
       <div class="relative flex flex-col rounded-lg shadow-sm">
         <nav class="flex flex-col gap-1 p-1.5">
           @for (channel of selectedCategory.channels; track channel.name) {
             <div
+              #channelItem
               role="button"
-              class="text-slate-300 flex w-full items-center rounded-md p-3 transition-all hover:bg-slate-100 focus:bg-slate-100 active:bg-slate-100 select-none"
+              class="text-slate-300 flex w-full items-center gap-3 rounded-md p-3 transition-all hover:ring-4 select-none"
               [class.bg-slate-100]="selectedChannel?.name === channel.name"
               [class.text-slate-900]="selectedChannel?.name === channel.name"
-              [class.bg-red-100]="activeChannelIndex === $index"
+              [class.ring-4]="activeChannelIndex === $index"
+              (click)="selectChannel(channel)"
+              (mouseenter)="onChannelHover($index)"
             >
+              <img [src]="channel.logo" class="w-8" />
               {{ channel.name }}
             </div>
           }
@@ -41,17 +47,18 @@
 
   </div>
 
-  <div class="w-2/4">
-    <div class="player bg-black h-80">
-      @if (!!selectedChannel) {
-        <app-player
-          class="w-full h-full"
-          [channel]="selectedChannel"
-          [canSetFullscreen]="activeSection === 'player'"
-        />
-      }
-    </div>
+  <div class="w-2/4 flex justify-end">
+    <app-player
+      #player
+      class="w-full h-full"
+      [channel]="selectedChannel"
+      [isVod]="false"
+    />
 
-    <button class="absolute bottom-4 right-4" (click)="goHome()">voltar</button>
+    <div class="absolute bottom-4 right-4 flex gap-4">
+      <button (click)="setPlayerFullscreen()">tela cheia</button>
+      <button (click)="goHome()">voltar</button>
+
+    </div>
   </div>
 </div>
