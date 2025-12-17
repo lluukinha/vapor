@@ -1,49 +1,55 @@
 <div class="flex justify-between h-full overflow-hidden">
   <div class="flex">
-    <div class="w-80 overflow-auto">
+    {{ activeSection }}
+    <div class="w-80 overflow-auto" [class.opacity-50]="activeSection === 'channels'">
       <div class="relative flex flex-col rounded-lg shadow-sm">
         <nav class="flex flex-col gap-1 p-1.5">
-          <div
-            role="button"
-            class="text-slate-300 flex w-full items-center rounded-md p-3 transition-all hover:bg-slate-100 focus:bg-slate-100 active:bg-slate-100 select-none"
-            [class.bg-slate-100]="selectedCategory?.name === cat.name"
-            [class.text-slate-900]="selectedCategory?.name === cat.name"
-            *ngFor="let cat of liveCategories$ | async"
-            (click)="openCategory(cat)"
-          >
-            {{ cat.name }} ({{ cat.channels.length }})
-          </div>
+          @for (cat of liveCategories$ | async; track cat.name) {
+            <div
+              role="button"
+              class="text-slate-300 flex w-full items-center rounded-md p-3 transition-all select-none"
+              [class.bg-slate-100]="selectedCategory?.name === cat.name"
+              [class.text-slate-900]="selectedCategory?.name === cat.name"
+              [class.bg-red-100]="activeCategoryIndex === $index"
+            >
+              {{ cat.name }} ({{ cat.channels.length }})
+            </div>
+          }
         </nav>
       </div>
     </div>
 
-  <div class="w-80 overflow-auto">
-    <div class="relative flex flex-col rounded-lg shadow-sm" *ngIf="selectedCategory">
-      <nav class="flex flex-col gap-1 p-1.5">
-        <div
-          role="button"
-          class="text-slate-300 flex w-full items-center rounded-md p-3 transition-all hover:bg-slate-100 focus:bg-slate-100 active:bg-slate-100 select-none"
-          [class.bg-slate-100]="selectedChannel?.name === channel.name"
-          [class.text-slate-900]="selectedChannel?.name === channel.name"
-          *ngFor="let channel of selectedCategory.channels"
-          (click)="selectChannel(channel)"
-        >
-          {{ channel.name }}
-        </div>
-      </nav>
-    </div>
+  <div class="w-80 overflow-auto" [class.opacity-50]="activeSection === 'category'">
+    @if (selectedCategory) {
+      <div class="relative flex flex-col rounded-lg shadow-sm">
+        <nav class="flex flex-col gap-1 p-1.5">
+          @for (channel of selectedCategory.channels; track channel.name) {
+            <div
+              role="button"
+              class="text-slate-300 flex w-full items-center rounded-md p-3 transition-all hover:bg-slate-100 focus:bg-slate-100 active:bg-slate-100 select-none"
+              [class.bg-slate-100]="selectedChannel?.name === channel.name"
+              [class.text-slate-900]="selectedChannel?.name === channel.name"
+              [class.bg-red-100]="activeChannelIndex === $index"
+            >
+              {{ channel.name }}
+            </div>
+          }
+        </nav>
+      </div>
+    }
   </div>
 
   </div>
 
   <div class="w-2/4">
     <div class="player bg-black h-80">
-      <app-player
-        class="w-full h-full"
-        [channel]="selectedChannel"
-        *ngIf="selectedChannel"
-      />
-
+      @if (!!selectedChannel) {
+        <app-player
+          class="w-full h-full"
+          [channel]="selectedChannel"
+          [canSetFullscreen]="activeSection === 'player'"
+        />
+      }
     </div>
 
     <button class="absolute bottom-4 right-4" (click)="goHome()">voltar</button>

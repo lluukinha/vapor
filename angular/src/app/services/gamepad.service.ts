@@ -1,0 +1,143 @@
+import { isPlatformBrowser } from "@angular/common";
+import { Inject, Injectable, PLATFORM_ID } from "@angular/core";
+import { BehaviorSubject, firstValueFrom } from "rxjs";
+
+@Injectable({ providedIn: 'root' })
+export class GamepadService {
+  private _gamepadIndex$ = new BehaviorSubject<number | null>(null);
+
+  private DEAD_ZONE = 0.5;
+  private DELAY = 180;
+  private lastFire: Partial<Record<UiAction, number>> = {};
+  private _isBrowser: boolean = false;
+
+  public buttonPressed$ = new BehaviorSubject<UiAction | null>(null);
+
+  constructor(@Inject(PLATFORM_ID) platformId: Object) {
+    this._isBrowser = isPlatformBrowser(platformId);
+
+    if (!this._isBrowser) return;
+
+    window?.addEventListener('gamepadconnected', (e: GamepadEvent) => {
+      this._gamepadIndex$.next(e.gamepad.index);
+    });
+
+    window?.addEventListener('gamepaddisconnected', () => {
+      this._gamepadIndex$.next(null);
+    });
+
+    this.tryToGetGamepad();
+
+    const loop = () => {
+      this.poll(button => this.setButtonPressed(button));
+      requestAnimationFrame(loop);
+    };
+
+    loop();
+  }
+
+  public async getGamepad() {
+    const index = await firstValueFrom(this._gamepadIndex$);
+    if (!this._isBrowser || index === null) return null;
+    return navigator.getGamepads()[index];
+  }
+
+  public setButtonPressed(action: UiAction | null) {
+    this.buttonPressed$.next(action);
+  }
+
+  public tryToGetGamepad() {
+    const gamepads = navigator?.getGamepads();
+    if (!!gamepads && gamepads.length > 0 && gamepads[0] !== null) {
+      this._gamepadIndex$.next(0);
+    }
+  }
+
+  async poll(onAction: (action: UiAction) => void) {
+    const gp = await this.getGamepad();
+    if (!gp) return;
+
+    const now = performance.now();
+
+    (Object.keys(GAMEPAD_MAPPING) as UiAction[]).forEach(action => {
+      if (this.isTriggered(gp, action, now)) {
+        onAction(action);
+      }
+    });
+  }
+
+   private isTriggered(gp: Gamepad, action: UiAction, now: number): boolean {
+    const cfg = GAMEPAD_MAPPING[action];
+
+    // Direcional
+    if ('dpad' in cfg && gp.buttons[cfg.dpad]?.pressed) {
+      return this.canFire(action, now);
+    }
+
+    // Analógico
+    if ('axis' in cfg) {
+      const value = gp.axes[cfg.axis.index];
+      if (cfg.axis.dir > 0 && value > this.DEAD_ZONE) {
+        return this.canFire(action, now);
+      }
+      if (cfg.axis.dir < 0 && value < -this.DEAD_ZONE) {
+        return this.canFire(action, now);
+      }
+    }
+
+    // Botão normal
+    if ('button' in cfg && gp.buttons[cfg.button]?.pressed) {
+      return this.canFire(action, now);
+    }
+
+    return false;
+  }
+
+  private canFire(action: UiAction, now: number): boolean {
+    const last = this.lastFire[action] ?? 0;
+    if (now - last > this.DELAY) {
+      this.lastFire[action] = now;
+      return true;
+    }
+    return false;
+  }
+}
+
+export type UiAction =
+  | 'up'
+  | 'down'
+  | 'left'
+  | 'right'
+  | 'confirm'
+  | 'cancel'
+  | 'secondary'
+  | 'tertiary'
+  | 'start'
+  | 'select';
+
+export const GAMEPAD_MAPPING = {
+  up: {
+    dpad: 12,
+    axis: { index: 1, dir: -1 }
+  },
+  down: {
+    dpad: 13,
+    axis: { index: 1, dir: 1 }
+  },
+  left: {
+    dpad: 14,
+    axis: { index: 0, dir: -1 }
+  },
+  right: {
+    dpad: 15,
+    axis: { index: 0, dir: 1 }
+  },
+
+  confirm: { button: 0 },   // X
+  cancel: { button: 1 },    // O
+  secondary: { button: 2 }, // Quadrado
+  tertiary: { button: 3 },  // Triângulo
+
+  select: { button: 8 },
+  start: { button: 9 }
+} as const;

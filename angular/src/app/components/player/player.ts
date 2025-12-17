@@ -1,5 +1,7 @@
-import { Component, ElementRef, Input, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, inject, Input, OnDestroy, ViewChild } from '@angular/core';
 import { IChannel } from '../../models/channel.model';
+import { Subject, takeUntil } from 'rxjs';
+import { GamepadService } from '../../services/gamepad.service';
 
 @Component({
   standalone: true,
@@ -8,10 +10,12 @@ import { IChannel } from '../../models/channel.model';
   templateUrl: './player.html',
   styleUrl: './player.scss',
 })
-export class PlayerComponent {
-  @ViewChild('video', { static: true })
-  videoRef!: ElementRef<HTMLVideoElement>;
+export class PlayerComponent implements OnDestroy {
+  @ViewChild('video', { static: true }) videoRef!: ElementRef<HTMLVideoElement>;
 
+  private _gamepad = inject(GamepadService);
+  private _cdr = inject(ChangeDetectorRef);
+  private readonly _destroy$ = new Subject<void>();
   private _playerUrl: string = "";
 
   @Input({ required: true }) set channel(v: IChannel) {
@@ -19,7 +23,28 @@ export class PlayerComponent {
     this.play(v.url);
   };
 
+  @Input() canSetFullscreen: boolean = false;
   @Input() isVod: boolean = false;
+
+  constructor() {
+    this._gamepad.buttonPressed$
+      .pipe(takeUntil(this._destroy$))
+      .subscribe(async button => {
+        if (button === null || !this.canSetFullscreen) return;
+
+        switch (button) {
+          case 'confirm': {
+            this.videoRef.nativeElement.requestFullscreen();
+          }
+          break;
+          case 'cancel': {
+            document.exitFullscreen();
+          }
+        }
+
+        this._cdr.detectChanges();
+      });
+  }
 
   play(url: string) {
     const video = this.videoRef.nativeElement;
@@ -63,6 +88,11 @@ export class PlayerComponent {
       video.load();
       video.play().catch(console.error);
     });
+  }
+
+  ngOnDestroy(): void {
+    this._destroy$.next();
+    this._destroy$.complete();
   }
 
 }
