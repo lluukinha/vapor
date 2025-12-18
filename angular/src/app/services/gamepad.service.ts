@@ -28,6 +28,42 @@ export class GamepadService {
 
     this.tryToGetGamepad();
 
+    document.addEventListener('keydown', (event) => {
+      let buttonPressed: UiAction | null = null;
+      switch (event.code) {
+        case 'Space':
+          buttonPressed = 'confirm';
+        break;
+        case 'Enter':
+        case 'NumpadEnter':
+          buttonPressed = 'start';
+        break;
+        case 'ShiftRight':
+        case 'ShiftLeft':
+          buttonPressed = 'select';
+        break;
+        case 'Escape':
+          buttonPressed = 'cancel';
+        break;
+        case 'ArrowDown':
+          buttonPressed = 'down';
+        break;
+        case 'ArrowUp':
+          buttonPressed = 'up';
+        break;
+        case 'ArrowLeft':
+          buttonPressed = 'left';
+        break;
+        case 'ArrowRight':
+          buttonPressed = 'right';
+        break;
+      }
+
+      if (buttonPressed !== null) {
+        this.setButtonPressed(buttonPressed);
+      }
+    });
+
     const loop = () => {
       this.poll(button => this.setButtonPressed(button));
       requestAnimationFrame(loop);
