@@ -1,35 +1,74 @@
-import { Component, ElementRef, Input, OnDestroy, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, inject, Input, OnDestroy, ViewChild } from '@angular/core';
 import { IChannel } from '../../models/channel.model';
-import { Subject } from 'rxjs';
+import { BehaviorSubject, Subject, takeUntil } from 'rxjs';
+import { CommonModule } from '@angular/common';
 
 @Component({
   standalone: true,
   selector: 'app-player',
-  imports: [],
+  imports: [CommonModule],
   templateUrl: './player.html',
   styleUrl: './player.scss',
 })
 export class PlayerComponent implements OnDestroy {
   @ViewChild('video', { static: true }) videoRef!: ElementRef<HTMLVideoElement>;
 
+  private readonly _cdr = inject(ChangeDetectorRef);
+
   private readonly _destroy$ = new Subject<void>();
   private _playerUrl: string = "";
+
+  public isShowingDetails: boolean = false;
+  public channelName: string = "";
+
+  public isPlayerFullscreen: boolean = false;
+
+  public isFullscreen$ = new BehaviorSubject<boolean>(false);
+
+  public showDetailsTimeout: NodeJS.Timeout | undefined = undefined;
 
   @Input({ required: true }) set channel(v: IChannel | null) {
     if (!v) return;
     this._playerUrl = v.url;
+    this.channelName = v.name;
+
+    this.showDetails();
     this.play(v.url);
   };
 
-  @Input() canSetFullscreen: boolean = false;
+  @Input() set isFullscreen(v: boolean) {
+    this.isFullscreen$.next(!!v);
+  }
+
   @Input() isVod: boolean = false;
 
-  setFullscreen(isFullscreen: boolean) {
-    if (isFullscreen) {
-      this.videoRef.nativeElement.requestFullscreen();
-    } else {
-      document.exitFullscreen();
+  ngOnInit() {
+    this.isFullscreen$
+      .pipe(takeUntil(this._destroy$))
+      .subscribe(isFullscreen => {
+        if (!isFullscreen) {
+          this.isShowingDetails = false;
+          this.showDetailsTimeout = undefined;
+        }
+        if (isFullscreen) {
+          this.showDetails();
+        }
+      });
+  }
+
+  private showDetails() {
+    if (!this.isFullscreen$.value) {
+      this.isShowingDetails = false;
+      this.showDetailsTimeout = undefined;
+      return;
     }
+
+    this.isShowingDetails = true;
+    this.showDetailsTimeout = setTimeout(() => {
+      this.isShowingDetails = false;
+      this._cdr.detectChanges();
+    }, 2000);
+    this._cdr.detectChanges();
   }
 
   play(url: string) {
@@ -43,7 +82,7 @@ export class PlayerComponent implements OnDestroy {
     video.muted = true;
     video.autoplay = true;
     video.playsInline = true;
-    video.controls = true;
+    video.controls = false;
 
     video.load();
 

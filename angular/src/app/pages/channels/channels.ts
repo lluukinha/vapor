@@ -17,7 +17,6 @@ import { GamepadService } from '../../services/gamepad.service';
 export class ChannelsComponent implements OnInit, OnDestroy {
   @ViewChildren('categoryItem') categoryItems!: QueryList<ElementRef<HTMLElement>>;
   @ViewChildren('channelItem') channelItems!: QueryList<ElementRef<HTMLElement>>;
-  @ViewChild('player', { static: true }) playerRef!: PlayerComponent;
 
   private _electron = inject(ElectronService);
   private _router = inject(Router);
@@ -33,32 +32,47 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   public activeSection: 'category' | 'channels' = 'category';
   public selectedCategory: ChannelCategory | null = null;
   public selectedChannel: IChannel | null = null;
-  public canSetFullscreen$ = new BehaviorSubject<boolean>(false);
+  public isPlayerFullscreen: boolean = false;
+
+  public dateTime: string = "";
 
   ngOnInit() {
+    this.dateTime = new Intl.DateTimeFormat(undefined, {
+      weekday: 'long',
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).format(new Date());
+
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
       .subscribe(async button => {
         if (button === null) return;
-        const isFullscreen = !!document.fullscreenElement;
         const categories = await firstValueFrom(this.liveCategories$);
 
         switch (button) {
           case 'left':
-            if (isFullscreen) break;
+            if (this.isPlayerFullscreen) break;
             if (this.activeSection === 'channels') {
               this.activeSection = 'category';
             }
           break;
           case 'right':
-            if (isFullscreen) break;
+            if (this.isPlayerFullscreen) break;
             if (this.activeSection === 'category' && !!this.selectedCategory) {
               this.activeSection = 'channels';
             }
           break;
           case 'down': {
-            if (isFullscreen) break;
-            if (this.activeSection === 'category') {
+            if (this.isPlayerFullscreen) {
+              this.updateChannelIndex(true);
+              const selectedChannelFromIndex = this.selectedCategory!.channels[this.activeChannelIndex];
+              this.selectChannel(selectedChannelFromIndex!);
+              break;
+            }
+            else if (this.activeSection === 'category') {
               if (this.activeCategoryIndex < (categories.length - 1)) {
                 this.activeCategoryIndex += 1;
               } else {
@@ -68,18 +82,19 @@ export class ChannelsComponent implements OnInit, OnDestroy {
             }
 
             else if (this.activeSection === 'channels') {
-              if (this.activeChannelIndex < (this.selectedCategory!.channels.length - 1)) {
-                this.activeChannelIndex += 1;
-              } else {
-                this.activeChannelIndex = 0;
-              }
-              this.scrollChannelIntoView();
+              this.updateChannelIndex(true);
             }
           }
           break;
           case 'up': {
-            if (isFullscreen) break;
-            if (this.activeSection === 'category') {
+            if (this.isPlayerFullscreen) {
+              this.updateChannelIndex(false);
+              const selectedChannelFromIndex = this.selectedCategory!.channels[this.activeChannelIndex];
+              this.selectChannel(selectedChannelFromIndex!);
+
+              break;
+            }
+            else if (this.activeSection === 'category') {
               if (this.activeCategoryIndex > 0) {
                 this.activeCategoryIndex -= 1;
               } else {
@@ -89,24 +104,20 @@ export class ChannelsComponent implements OnInit, OnDestroy {
             }
 
             else if (this.activeSection === 'channels') {
-              if (this.activeChannelIndex > 0) {
-                this.activeChannelIndex -= 1;
-              } else {
-                this.activeChannelIndex = this.selectedCategory!.channels.length - 1;
-              }
+              this.updateChannelIndex(false);
               this.scrollChannelIntoView();
             }
           }
           break;
           case 'confirm': {
-            if (isFullscreen) break;
+            if (this.isPlayerFullscreen) break;
             if (this.activeSection === 'category' && this.activeCategoryIndex !== null) {
               this.selectCategory(categories[this.activeCategoryIndex]);
             }
             else if (this.activeSection === 'channels' && this.activeChannelIndex !== null) {
               const selectedChannelFromIndex = this.selectedCategory!.channels[this.activeChannelIndex];
               if (selectedChannelFromIndex.name === this.selectedChannel?.name) {
-                this.setPlayerFullscreen();
+                this.isPlayerFullscreen = true;
               } else {
                 this.selectChannel(selectedChannelFromIndex!);
               }
@@ -114,8 +125,8 @@ export class ChannelsComponent implements OnInit, OnDestroy {
           }
           break;
           case 'cancel': {
-            if (isFullscreen) {
-              this.setPlayerFullscreen();
+            if (this.isPlayerFullscreen) {
+              this.isPlayerFullscreen = false;
             }
             else if (this.activeSection === 'channels') {
               this.activeSection = 'category';
@@ -131,15 +142,11 @@ export class ChannelsComponent implements OnInit, OnDestroy {
       });
   }
 
-  setPlayerFullscreen() {
-    const isFullscreen = !!document.fullscreenElement;
-    this.playerRef.setFullscreen(!isFullscreen);
-  }
-
   selectCategory(category: ChannelCategory) {
     this.selectedCategory = category;
     this.activeChannelIndex = 0;
     this.activeSection = 'channels';
+    this.scrollChannelIntoView();
   }
 
   selectChannel(channel: IChannel) {
@@ -169,6 +176,23 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   private scrollChannelIntoView() {
     const el = this.channelItems?.get(this.activeChannelIndex);
     el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  private updateChannelIndex(isPositive: boolean) {
+    if (!isPositive) {
+      if (this.activeChannelIndex > 0) {
+        this.activeChannelIndex -= 1;
+      } else {
+        this.activeChannelIndex = this.selectedCategory!.channels.length - 1;
+      }
+    } else {
+      if (this.activeChannelIndex < (this.selectedCategory!.channels.length - 1)) {
+        this.activeChannelIndex += 1;
+      } else {
+        this.activeChannelIndex = 0;
+      }
+    }
+    this.scrollChannelIntoView();
   }
 
   ngOnDestroy(): void {

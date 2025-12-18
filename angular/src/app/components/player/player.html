@@ -1,7 +1,15 @@
-<video
-  #video
-  controls
-  autoplay
-  style="width: 100%; background: black"
-  data-controls="{}"
-></video>
+<div [class.fullscreen]="isFullscreen$ | async">
+  <video
+    #video
+    controls
+    autoplay
+    data-controls="{}"
+    class="w-full h-full"
+  ></video>
+</div>
+
+@if (isShowingDetails) {
+  <div class="w-full h-56 bg-gradient-to-t from-black via-black/80 to-transparent absolute bottom-0 left-0 text-white text-8xl flex items-center px-8">
+    {{ channelName }}
+  </div>
+}

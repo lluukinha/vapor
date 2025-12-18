@@ -4,14 +4,14 @@
 
 @layer utilities {
   ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-    background: #111827;
+    width: 0px;
+    height: 0px;
+    // background: #111827;
   }
 
   ::-webkit-scrollbar-track {
     border-radius: 100vh;
-    background: #111827;
+    // background: #111827;
   }
 
   ::-webkit-scrollbar-thumb {
