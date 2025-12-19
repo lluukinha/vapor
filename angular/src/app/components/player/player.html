@@ -1,5 +1,5 @@
 <div
-  class="relative w-full h-full"
+  class="relative w-full h-full bg-black"
   [class.fullscreen]="isFullscreen$ | async"
   (click)="playerClicked.emit()"
 >
@@ -32,7 +32,7 @@
   }
 
   @if (isShowingDetails && (isFullscreen$ | async)) {
-    <div class="w-full h-56 bg-gradient-to-t from-black via-black/80 to-transparent absolute bottom-0 left-0 text-white text-8xl flex items-center px-8">
+    <div class="w-full h-56 bg-gradient-to-t from-black via-black/80 to-transparent absolute bottom-0 left-0 text-white text-7xl flex items-center px-8">
       {{ channelName }}
     </div>
   }

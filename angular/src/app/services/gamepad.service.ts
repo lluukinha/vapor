@@ -10,6 +10,9 @@ export class GamepadService {
   private DELAY = 180;
   private lastFire: Partial<Record<UiAction, number>> = {};
   private _isBrowser: boolean = false;
+  private _rafId: number | null = null; // ID do RAF para cancelar
+  private _cachedGamepad: Gamepad | null = null;
+  private readonly _actions = Object.keys(GAMEPAD_MAPPING) as UiAction[];
 
   public buttonPressed$ = new BehaviorSubject<UiAction | null>(null);
 
@@ -20,10 +23,14 @@ export class GamepadService {
 
     window?.addEventListener('gamepadconnected', (e: GamepadEvent) => {
       this._gamepadIndex$.next(e.gamepad.index);
+      this.updateCache();
+      this.startPolling();
     });
 
     window?.addEventListener('gamepaddisconnected', () => {
       this._gamepadIndex$.next(null);
+      this.updateCache();
+      this.stopPolling();
     });
 
     this.tryToGetGamepad();
@@ -37,6 +44,10 @@ export class GamepadService {
         case 'Enter':
         case 'NumpadEnter':
           buttonPressed = 'start';
+        break;
+        case 'AltRight':
+        case 'AltLeft':
+          buttonPressed = 'tertiary';
         break;
         case 'ShiftRight':
         case 'ShiftLeft':
@@ -63,13 +74,24 @@ export class GamepadService {
         this.setButtonPressed(buttonPressed);
       }
     });
+  }
+
+  private startPolling() {
+    if (this._rafId !== null) return; // Já está rodando
 
     const loop = () => {
       this.poll(button => this.setButtonPressed(button));
-      requestAnimationFrame(loop);
+      this._rafId = requestAnimationFrame(loop);
     };
 
     loop();
+  }
+
+  private stopPolling() {
+    if (this._rafId !== null) {
+      cancelAnimationFrame(this._rafId);
+      this._rafId = null;
+    }
   }
 
   public async getGamepad() {
@@ -89,13 +111,20 @@ export class GamepadService {
     }
   }
 
+  private async updateCache() {
+    const index = await firstValueFrom(this._gamepadIndex$);
+    this._cachedGamepad = index !== null ? navigator.getGamepads()[index] : null;
+  }
+
   async poll(onAction: (action: UiAction) => void) {
-    const gp = await this.getGamepad();
-    if (!gp) return;
+    // const gp = await this.getGamepad();
+    // if (!gp) return;
+    if (!this._cachedGamepad) return; // sync!
+    const gp = this._cachedGamepad;
 
     const now = performance.now();
 
-    (Object.keys(GAMEPAD_MAPPING) as UiAction[]).forEach(action => {
+    this._actions.forEach(action => {
       if (this.isTriggered(gp, action, now)) {
         onAction(action);
       }

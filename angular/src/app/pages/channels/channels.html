@@ -1,25 +1,25 @@
 <div class="flex h-full">
 
     <!-- Sidebar -->
-    <aside class="w-64 bg-[#0b0f14] border-r border-white/10 p-4 flex flex-col overflow-hidden">
-      <div class="text-blue-500 font-bold text-2xl mb-6">vaporTv</div>
+    <aside class="w-64 bg-[#0b0f14] border-r border-white/10 p-2 gap-4  flex flex-col overflow-hidden">
+      <div class="text-blue-500 font-bold text-2xl px-4">VaporTV</div>
 
       <nav class="space-y-2 text-sm overflow-auto">
         <div class="space-y-1 h-full">
 
-          <div class="pl-3 space-y-1">
+          <div class="pl-2 space-y-1">
             @for (cat of liveCategories$ | async; track cat.name) {
             <div
               #categoryItem
               role="button"
-              class="rounded px-3 py-2"
+              class="rounded px-3 py-2 select-none"
               [ngClass]="{
                 'bg-white/10': selectedCategory?.name === cat.name,
                 'text-white/60': selectedCategory?.name !== cat.name,
                 'bg-white/20': activeCategoryIndex === $index && activeSection === 'category',
               }"
               (click)="selectCategory(cat)"
-              (mouseenter)="onCategoryHover($index)"
+              (mouseover)="onCategoryHover($index)"
             >
               {{ cat.name }} ({{ cat.channels.length }})
             </div>
@@ -89,7 +89,7 @@
               <div
                 #channelItem
                 role="button"
-                class="h-14 flex items-center gap-4 border-b border-gray-700"
+                class="h-14 flex items-center gap-4 border-b border-gray-700 select-none"
                 [ngClass]="{
                   'font-semibold': selectedChannel?.id === channel.id,
                   'text-white/60': selectedChannel?.id !== channel.id,

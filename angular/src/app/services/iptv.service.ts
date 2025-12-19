@@ -15,6 +15,7 @@ export class IptvService {
     const n = name.toLowerCase();
     return (
       /s\d{1,2}e\d{1,2}/i.test(n) ||   // S01E01, S1E1
+      /s\d{1,2} e\d{1,2}/i.test(n) ||   // S01 E01, S1 E1
       /\d{1,2}x\d{1,2}/i.test(n) ||    // 1x01
       /season\s?\d+/i.test(n)          // Season 1
     );

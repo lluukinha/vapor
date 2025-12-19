@@ -1,59 +1,237 @@
-import { Component, inject } from '@angular/core';
-import { ChannelCategory, IChannel } from '../../models/channel.model';
+import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChild, ViewChildren } from '@angular/core';
 import { ElectronService } from '../../services/electron.service';
+import { BehaviorSubject, debounceTime, distinctUntilChanged, firstValueFrom, map, shareReplay, Subject, switchMap, takeUntil, tap } from 'rxjs';
+import { ChannelCategory, IChannel } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { PlayerComponent } from '../../components/player/player';
 import { Router } from '@angular/router';
-import { BehaviorSubject, map, switchMap } from 'rxjs';
+import { GamepadService } from '../../services/gamepad.service';
 import { FormsModule } from '@angular/forms';
+import { SearchInputComponent } from '../../components/search-input/search-input';
 
 @Component({
   standalone: true,
   selector: 'app-vod',
-  imports: [CommonModule, PlayerComponent, FormsModule],
+  imports: [CommonModule, FormsModule, SearchInputComponent, PlayerComponent],
   templateUrl: './vod.html',
   styleUrl: './vod.scss',
 })
-export class VodComponent {
+export class VodComponent implements OnInit, OnDestroy {
+  @ViewChildren('categoryItem') categoryItems!: QueryList<ElementRef<HTMLElement>>;
+  @ViewChildren('channelItem') channelItems!: QueryList<ElementRef<HTMLElement>>;
+
   private _electron = inject(ElectronService);
   private _router = inject(Router);
+  private _gamepad = inject(GamepadService);
+  private _cdr = inject(ChangeDetectorRef);
 
-  public liveCategories$ = this._electron.vodCategories$;
+  private readonly _destroy$ = new Subject<void>();
+  private readonly _filter$ = new BehaviorSubject<string>('');
 
-  public filter$ = new BehaviorSubject<string>('');
+  public activeCategoryIndex: number = 0;
+  public activeChannelIndex: number = 0;
+  public activeSection: 'category' | 'channels' = 'category';
+  public selectedCategory: ChannelCategory | null = null;
+  public selectedChannel: IChannel | null = null;
+  public isShowingSearchBar: boolean = false;
+  public filter$ = this._filter$
+    .asObservable()
+    .pipe(
+      distinctUntilChanged(),
+      shareReplay(1)
+    );
+  public hasFilter$ = this.filter$.pipe(map(f => !!f.trim().length));
 
   public filteredCategories$ = this._electron.vodCategories$
     .pipe(
-      switchMap(categories => this.filter$.pipe(map(f => {
-        const filteredCategories: ChannelCategory[] = [];
+      switchMap(categories => this.filter$
+        .pipe(
+          map(f => {
+            const filteredCategories: ChannelCategory[] = [];
 
-        categories.forEach(c => {
-          const movies = c.channels.filter(c => c.name.toLocaleLowerCase().search(f.toLocaleLowerCase()) > -1);
-          if (movies.length > 1) {
-            filteredCategories.push({ name: c.name, channels: movies })
-          }
-        })
+            categories.forEach(c => {
+              const movies = c.channels.filter(c => c.name.toLocaleLowerCase().search(f.toLocaleLowerCase()) > -1);
+              if (movies.length > 1) {
+                filteredCategories.push({ name: c.name, channels: movies })
+              }
+            })
 
-        return filteredCategories;
-      })))
+            return filteredCategories;
+          })
+        )
+      ),
+      tap(categories => {
+        if (categories.length) {
+          this.selectCategory(categories[0]);
+        }
+      }),
+      shareReplay(1)
     );
 
-  public selectedCategory?: ChannelCategory;
-  public selectedChannel?: IChannel;
+  ngOnInit() {
+    this._gamepad.buttonPressed$
+      .pipe(takeUntil(this._destroy$))
+      .subscribe(async button => {
+        if (button === null || this.isShowingSearchBar) return;
+        const categories = await firstValueFrom(this.filteredCategories$);
 
-  openCategory(category: ChannelCategory) {
+        switch (button) {
+          case 'tertiary':
+            this.isShowingSearchBar = true;
+          break;
+          case 'left':
+            if (this.activeSection === 'channels') {
+              this.activeSection = 'category';
+            }
+          break;
+          case 'right':
+            if (this.activeSection === 'category' && !!this.selectedCategory) {
+              this.activeSection = 'channels';
+            }
+          break;
+          case 'down': {
+            if (this.isShowingSearchBar) {
+
+
+            }
+            else if (this.activeSection === 'category') {
+              if (this.activeCategoryIndex < (categories.length - 1)) {
+                this.activeCategoryIndex += 1;
+              } else {
+                this.activeCategoryIndex = 0;
+              }
+              this.scrollCategoryIntoView();
+            }
+
+            else if (this.activeSection === 'channels') {
+              this.updateChannelIndex(true);
+            }
+          }
+          break;
+          case 'up': {
+            if (this.activeSection === 'category') {
+              if (this.activeCategoryIndex > 0) {
+                this.activeCategoryIndex -= 1;
+              } else {
+                this.activeCategoryIndex = categories.length - 1;
+              }
+              this.scrollCategoryIntoView();
+            }
+
+            else if (this.activeSection === 'channels') {
+              this.updateChannelIndex(false);
+              this.scrollChannelIntoView();
+            }
+          }
+          break;
+          case 'confirm': {
+            if (this.activeSection === 'category' && this.activeCategoryIndex !== null) {
+              this.selectCategory(categories[this.activeCategoryIndex]);
+            }
+            else if (this.activeSection === 'channels' && this.activeChannelIndex !== null) {
+              const selectedChannelFromIndex = this.selectedCategory!.channels[this.activeChannelIndex];
+              this.selectChannel(selectedChannelFromIndex!);
+            }
+          }
+          break;
+          case 'cancel': {
+            if (this.activeSection === 'channels') {
+              this.activeSection = 'category';
+            }
+            else if (this.activeSection === 'category') {
+              this.goHome();
+            }
+          }
+          break;
+        }
+
+        this._cdr.detectChanges();
+      });
+  }
+
+  async updateFilter(newFilter: string | Event) {
+    if (typeof newFilter === 'string') {
+      this._filter$.next(newFilter);
+      return;
+    } else {
+      const value = (newFilter.target as HTMLInputElement).value;
+      this._filter$.next(value);
+    }
+
+    this.resetIndexes();
+
+    const categories = await firstValueFrom(this.filteredCategories$);
+    if (categories.length) {
+      this.selectCategory(categories[0]);
+    }
+
+    this.isShowingSearchBar = false;
+  }
+
+  selectCategory(category: ChannelCategory) {
     this.selectedCategory = category;
+    this.activeChannelIndex = 0;
+    this.activeSection = 'channels';
+    this.scrollChannelIntoView();
   }
 
   selectChannel(channel: IChannel) {
     this.selectedChannel = channel;
+    this.activeSection = 'channels';
   }
 
   goHome() {
-    this._router.navigateByUrl('/home');
+    this._router.navigateByUrl('home');
   }
 
-  updateFilter(event: any) {
-    console.log({ event });
+  onCategoryHover(index: number) {
+    if (this.activeSection !== 'category') return;
+    this.activeCategoryIndex = index;
+  }
+
+  onChannelHover(index: number) {
+    if (this.activeSection !== 'channels') return;
+    this.activeChannelIndex = index;
+  }
+
+  private resetIndexes() {
+    this.activeCategoryIndex = 0;
+    this.activeChannelIndex = 0;
+    this.selectedCategory = null;
+    this.selectedChannel = null;
+    this.activeSection = 'category';
+    this.scrollCategoryIntoView();
+  }
+
+  private scrollCategoryIntoView() {
+    const el = this.categoryItems?.get(this.activeCategoryIndex);
+    el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  private scrollChannelIntoView() {
+    const el = this.channelItems?.get(this.activeChannelIndex);
+    el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  private updateChannelIndex(isPositive: boolean) {
+    if (!isPositive) {
+      if (this.activeChannelIndex > 0) {
+        this.activeChannelIndex -= 1;
+      } else {
+        this.activeChannelIndex = this.selectedCategory!.channels.length - 1;
+      }
+    } else {
+      if (this.activeChannelIndex < (this.selectedCategory!.channels.length - 1)) {
+        this.activeChannelIndex += 1;
+      } else {
+        this.activeChannelIndex = 0;
+      }
+    }
+    this.scrollChannelIntoView();
+  }
+
+  ngOnDestroy(): void {
+    this._destroy$.next();
+    this._destroy$.complete();
   }
 }

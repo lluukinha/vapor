@@ -76,7 +76,7 @@ export class HomeComponent implements OnDestroy {
             break;
 
           case 'confirm':
-            this.sections[this.selectedSectionIndex].method();
+            return this.sections[this.selectedSectionIndex].method();
           break;
         }
 

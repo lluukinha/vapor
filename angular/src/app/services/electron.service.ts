@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { ISession } from '../models/session.model';
 import { BehaviorSubject, filter, map } from 'rxjs';
-import { ChannelCategory, ChannelGroups, IChannel, ISeriesShow } from '../models/channel.model';
+import { ChannelCategory, ChannelGroups, IChannel, ISeriesShow, MediaTypeEnum } from '../models/channel.model';
 import { Router } from '@angular/router';
 
 @Injectable({ providedIn: 'root' })
