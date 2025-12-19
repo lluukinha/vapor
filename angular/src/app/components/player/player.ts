@@ -1,7 +1,13 @@
-import { ChangeDetectorRef, Component, ElementRef, inject, Input, OnDestroy, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, EventEmitter, inject, Input, OnDestroy, Output, ViewChild } from '@angular/core';
 import { IChannel } from '../../models/channel.model';
 import { BehaviorSubject, Subject, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
+
+enum VideoStatus {
+  LOADING,
+  ERROR,
+  SUCCESS
+}
 
 @Component({
   standalone: true,
@@ -12,14 +18,31 @@ import { CommonModule } from '@angular/common';
 })
 export class PlayerComponent implements OnDestroy {
   @ViewChild('video', { static: true }) videoRef!: ElementRef<HTMLVideoElement>;
+  @Output() playerClicked = new EventEmitter();
 
   private readonly _cdr = inject(ChangeDetectorRef);
 
   private readonly _destroy$ = new Subject<void>();
   private _playerUrl: string = "";
+  private readonly attempts = 3;
+  private remainingAttempts = this.attempts;
 
   public isShowingDetails: boolean = false;
   public channelName: string = "";
+
+  public videoStatus: VideoStatus = VideoStatus.SUCCESS;
+
+  get hasError() {
+    return this.videoStatus === VideoStatus.ERROR;
+  }
+
+  get isLoading() {
+    return this.videoStatus === VideoStatus.LOADING;
+  }
+
+  get isPlayable() {
+    return this.videoStatus === VideoStatus.SUCCESS;
+  }
 
   public isPlayerFullscreen: boolean = false;
 
@@ -57,12 +80,6 @@ export class PlayerComponent implements OnDestroy {
   }
 
   private showDetails() {
-    if (!this.isFullscreen$.value) {
-      this.isShowingDetails = false;
-      this.showDetailsTimeout = undefined;
-      return;
-    }
-
     this.isShowingDetails = true;
     this.showDetailsTimeout = setTimeout(() => {
       this.isShowingDetails = false;
@@ -72,8 +89,10 @@ export class PlayerComponent implements OnDestroy {
   }
 
   play(url: string) {
+    this.remainingAttempts = this.attempts;
     const video = this.videoRef.nativeElement;
     console.log('▶️ Tocando via proxy:', this._playerUrl);
+    this.videoStatus = VideoStatus.LOADING;
 
     const proxyUrl = `http://localhost:3333/stream?url=${encodeURIComponent(url)}`;
     const sourceUrl = proxyUrl;
@@ -86,12 +105,16 @@ export class PlayerComponent implements OnDestroy {
 
     video.load();
 
+    this._cdr.detectChanges();
+
     video.addEventListener('loadedmetadata', () => {
       console.log('✅ loadedmetadata');
     });
 
     video.addEventListener('canplay', () => {
       console.log('✅ canplay');
+      this.videoStatus = VideoStatus.SUCCESS;
+      this._cdr.detectChanges();
     });
 
     video.addEventListener('playing', () => {
@@ -100,9 +123,18 @@ export class PlayerComponent implements OnDestroy {
 
     video.addEventListener('error', () => {
       console.error('❌ video error', video.error);
-      video.src = proxyUrl;
-      video.load();
-      video.play().catch(console.error);
+
+      if (this.remainingAttempts === 0) {
+        this.videoStatus = VideoStatus.ERROR;
+        this._cdr.detectChanges();
+      } else {
+        console.log('Retrying to play')
+        this.videoStatus = VideoStatus.LOADING;
+        this.remainingAttempts -= 1;
+        // video.src = proxyUrl;
+        video.load();
+        video.play().catch(console.error);
+      }
     });
 
     video.play()
@@ -112,9 +144,9 @@ export class PlayerComponent implements OnDestroy {
       })
     .catch(err => {
       console.error('❌ play() failed', err);
-      video.src = proxyUrl;
-      video.load();
-      video.play().catch(console.error);
+      // video.src = proxyUrl;
+      // video.load();
+      // video.play().catch(console.error);
     });
   }
 

@@ -5,26 +5,44 @@
   </div>
 
   <div class="flex gap-2">
-    <button [class.opacity-50]="!useUrl" (click)="useUrl = true">
+    <button
+      [class.opacity-50]="loginType !== loginTypeEnum.URL"
+      (click)="loginType = loginTypeEnum.URL"
+    >
       USAR URL
     </button>
 
-    <button [class.opacity-50]="useUrl" (click)="useUrl = false">
+    <button
+      [class.opacity-50]="loginType !== loginTypeEnum.USERNAME"
+      (click)="loginType = loginTypeEnum.USERNAME"
+    >
       USAR LOGIN E SENHA
+    </button>
+
+    <button
+      [class.opacity-50]="loginType !== loginTypeEnum.FILE"
+      (click)="loginType = loginTypeEnum.FILE"
+    >
+      USAR ARQUIVO
     </button>
   </div>
 
-  @if (useUrl) {
-  <div class="w-1/2 flex flex-col text-black">
-    <input [(ngModel)]="host" placeholder="http://example.com/get.php?..." class="p-2 rounded" />
-  </div>
-  } @else {
-  <div class="w-1/3 flex flex-col gap-2 text-black">
-    <input [(ngModel)]="host" placeholder="http://example.com" class="p-2 rounded" />
-    <input [(ngModel)]="username" placeholder="User" class="p-2 rounded" />
-    <input [(ngModel)]="password" type="password" placeholder="Password" class="p-2 rounded" />
-  </div>
-}
+  @if (loginType == loginTypeEnum.URL) {
+    <div class="w-1/2 flex flex-col text-black">
+      <input [(ngModel)]="url" placeholder="http://example.com/get.php?..." class="p-2 rounded" />
+    </div>
+  }
+  @else if (loginType == loginTypeEnum.USERNAME) {
+    <div class="w-1/3 flex flex-col gap-2 text-black">
+      <input [(ngModel)]="host" placeholder="http://example.com" class="p-2 rounded" />
+      <input [(ngModel)]="username" placeholder="User" class="p-2 rounded" />
+      <input [(ngModel)]="password" type="password" placeholder="Password" class="p-2 rounded" />
+    </div>
+  }
+  @else if (loginType === loginTypeEnum.FILE) {
+    <input type="file" (change)="onFileSelected($event)" />
+
+  }
 
 <button (click)="login()">Entrar</button>
 

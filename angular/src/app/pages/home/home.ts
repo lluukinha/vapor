@@ -5,6 +5,7 @@ import { MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Subject, takeUntil } from 'rxjs';
+import { ElectronService } from '../../services/electron.service';
 
 @Component({
   standalone: true,
@@ -19,6 +20,7 @@ export class HomeComponent implements OnDestroy {
   private _gamepad = inject(GamepadService);
   private _sanitizer = inject(DomSanitizer);
   private _cdr = inject(ChangeDetectorRef);
+  private _electron = inject(ElectronService);
 
   private _destroy$ = new Subject<void>();
   public selectedSectionIndex = 0;
@@ -88,6 +90,10 @@ export class HomeComponent implements OnDestroy {
 
   goVod() {
     this._router.navigateByUrl('/vod');
+  }
+
+  logout() {
+    this._electron.logout();
   }
 
   ngOnDestroy() {

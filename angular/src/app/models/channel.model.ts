@@ -1,4 +1,5 @@
 export interface IChannel {
+  id: string;
   name: string;
   tvgId?: string;
   tvgName?: string;

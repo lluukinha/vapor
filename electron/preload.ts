@@ -8,10 +8,8 @@ contextBridge.exposeInMainWorld('iptv', {
 });
 
 contextBridge.exposeInMainWorld('electronAPI', {
-  fetchText: (url: string) =>
-    ipcRenderer.invoke('fetch-text', url),
-  saveSession: (data: any) =>
-    ipcRenderer.invoke('save-session', data),
-  loadSession: () =>
-    ipcRenderer.invoke('load-session')
+  fetchText: (url: string) => ipcRenderer.invoke('fetch-text', url),
+  saveSession: (data: any) => ipcRenderer.invoke('save-session', data),
+  loadSession: () => ipcRenderer.invoke('load-session'),
+  removeSession: () => ipcRenderer.invoke('remove-session')
 });

@@ -1,6 +1,6 @@
-import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChild, ViewChildren } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
 import { ElectronService } from '../../services/electron.service';
-import { BehaviorSubject, firstValueFrom, Subject, takeUntil } from 'rxjs';
+import { firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { ChannelCategory, IChannel } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { PlayerComponent } from '../../components/player/player';
@@ -26,14 +26,12 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   private readonly _destroy$ = new Subject<void>();
 
   public liveCategories$ = this._electron.liveCategories$;
-
   public activeCategoryIndex: number = 0;
   public activeChannelIndex: number = 0;
   public activeSection: 'category' | 'channels' = 'category';
   public selectedCategory: ChannelCategory | null = null;
   public selectedChannel: IChannel | null = null;
   public isPlayerFullscreen: boolean = false;
-
   public dateTime: string = "";
 
   ngOnInit() {
@@ -116,11 +114,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
             }
             else if (this.activeSection === 'channels' && this.activeChannelIndex !== null) {
               const selectedChannelFromIndex = this.selectedCategory!.channels[this.activeChannelIndex];
-              if (selectedChannelFromIndex.name === this.selectedChannel?.name) {
-                this.isPlayerFullscreen = true;
-              } else {
-                this.selectChannel(selectedChannelFromIndex!);
-              }
+              this.selectChannel(selectedChannelFromIndex!);
             }
           }
           break;
@@ -150,6 +144,11 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   }
 
   selectChannel(channel: IChannel) {
+    if (channel.id === this.selectedChannel?.id) {
+      this.isPlayerFullscreen = true;
+      return;
+    }
+
     this.selectedChannel = channel;
     this.activeSection = 'channels';
   }
@@ -166,6 +165,10 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   onChannelHover(index: number) {
     if (this.activeSection !== 'channels') return;
     this.activeChannelIndex = index;
+  }
+
+  playerClicked() {
+    this.isPlayerFullscreen = !this.isPlayerFullscreen;
   }
 
   private scrollCategoryIntoView() {

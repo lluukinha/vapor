@@ -47,9 +47,12 @@ export class IptvService {
         type = MediaTypeEnum.LIVE;
       }
 
+      const tvgId = this.extract(line, /tvg-id="([^"]*)"/);
+
       const channel: IChannel = {
+        id: `${tvgId}_${i}`,
         name,
-        tvgId: this.extract(line, /tvg-id="([^"]*)"/),
+        tvgId,
         tvgName: this.extract(line, /tvg-name="([^"]*)"/),
         logo: this.extract(line, /tvg-logo="([^"]*)"/),
         group,

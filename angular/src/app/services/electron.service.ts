@@ -1,10 +1,13 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { ISession } from '../models/session.model';
 import { BehaviorSubject, filter, map } from 'rxjs';
 import { ChannelCategory, ChannelGroups, IChannel, ISeriesShow } from '../models/channel.model';
+import { Router } from '@angular/router';
 
 @Injectable({ providedIn: 'root' })
 export class ElectronService {
+
+  private readonly _router = inject(Router);
 
   private _session$ = new BehaviorSubject<ISession | null>(null);
   private _channelGroups$ = this._session$.pipe(filter(s => !!s), map(s => s.channels));
@@ -54,8 +57,9 @@ export class ElectronService {
     return session;
   }
 
-  removeSession() {
-    this._session$.next(null);
+  async logout() {
+    await (window as any).electronAPI.removeSession();
+    this._router.navigateByUrl('/login');
   }
 
   private toCategories(groups: Record<string, IChannel[]>): ChannelCategory[] {

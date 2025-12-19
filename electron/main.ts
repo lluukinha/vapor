@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain } from 'electron';
 import path from 'path';
 import fs from 'fs';
 import http from 'http';
+import https from 'https';
 import { spawn } from 'child_process';
 
 const SESSION_FILE = 'session.json';
@@ -58,6 +59,17 @@ ipcMain.handle('load-session', async () => {
 
   const content = fs.readFileSync(filePath, 'utf-8');
   return JSON.parse(content);
+});
+
+ipcMain.handle('remove-session', async () => {
+  const filePath = path.join(app.getPath('userData'), SESSION_FILE);
+
+  if (fs.existsSync(filePath)) {
+    fs.unlinkSync(filePath);
+    console.log('🗑️ Sessão removida:', filePath);
+  }
+
+  return true;
 });
 
 export function getFfmpegPath() {

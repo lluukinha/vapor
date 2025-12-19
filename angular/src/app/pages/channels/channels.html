@@ -2,7 +2,7 @@
 
     <!-- Sidebar -->
     <aside class="w-64 bg-[#0b0f14] border-r border-white/10 p-4 flex flex-col overflow-hidden">
-      <div class="text-blue-500 font-bold text-2xl mb-6">tv</div>
+      <div class="text-blue-500 font-bold text-2xl mb-6">vaporTv</div>
 
       <nav class="space-y-2 text-sm overflow-auto">
         <div class="space-y-1 h-full">
@@ -42,6 +42,7 @@
             [isFullscreen]="isPlayerFullscreen"
             [isVod]="false"
             [hidden]="!selectedChannel"
+            (playerClicked)="playerClicked()"
           />
         </div>
 
@@ -57,11 +58,11 @@
 
                 <span class="bg-neutral-secondary-medium border border-default-medium text-heading text-xs font-medium px-1.5 py-0.5 rounded">LIVE</span>
               </div>
-              <div class="text-white/60 text-sm mb-1">
-                11:58 – 12:51 PM · 27 min
+              <div class="text-white/60 text-sm my-1">
+                <!-- 11:58 – 12:51 PM · 27 min -->
               </div>
               <p class="text-white/50 text-sm">
-                Program description
+                <!-- Program description -->
               </p>
             </div>
           }
@@ -72,9 +73,9 @@
       <div class="flex items-center px-4 py-2 text-white/60 text-sm border-b border-white/10">
         <span class="w-48">{{ dateTime }}</span>
         <div class="flex-1 flex justify-between">
-          <span>12:00 PM</span>
+          <!-- <span>12:00 PM</span>
           <span>12:30 PM</span>
-          <span>01:00 PM</span>
+          <span>01:00 PM</span> -->
         </div>
       </div>
 
@@ -84,14 +85,14 @@
 
           <!-- Channels -->
           <div class="border-r border-white/10 overflow-auto">
-            @for (channel of selectedCategory?.channels; track channel.name) {
+            @for (channel of selectedCategory?.channels; track channel.id) {
               <div
                 #channelItem
                 role="button"
                 class="h-14 flex items-center gap-4 border-b border-gray-700"
                 [ngClass]="{
-                  'font-semibold': selectedChannel?.name === channel.name,
-                  'text-white/60': selectedChannel?.name !== channel.name,
+                  'font-semibold': selectedChannel?.id === channel.id,
+                  'text-white/60': selectedChannel?.id !== channel.id,
                   'bg-gray-700': activeChannelIndex === $index
                 }"
                 (click)="selectChannel(channel)"
@@ -103,7 +104,7 @@
                     {{ channel.name }}
                   </div>
 
-                  @if (selectedChannel?.name === channel.name) {
+                  @if (selectedChannel?.id === channel.id) {
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" />
                     </svg>
@@ -120,74 +121,3 @@
 
     </main>
   </div>
-
-<!-- <div class="flex justify-between h-full overflow-hidden">
-  <div class="flex w-2/4">
-    <div class="w-1/2 overflow-auto" [class.opacity-50]="activeSection === 'channels'">
-      <div class="relative flex flex-col rounded-lg shadow-sm">
-        <nav class="flex flex-col gap-1 p-1.5">
-          @for (cat of liveCategories$ | async; track cat.name) {
-            <div
-              #categoryItem
-              role="button"
-              class="text-slate-300 flex w-full items-center rounded-md p-3 transition-all select-none"
-              [class.bg-slate-100]="selectedCategory?.name === cat.name"
-              [class.text-slate-900]="selectedCategory?.name === cat.name"
-              [class.ring-4]="activeCategoryIndex === $index && activeSection === 'category'"
-              (click)="selectCategory(cat)"
-              (mouseenter)="onCategoryHover($index)"
-            >
-              {{ cat.name }} ({{ cat.channels.length }})
-            </div>
-          }
-        </nav>
-      </div>
-    </div>
-
-  <div class="w-1/2 overflow-auto" [class.opacity-50]="activeSection === 'category'">
-    @if (selectedCategory) {
-      <div class="relative flex flex-col rounded-lg shadow-sm">
-        <nav class="flex flex-col gap-1 p-1.5">
-          @for (channel of selectedCategory.channels; track channel.name) {
-            <div
-              #channelItem
-              role="button"
-              class="text-slate-300 flex w-full items-center gap-3 rounded-md p-3 transition-all hover:ring-4 select-none"
-              [class.bg-slate-100]="selectedChannel?.name === channel.name"
-              [class.text-slate-900]="selectedChannel?.name === channel.name"
-              [class.ring-4]="activeChannelIndex === $index"
-              (click)="selectChannel(channel)"
-              (mouseenter)="onChannelHover($index)"
-            >
-              <img [src]="channel.logo" class="w-8" />
-              {{ channel.name }}
-            </div>
-          }
-        </nav>
-      </div>
-    }
-  </div>
-
-  </div>
-
-  <div class="w-2/4 flex justify-end">
-    <app-player
-      #player
-      class="w-full h-full"
-      [channel]="selectedChannel"
-      [isFullscreen]="isPlayerFullscreen"
-      [isVod]="false"
-    />
-
-    @if (!!selectedChannel) {
-      {{ selectedChannel.name }}
-
-    }
-
-    <div class="absolute bottom-4 right-4 flex gap-4">
-      <button (click)="isPlayerFullscreen = !isPlayerFullscreen">tela cheia</button>
-      <button (click)="goHome()">voltar</button>
-
-    </div>
-  </div>
-</div> -->

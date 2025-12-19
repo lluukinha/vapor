@@ -8,6 +8,7 @@ declare global {
       fetchText(url: string): Promise<string>;
       saveSession(data: ISession): Promise<boolean>;
       loadSession(): Promise<ISession>;
+      removeSession(): Promise<void>;
     };
   }
 }
