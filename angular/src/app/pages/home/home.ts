@@ -54,7 +54,7 @@ export class HomeComponent implements OnDestroy {
         </svg>
       `),
       id: MediaTypeEnum.SERIES,
-      method: () => this.goVod()
+      method: () => this.goSeries()
     },
   ];
 
@@ -90,6 +90,10 @@ export class HomeComponent implements OnDestroy {
 
   goVod() {
     this._router.navigateByUrl('/vod');
+  }
+
+  goSeries() {
+    this._router.navigateByUrl('/series');
   }
 
   logout() {

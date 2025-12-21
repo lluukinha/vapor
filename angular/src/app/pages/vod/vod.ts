@@ -34,7 +34,7 @@ export class VodComponent implements OnInit, OnDestroy {
 
   public activeCategoryIndex: number = 0;
   public activeChannelIndex: number = 0;
-  public activeSection: 'category' | 'channels' = 'category';
+  public activeSection: 'category' | 'channels' | 'vod' = 'category';
   public selectedCategory: ChannelCategory | null = null;
   public selectedChannel: IChannel | null = null;
   public filter$ = this._filter$
@@ -85,10 +85,16 @@ export class VodComponent implements OnInit, OnDestroy {
             if (this.activeSection === 'channels') {
               this.activeSection = 'category';
             }
+            else if (this.activeSection === 'vod') {
+              this.activeSection = 'channels';
+            }
           break;
           case 'right':
             if (this.activeSection === 'category' && !!this.selectedCategory) {
               this.activeSection = 'channels';
+            }
+            else if (this.activeSection === 'channels' && !!this.selectedChannel) {
+              this.activeSection = 'vod';
             }
           break;
           case 'down': {
@@ -130,10 +136,16 @@ export class VodComponent implements OnInit, OnDestroy {
               const selectedChannelFromIndex = this.selectedCategory!.channels[this.activeChannelIndex];
               this.selectChannel(selectedChannelFromIndex!);
             }
+            else if (this.activeSection === 'vod' && this.selectedChannel) {
+              this.isShowingPlayer$.next(true);
+            }
           }
           break;
           case 'cancel': {
-            if (this.activeSection === 'channels') {
+            if (this.activeSection === 'vod') {
+              this.activeSection = 'channels';
+            }
+            else if (this.activeSection === 'channels') {
               this.activeSection = 'category';
             }
             else if (this.activeSection === 'category') {
@@ -157,20 +169,18 @@ export class VodComponent implements OnInit, OnDestroy {
     this.isShowingSearchBar$.next(false);
   }
 
-  selectCategory(category: ChannelCategory) {
+  selectCategory(category: ChannelCategory, index?: number) {
+    if (index !== undefined) this.activeCategoryIndex = index;
     this.selectedCategory = category;
     this.activeChannelIndex = 0;
     this.activeSection = 'channels';
     this.scrollChannelIntoView();
   }
 
-  selectChannel(channel: IChannel) {
-    if (channel.id === this.selectedChannel?.id) {
-      this.isShowingPlayer$.next(true);
-    }
-
+  selectChannel(channel: IChannel, index?: number) {
+    if (index !== undefined) this.activeChannelIndex = index;
     this.selectedChannel = channel;
-    this.activeSection = 'channels';
+    this.activeSection = 'vod';
   }
 
   goHome() {

@@ -22,9 +22,10 @@
         @for (btn of closePopupButtons; track btn.id) {
           <button
             type="button"
-            class="text-body box-border rounded hover:text-heading shadow-xs font-medium leading-5 rounded-base text-sm px-4 py-2.5 focus:outline-none w-full"
+            class="text-body box-border rounded hover:text-heading shadow-xs font-medium leading-5 rounded-base text-sm px-4 py-2.5 focus:outline-none w-full hover:opacity-100"
             [ngClass]="btn.classList"
             [class.opacity-50]="(closePopupSelectedId$ | async) != btn.id"
+            (click)="btn.method()"
           >
             {{ btn.text}}
           </button>

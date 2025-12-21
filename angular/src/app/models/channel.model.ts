@@ -29,6 +29,11 @@ export interface ChannelCategory {
   channels: IChannel[];
 }
 
+export interface SeriesCategory {
+  name: string;
+  series: ISeriesShow[];
+};
+
 export interface ISeriesSeason {
   season: number;
   episodes: IChannel[];

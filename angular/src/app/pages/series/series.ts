@@ -1,0 +1,351 @@
+import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChild, ViewChildren } from '@angular/core';
+import { ElectronService } from '../../services/electron.service';
+import { BehaviorSubject, debounceTime, distinctUntilChanged, filter, firstValueFrom, map, shareReplay, Subject, switchMap, takeUntil, tap, withLatestFrom } from 'rxjs';
+import { ChannelCategory, IChannel, ISeriesSeason, ISeriesShow, SeriesCategory } from '../../models/channel.model';
+import { CommonModule } from '@angular/common';
+import { PlayerComponent } from '../../components/player/player';
+import { Router } from '@angular/router';
+import { GamepadService } from '../../services/gamepad.service';
+import { FormsModule } from '@angular/forms';
+import { SearchInputComponent } from '../../components/search-input/search-input';
+import { VodPlayerComponent } from '../../components/vod-player/vod-player';
+
+@Component({
+  standalone: true,
+  selector: 'app-series',
+  imports: [CommonModule, FormsModule, SearchInputComponent, VodPlayerComponent],
+  templateUrl: './series.html',
+  styleUrl: './series.scss',
+})
+export class SeriesComponent implements OnInit, OnDestroy {
+  @ViewChildren('categoryItem') categoryItems!: QueryList<ElementRef<HTMLElement>>;
+  @ViewChildren('seriesItem') seriesItems!: QueryList<ElementRef<HTMLElement>>;
+  @ViewChildren('seasonsItem') seasonItems!: QueryList<ElementRef<HTMLElement>>;
+  @ViewChildren('episodesItem') episodeItems!: QueryList<ElementRef<HTMLElement>>;
+
+  private _electron = inject(ElectronService);
+  private _router = inject(Router);
+  private _gamepad = inject(GamepadService);
+  private _cdr = inject(ChangeDetectorRef);
+
+  private readonly _destroy$ = new Subject<void>();
+  private readonly _filter$ = new BehaviorSubject<string>('');
+
+  public isShowingSearchBar$ = new BehaviorSubject<boolean>(false);
+  public isShowingPlayer$ = new BehaviorSubject<boolean>(false);
+
+  public activeCategoryIndex: number = 0;
+  public activeSeriesIndex: number = 0;
+  public activeSeasonIndex: number = 0;
+  public activeEpisodeIndex: number = 0;
+  public activeSection: 'category' | 'series' | 'seasons' | 'episodes' | 'vod' = 'category';
+  public selectedCategory: SeriesCategory | null = null;
+  public selectedSeries: ISeriesShow | null = null;
+  public selectedSeason: ISeriesSeason | null = null;
+  public selectedChannel: IChannel | null = null;
+  public filter$ = this._filter$
+    .asObservable()
+    .pipe(
+      distinctUntilChanged(),
+      shareReplay(1)
+    );
+  public hasFilter$ = this.filter$.pipe(map(f => !!f.trim().length));
+
+  public filteredCategories$ = this._electron.seriesCategories$
+    .pipe(
+      switchMap(categories => this.filter$
+        .pipe(
+          map(f => {
+            const filteredCategories: SeriesCategory[] = [];
+
+            console.log({ categories });
+
+            Object.keys(categories).forEach(c => {
+              const series = categories[c].filter(c => c.name.toLocaleLowerCase().search(f.toLocaleLowerCase()) > -1);
+              if (series.length > 0) {
+                filteredCategories.push({ name: c, series: series });
+              }
+            })
+
+            return filteredCategories;
+          })
+        )
+      ),
+      shareReplay(1)
+    );
+
+  ngOnInit() {
+    this._gamepad.buttonPressed$
+      .pipe(
+        withLatestFrom(this.isShowingSearchBar$, this.isShowingPlayer$),
+        filter(([_, isShowingSearchBar, isShowingPlayer]) => !isShowingSearchBar && !isShowingPlayer),
+        takeUntil(this._destroy$)
+      )
+      .subscribe(async ([button]) => {
+        if (button === null) return;
+
+        switch (button) {
+          case 'tertiary':
+            this.isShowingSearchBar$.next(true);
+          break;
+          case 'left': {
+            switch (this.activeSection) {
+              case 'category':
+              break;
+              case 'series':
+                this.activeSection = 'category';
+                break;
+              case 'seasons':
+                this.activeSection = 'series';
+                break;
+              case 'episodes':
+                this.activeSection = 'seasons';
+                break;
+              case 'vod':
+                this.activeSection = 'episodes';
+                break;
+            }
+          }
+          break;
+          case 'right':
+            switch (this.activeSection) {
+              case 'category':
+                if (!!this.selectedCategory && !!this.selectedCategory.series?.length) {
+                  this.activeSection = 'series';
+                }
+                break;
+              case 'series':
+                if (!!this.selectedSeries && !!this.selectedSeries.seasons?.length) {
+                  this.activeSection = 'seasons';
+                }
+                break;
+              case 'seasons':
+                if (!!this.selectedSeason && !!this.selectedSeason.episodes?.length) {
+                  this.activeSection = 'episodes';
+                }
+                break;
+              case 'episodes':
+                if (!!this.selectedChannel) {
+                  this.activeSection = 'vod';
+                }
+                break;
+              case 'vod':
+              break;
+            }
+          break;
+          case 'down': {
+            switch (this.activeSection) {
+              case 'category':
+                const categories = await firstValueFrom(this.filteredCategories$);
+                if (this.activeCategoryIndex < (categories.length - 1)) {
+                  this.activeCategoryIndex += 1;
+                } else {
+                  this.activeCategoryIndex = 0;
+                }
+                this.scrollCategoryIntoView();
+                break;
+              case 'series':
+                if (this.activeSeriesIndex < ((this.selectedCategory?.series || []).length - 1)) {
+                  this.activeSeriesIndex += 1;
+                } else {
+                  this.activeSeriesIndex = 0;
+                }
+                this.scrollSeriesIntoView();
+                break;
+              case 'seasons':
+                if (this.activeSeasonIndex < ((this.selectedSeries?.seasons || []).length - 1)) {
+                  this.activeSeasonIndex += 1;
+                } else {
+                  this.activeSeasonIndex = 0;
+                }
+                this.scrollSeasonsIntoView();
+                break;
+              case 'episodes':
+                if (this.activeEpisodeIndex < ((this.selectedSeason?.episodes || []).length - 1)) {
+                  this.activeEpisodeIndex += 1;
+                } else {
+                  this.activeEpisodeIndex = 0;
+                }
+                this.scrollEpisodesIntoView();
+                break;
+              case 'vod':
+                break;
+            }
+          }
+          break;
+          case 'up': {
+            switch (this.activeSection) {
+              case 'category':
+                const categories = await firstValueFrom(this.filteredCategories$);
+                if (this.activeCategoryIndex > 0) {
+                  this.activeCategoryIndex -= 1;
+                } else {
+                  this.activeCategoryIndex = categories.length - 1;
+                }
+                this.scrollCategoryIntoView();
+                break;
+              case 'series':
+                if (this.activeSeriesIndex > 0) {
+                  this.activeSeriesIndex -= 1;
+                } else {
+                  this.activeSeriesIndex = (this.selectedCategory?.series || []).length - 1;
+                }
+                this.scrollSeriesIntoView();
+                break;
+              case 'seasons':
+                if (this.activeSeasonIndex > 0) {
+                  this.activeSeasonIndex -= 1;
+                } else {
+                  this.activeSeasonIndex = ((this.selectedSeries?.seasons || []).length - 1);
+                }
+                this.scrollSeasonsIntoView();
+                break;
+              case 'episodes':
+                if (this.activeEpisodeIndex > 0) {
+                  this.activeEpisodeIndex -= 1;
+                } else {
+                  this.activeEpisodeIndex = ((this.selectedSeason?.episodes || []).length - 1);
+                }
+                this.scrollEpisodesIntoView();
+                break;
+              case 'vod':
+                break;
+            }
+          }
+          break;
+          case 'confirm': {
+            switch (this.activeSection) {
+              case 'category':
+                const categories = await firstValueFrom(this.filteredCategories$);
+                this.selectCategory(categories[this.activeCategoryIndex]);
+              break;
+              case 'series':
+                const selectedSeriesFromIndex = this.selectedCategory!.series[this.activeSeriesIndex];
+                this.selectSeries(selectedSeriesFromIndex!);
+                break;
+              case 'seasons':
+                const selectedSeasonFromIndex = this.selectedSeries!.seasons[this.activeSeasonIndex];
+                this.selectSeason(selectedSeasonFromIndex);
+                break;
+              case 'episodes':
+                const selectedEpisodeFromIndex = this.selectedSeason!.episodes[this.activeEpisodeIndex];
+                this.selectChannel(selectedEpisodeFromIndex);
+                break;
+              case 'vod':
+                this.isShowingPlayer$.next(true);
+                break;
+            }
+          }
+          break;
+          case 'cancel': {
+            switch (this.activeSection) {
+              case 'category':
+                this.goHome();
+              break;
+              case 'series':
+                this.activeSection = 'category';
+                break;
+              case 'seasons':
+                this.activeSection = 'series';
+                break;
+              case 'episodes':
+                this.activeSection = 'seasons';
+                break;
+              case 'vod':
+                this.activeSection = 'episodes';
+                break;
+            }
+          }
+          break;
+        }
+
+        this._cdr.detectChanges();
+      });
+  }
+
+  async updateFilter(newFilter: string | Event) {
+    if (!(typeof newFilter === 'string')) return;
+
+    this._filter$.next(newFilter);
+    this.resetIndexes();
+    const categories = await firstValueFrom(this.filteredCategories$);
+    if (categories.length) this.selectCategory(categories[0]);
+    this.isShowingSearchBar$.next(false);
+  }
+
+  selectCategory(category: SeriesCategory, index? : number) {
+    if (index !== undefined) this.activeCategoryIndex = index;
+    this.selectedCategory = category;
+    this.activeSeriesIndex = 0;
+    this.activeSeasonIndex = 0;
+    this.activeEpisodeIndex = 0;
+    this.activeSection = 'series';
+    this.scrollSeriesIntoView();
+  }
+
+  selectSeries(series: ISeriesShow, index?: number) {
+    if (index !== undefined) this.activeSeriesIndex = index;
+    this.selectedSeries = series;
+    this.activeSeasonIndex = 0;
+    this.activeEpisodeIndex = 0;
+    this.activeSection = 'seasons';
+    this.scrollSeasonsIntoView();
+  }
+
+  selectSeason(season: ISeriesSeason, index?: number) {
+    if (index !== undefined) this.activeSeasonIndex = index;
+    this.selectedSeason = season;
+    this.activeEpisodeIndex = 0;
+    this.activeSection = 'episodes';
+    this.scrollEpisodesIntoView();
+  }
+
+  selectChannel(episode: IChannel, index?: number) {
+    if (index !== undefined) this.activeEpisodeIndex = index;
+    this.selectedChannel = episode;
+    this.activeEpisodeIndex = 0;
+    this.activeSection = 'vod';
+  }
+
+  goHome() {
+    this._router.navigateByUrl('home');
+  }
+
+  private resetIndexes() {
+    this.activeCategoryIndex = 0;
+    this.activeSeriesIndex = 0;
+    this.activeSeasonIndex = 0;
+    this.activeEpisodeIndex = 0;
+    this.selectedCategory = null;
+    this.selectedSeries = null;
+    this.selectedSeason = null;
+    this.selectedChannel = null;
+    this.activeSection = 'category';
+    this.scrollCategoryIntoView();
+  }
+
+  private scrollCategoryIntoView() {
+    const el = this.categoryItems?.get(this.activeCategoryIndex);
+    el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  private scrollSeriesIntoView() {
+    const el = this.seriesItems?.get(this.activeSeriesIndex);
+    el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  private scrollSeasonsIntoView() {
+    const el = this.seasonItems?.get(this.activeSeasonIndex);
+    el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  private scrollEpisodesIntoView() {
+    const el = this.episodeItems?.get(this.activeEpisodeIndex);
+    el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  ngOnDestroy(): void {
+    this._destroy$.next();
+    this._destroy$.complete();
+  }
+}

@@ -41,7 +41,6 @@ export class GamepadService {
 
     document.addEventListener('keydown', (event) => {
       let buttonPressed: UiAction | null = null;
-      console.log(event.code);
       switch (event.code) {
         case 'Space':
           buttonPressed = 'confirm';

@@ -75,6 +75,7 @@ export class ElectronService {
   private parseSeriesInfo(name: string): { show: string; season: number; episode: number; } | null {
     const match =
       name.match(/(.+?)\s*[Ss](\d{1,2})[Ee](\d{1,2})/) ||
+      name.match(/(.+?)\s*[Ss](\d{1,2}) [Ee](\d{1,2})/) ||
       name.match(/(.+?)\s*(\d{1,2})x(\d{1,2})/);
 
     if (!match) return null;

@@ -61,10 +61,12 @@ export class VodPlayerComponent implements OnDestroy {
     this.isShowingDetails$.next(true);
     this.showDetailsTimeout = setTimeout(() => {
       this.isShowingDetails$.next(false);
-    }, 2000);
+    }, 5000);
   }
 
   ngOnInit() {
+    this.showDetails();
+
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
       .subscribe(async button => {
@@ -72,8 +74,8 @@ export class VodPlayerComponent implements OnDestroy {
 
         const isShowingDetails = await firstValueFrom(this.isShowingDetails$);
         if (!isShowingDetails) {
-          console.log({ button })
-          this.isShowingDetails$.next(!isShowingDetails);
+          // this.isShowingDetails$.next(!isShowingDetails);
+          this.showDetails();
           this._cdr.detectChanges();
           return;
         }
