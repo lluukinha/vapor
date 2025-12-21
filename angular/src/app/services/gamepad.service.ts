@@ -1,6 +1,6 @@
 import { isPlatformBrowser } from "@angular/common";
 import { Inject, Injectable, PLATFORM_ID } from "@angular/core";
-import { BehaviorSubject, firstValueFrom } from "rxjs";
+import { BehaviorSubject, firstValueFrom, Subject, takeUntil } from "rxjs";
 
 @Injectable({ providedIn: 'root' })
 export class GamepadService {
@@ -24,19 +24,24 @@ export class GamepadService {
     window?.addEventListener('gamepadconnected', (e: GamepadEvent) => {
       this._gamepadIndex$.next(e.gamepad.index);
       this.updateCache();
-      this.startPolling();
     });
 
     window?.addEventListener('gamepaddisconnected', () => {
       this._gamepadIndex$.next(null);
-      this.updateCache();
-      this.stopPolling();
     });
 
     this.tryToGetGamepad();
 
+    const loop = () => {
+      this.poll(button => this.setButtonPressed(button));
+      requestAnimationFrame(loop);
+    };
+
+    loop();
+
     document.addEventListener('keydown', (event) => {
       let buttonPressed: UiAction | null = null;
+      console.log(event.code);
       switch (event.code) {
         case 'Space':
           buttonPressed = 'confirm';
@@ -45,12 +50,18 @@ export class GamepadService {
         case 'NumpadEnter':
           buttonPressed = 'start';
         break;
-        case 'AltRight':
-        case 'AltLeft':
+        case 'ControlLeft':
+        case 'ControlRight':
           buttonPressed = 'tertiary';
         break;
-        case 'ShiftRight':
+        case 'AltRight':
+        case 'AltLeft':
+          // put some action here
+        break;
         case 'ShiftLeft':
+          buttonPressed = 'secondary';
+        break;
+        case 'ShiftRight':
           buttonPressed = 'select';
         break;
         case 'Escape':
@@ -76,23 +87,23 @@ export class GamepadService {
     });
   }
 
-  private startPolling() {
-    if (this._rafId !== null) return; // Já está rodando
+  // private startPolling() {
+  //   if (this._rafId !== null) return; // Já está rodando
 
-    const loop = () => {
-      this.poll(button => this.setButtonPressed(button));
-      this._rafId = requestAnimationFrame(loop);
-    };
+  //   const loop = () => {
+  //     this.poll(button => this.setButtonPressed(button));
+  //     this._rafId = requestAnimationFrame(loop);
+  //   };
 
-    loop();
-  }
+  //   loop();
+  // }
 
-  private stopPolling() {
-    if (this._rafId !== null) {
-      cancelAnimationFrame(this._rafId);
-      this._rafId = null;
-    }
-  }
+  // private stopPolling() {
+  //   if (this._rafId !== null) {
+  //     cancelAnimationFrame(this._rafId);
+  //     this._rafId = null;
+  //   }
+  // }
 
   public async getGamepad() {
     const index = await firstValueFrom(this._gamepadIndex$);

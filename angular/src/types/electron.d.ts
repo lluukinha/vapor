@@ -9,6 +9,7 @@ declare global {
       saveSession(data: ISession): Promise<boolean>;
       loadSession(): Promise<ISession>;
       removeSession(): Promise<void>;
+      quit(): void;
     };
   }
 }

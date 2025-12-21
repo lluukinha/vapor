@@ -40,6 +40,10 @@ export class ElectronService {
     return window.electronAPI.saveSession(data);
   }
 
+  quit() {
+    return window.electronAPI.quit();
+  }
+
   private isElectron(): boolean {
     return typeof window !== 'undefined'
       && !!(window as any).electronAPI;

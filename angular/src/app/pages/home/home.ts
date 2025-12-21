@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, inject, NgZone, OnDestroy, Pipe } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import { GamepadService } from '../../services/gamepad.service';
 import { MediaTypeEnum } from '../../models/channel.model';
@@ -94,6 +94,10 @@ export class HomeComponent implements OnDestroy {
 
   logout() {
     this._electron.logout();
+  }
+
+  quit() {
+    this._electron.quit();
   }
 
   ngOnDestroy() {

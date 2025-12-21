@@ -1,0 +1,36 @@
+<app-player
+  #player
+  class="w-full h-full"
+  [isVod]="true"
+  [channel]="vod"
+  [isFullscreen]="true"
+  (playerClicked)="isShowingDetails$.next(!isShowingDetails$.value)"
+  (videoDuration)="videoDuration$.next($event)"
+/>
+
+@if (isShowingDetails$ | async) {
+  <div class="w-full h-56 bg-gradient-to-t from-black via-black/80 to-transparent absolute bottom-0 left-0 text-white text-7xl flex items-center px-8">
+    {{ vod!.name }} Duration: {{ (videoDuration$ | async)! | duration }}
+  </div>
+}
+
+@if (isClosing$ | async) {
+  <div class="search-bar absolute w-screen h-screen bg-black bg-opacity-50 top-0 left-0 flex items-center justify-center">
+    <div class="w-1/3 text-center flex flex-col gap-4">
+      DO YOU REALLY WANT TO CLOSE THE PLAYER?
+      <div class="flex gap-4 items-center">
+        @for (btn of closePopupButtons; track btn.id) {
+          <button
+            type="button"
+            class="text-body box-border rounded hover:text-heading shadow-xs font-medium leading-5 rounded-base text-sm px-4 py-2.5 focus:outline-none w-full"
+            [ngClass]="btn.classList"
+            [class.opacity-50]="(closePopupSelectedId$ | async) != btn.id"
+          >
+            {{ btn.text}}
+          </button>
+
+        }
+      </div>
+    </div>
+  </div>
+}

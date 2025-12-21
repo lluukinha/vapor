@@ -157,16 +157,6 @@ export class ChannelsComponent implements OnInit, OnDestroy {
     this._router.navigateByUrl('home');
   }
 
-  onCategoryHover(index: number) {
-    if (this.activeSection !== 'category') return;
-    this.activeCategoryIndex = index;
-  }
-
-  onChannelHover(index: number) {
-    if (this.activeSection !== 'channels') return;
-    this.activeChannelIndex = index;
-  }
-
   playerClicked() {
     this.isPlayerFullscreen = !this.isPlayerFullscreen;
   }

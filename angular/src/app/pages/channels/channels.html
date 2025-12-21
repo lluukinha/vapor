@@ -12,14 +12,13 @@
             <div
               #categoryItem
               role="button"
-              class="rounded px-3 py-2 select-none"
+              class="rounded px-3 py-2 select-none hover:bg-white/20"
               [ngClass]="{
                 'bg-white/10': selectedCategory?.name === cat.name,
                 'text-white/60': selectedCategory?.name !== cat.name,
                 'bg-white/20': activeCategoryIndex === $index && activeSection === 'category',
               }"
               (click)="selectCategory(cat)"
-              (mouseover)="onCategoryHover($index)"
             >
               {{ cat.name }} ({{ cat.channels.length }})
             </div>
@@ -89,14 +88,13 @@
               <div
                 #channelItem
                 role="button"
-                class="h-14 flex items-center gap-4 border-b border-gray-700 select-none"
+                class="h-14 flex items-center gap-4 border-b border-gray-700 select-none hover:bg-gray-700"
                 [ngClass]="{
                   'font-semibold': selectedChannel?.id === channel.id,
                   'text-white/60': selectedChannel?.id !== channel.id,
                   'bg-gray-700': activeChannelIndex === $index
                 }"
                 (click)="selectChannel(channel)"
-                (mouseenter)="onChannelHover($index)"
               >
                 <div class="flex items-center w-96 border-r border-gray-700 h-full justify-between px-4">
                   <div class="px-4 flex items-center h-full gap-4">

@@ -1,10 +1,12 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { IChannel, MediaTypeEnum, ParsedPlaylist } from '../models/channel.model';
+import { HttpClient } from '@angular/common/http';
 
 const VIDEO_EXTENSIONS = ['.mp4', '.mkv', '.avi', '.mov', '.webm'];
 
 @Injectable({ providedIn: 'root' })
 export class IptvService {
+  private _http = inject(HttpClient);
 
   private isVod(url: string): boolean {
     const lower = url.toLowerCase();
@@ -71,6 +73,10 @@ export class IptvService {
     }
 
     return result;
+  }
+
+  getDuration(url: string) {
+    return this._http.get<{ duration: number; live: boolean }>(`http://localhost:3333/duration`, { params: { url } });
   }
 
   private extract(text: string, regex: RegExp): string | undefined {

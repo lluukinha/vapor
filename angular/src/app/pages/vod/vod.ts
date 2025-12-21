@@ -1,6 +1,6 @@
 import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChild, ViewChildren } from '@angular/core';
 import { ElectronService } from '../../services/electron.service';
-import { BehaviorSubject, debounceTime, distinctUntilChanged, firstValueFrom, map, shareReplay, Subject, switchMap, takeUntil, tap } from 'rxjs';
+import { BehaviorSubject, debounceTime, distinctUntilChanged, filter, firstValueFrom, map, shareReplay, Subject, switchMap, takeUntil, tap, withLatestFrom } from 'rxjs';
 import { ChannelCategory, IChannel } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { PlayerComponent } from '../../components/player/player';
@@ -8,11 +8,12 @@ import { Router } from '@angular/router';
 import { GamepadService } from '../../services/gamepad.service';
 import { FormsModule } from '@angular/forms';
 import { SearchInputComponent } from '../../components/search-input/search-input';
+import { VodPlayerComponent } from '../../components/vod-player/vod-player';
 
 @Component({
   standalone: true,
   selector: 'app-vod',
-  imports: [CommonModule, FormsModule, SearchInputComponent, PlayerComponent],
+  imports: [CommonModule, FormsModule, SearchInputComponent, VodPlayerComponent],
   templateUrl: './vod.html',
   styleUrl: './vod.scss',
 })
@@ -28,12 +29,14 @@ export class VodComponent implements OnInit, OnDestroy {
   private readonly _destroy$ = new Subject<void>();
   private readonly _filter$ = new BehaviorSubject<string>('');
 
+  public isShowingSearchBar$ = new BehaviorSubject<boolean>(false);
+  public isShowingPlayer$ = new BehaviorSubject<boolean>(false);
+
   public activeCategoryIndex: number = 0;
   public activeChannelIndex: number = 0;
   public activeSection: 'category' | 'channels' = 'category';
   public selectedCategory: ChannelCategory | null = null;
   public selectedChannel: IChannel | null = null;
-  public isShowingSearchBar: boolean = false;
   public filter$ = this._filter$
     .asObservable()
     .pipe(
@@ -51,8 +54,8 @@ export class VodComponent implements OnInit, OnDestroy {
 
             categories.forEach(c => {
               const movies = c.channels.filter(c => c.name.toLocaleLowerCase().search(f.toLocaleLowerCase()) > -1);
-              if (movies.length > 1) {
-                filteredCategories.push({ name: c.name, channels: movies })
+              if (movies.length > 0) {
+                filteredCategories.push({ name: c.name, channels: movies });
               }
             })
 
@@ -60,24 +63,23 @@ export class VodComponent implements OnInit, OnDestroy {
           })
         )
       ),
-      tap(categories => {
-        if (categories.length) {
-          this.selectCategory(categories[0]);
-        }
-      }),
       shareReplay(1)
     );
 
   ngOnInit() {
     this._gamepad.buttonPressed$
-      .pipe(takeUntil(this._destroy$))
-      .subscribe(async button => {
-        if (button === null || this.isShowingSearchBar) return;
+      .pipe(
+        withLatestFrom(this.isShowingSearchBar$, this.isShowingPlayer$),
+        filter(([_, isShowingSearchBar, isShowingPlayer]) => !isShowingSearchBar && !isShowingPlayer),
+        takeUntil(this._destroy$)
+      )
+      .subscribe(async ([button]) => {
+        if (button === null) return;
         const categories = await firstValueFrom(this.filteredCategories$);
 
         switch (button) {
           case 'tertiary':
-            this.isShowingSearchBar = true;
+            this.isShowingSearchBar$.next(true);
           break;
           case 'left':
             if (this.activeSection === 'channels') {
@@ -90,11 +92,7 @@ export class VodComponent implements OnInit, OnDestroy {
             }
           break;
           case 'down': {
-            if (this.isShowingSearchBar) {
-
-
-            }
-            else if (this.activeSection === 'category') {
+            if (this.activeSection === 'category') {
               if (this.activeCategoryIndex < (categories.length - 1)) {
                 this.activeCategoryIndex += 1;
               } else {
@@ -150,22 +148,13 @@ export class VodComponent implements OnInit, OnDestroy {
   }
 
   async updateFilter(newFilter: string | Event) {
-    if (typeof newFilter === 'string') {
-      this._filter$.next(newFilter);
-      return;
-    } else {
-      const value = (newFilter.target as HTMLInputElement).value;
-      this._filter$.next(value);
-    }
+    if (!(typeof newFilter === 'string')) return;
 
+    this._filter$.next(newFilter);
     this.resetIndexes();
-
     const categories = await firstValueFrom(this.filteredCategories$);
-    if (categories.length) {
-      this.selectCategory(categories[0]);
-    }
-
-    this.isShowingSearchBar = false;
+    if (categories.length) this.selectCategory(categories[0]);
+    this.isShowingSearchBar$.next(false);
   }
 
   selectCategory(category: ChannelCategory) {
@@ -176,6 +165,10 @@ export class VodComponent implements OnInit, OnDestroy {
   }
 
   selectChannel(channel: IChannel) {
+    if (channel.id === this.selectedChannel?.id) {
+      this.isShowingPlayer$.next(true);
+    }
+
     this.selectedChannel = channel;
     this.activeSection = 'channels';
   }

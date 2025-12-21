@@ -72,6 +72,10 @@ ipcMain.handle('remove-session', async () => {
   return true;
 });
 
+ipcMain.handle('quit', () => {
+  app.quit();
+});
+
 const getFfmpegPath = () => {
   const isDev = !app.isPackaged;
 
@@ -110,7 +114,7 @@ const parseDurationLine = (line: string): number | null => {
 
 
 // NO SERVER - TOTALMENTE CORRIGIDO
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
 
   const url = new URL(req.url ?? '', `http://localhost:${3333}`);
   const target = url.searchParams.get('url');
@@ -142,59 +146,22 @@ const server = http.createServer((req, res) => {
   }
 
     // 🔴 MATA FFmpeg anterior SE existir
-   if (currentFfmpeg) {
-    console.log('🔄 Troca de canal - matando FFmpeg anterior');
-    currentFfmpeg.kill('SIGKILL');
-    currentFfmpeg.once('close', () => {
-      startNewFfmpeg(target, res, req); // PASSA req agora
-    });
-    return;
-  }
+  await killProcess(currentFfmpeg);
 
-  const streamType = detectStreamType(target);
-  if (streamType === 'hls') {
-    console.log('⚡ HLS nativo - 0% CPU!');
-    proxyHlsDirect(target, req, res);
-  } else {
-    console.log('🎬 FFmpeg necessário');
-    startNewFfmpeg(target, res, req);
-  }
+  currentFfmpeg = null;
+  startNewFfmpeg(target, res);
 });
 
-const proxyHlsDirect = (target: string, req: http.IncomingMessage, res: http.ServerResponse) => {
-  console.log('⚡ Proxy HLS direto:', target);
+const killProcess = (process: ChildProcess | null): Promise<void> => {
+  return new Promise((resolve) => {
+    if (!process) return resolve();
 
-  const url = new URL(target);
-  const client = url.protocol === 'https:' ? https : http;
-
-  const proxyReq = client.request(url, {
-    method: 'GET',
-    headers: {
-      ...req.headers,
-      host: url.host
-    }
+    process.once('close', () => resolve());
+    process.kill('SIGKILL');
   });
+};
 
-  proxyReq.on('response', (proxyRes) => {
-    res.writeHead(200, {
-      'Content-Type': proxyRes.headers['content-type'] || 'application/vnd.apple.mpegurl',
-      'Access-Control-Allow-Origin': '*',
-      'Cache-Control': 'no-cache',
-      'Connection': 'keep-alive'
-    });
-
-    proxyRes.pipe(res);
-  });
-
-  proxyReq.on('error', (e) => {
-    console.error('❌ Proxy erro:', e);
-    res.writeHead(500).end();
-  });
-
-  proxyReq.end();
-}
-
-const startNewFfmpeg = (target: string, res: http.ServerResponse, req: http.IncomingMessage) => {
+const startNewFfmpeg = (target: string, res: http.ServerResponse) => {
   console.log('🎬 Iniciando FFmpeg para:', target);
   const ffmpegPath = getFfmpegPath();
 
@@ -206,7 +173,7 @@ const startNewFfmpeg = (target: string, res: http.ServerResponse, req: http.Inco
     '-reconnect_delay_max', '5',
     '-i', target,
     '-c:v', 'libx264',
-    '-preset', 'veryfast',
+    '-preset', 'ultrafast',
     '-tune', 'zerolatency',
     '-profile:v', 'baseline',
     '-level', '3.0',
@@ -258,15 +225,6 @@ const startNewFfmpeg = (target: string, res: http.ServerResponse, req: http.Inco
           console.log('⏱️ Duração detectada:', d);
         }
       }
-    }
-  });
-
-  // Cleanup quando cliente fecha
-  req.on('close', () => {
-    console.log('⛔ Cliente desconectou');
-    if (currentFfmpeg) {
-      // currentFfmpeg.kill('SIGKILL');
-      currentFfmpeg = null;
     }
   });
 }
