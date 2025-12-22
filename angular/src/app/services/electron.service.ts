@@ -33,7 +33,7 @@ export class ElectronService {
     );
 
   fetchText(url: string): Promise<Response> {
-    return fetch(`http://localhost:3333/playlist?url=${encodeURIComponent(url)}`);
+    return fetch(`http://localhost:3333/playlist?name=teste&url=${encodeURIComponent(url)}`);
   }
 
   getPlaylist(name: string): Promise<Response> {

@@ -81,8 +81,6 @@ const handleSavePlaylistEndpoint = async (req: http.IncomingMessage, res: http.S
     return res.end('Missing url');
   }
 
-  console.log("buscando ", target);
-
   const response = await fetch(target);
   if (response.ok) {
     const body = await response.text();

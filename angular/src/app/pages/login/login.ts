@@ -117,6 +117,6 @@ export class LoginComponent {
     });
 
     console.log('💾 sessão salva');
-    this._router.navigateByUrl('/channels');
+    this._router.navigateByUrl('/home');
   }
 }
