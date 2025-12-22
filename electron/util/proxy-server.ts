@@ -82,13 +82,18 @@ const handleSavePlaylistEndpoint = async (req: http.IncomingMessage, res: http.S
 
   console.log("buscando ", target);
 
-  const response = await net.fetch(decodeURIComponent(target));
+  const response = await fetch(target);
+  // return res.text();
+
+  // const response = await net.fetch(decodeURIComponent(target));
 
   console.log(response);
 
   if (response.ok) {
     const body = await response.text();
-    ipcRenderer.invoke('save-playlist', name, body);
+    const filePath = path.join(app.getPath('userData'), `${name}.playlist.vaportv`);
+    fs.writeFileSync(filePath, body, 'utf-8');
+    // ipcRenderer.invoke('save-playlist', name, body);
 
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ success: true, playlistName: name }));
