@@ -61,7 +61,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
             console.log({ categories });
 
             Object.keys(categories).forEach(c => {
-              const series = categories[c].filter(c => c.name.toLocaleLowerCase().search(f.toLocaleLowerCase()) > -1);
+              const series = categories[c].filter((c: ISeriesShow) => c.name.toLocaleLowerCase().search(f.toLocaleLowerCase()) > -1);
               if (series.length > 0) {
                 filteredCategories.push({ name: c, series: series });
               }
@@ -303,7 +303,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
   selectChannel(episode: IChannel, index?: number) {
     if (index !== undefined) this.activeEpisodeIndex = index;
     this.selectedChannel = episode;
-    this.activeEpisodeIndex = 0;
     this.activeSection = 'vod';
   }
 

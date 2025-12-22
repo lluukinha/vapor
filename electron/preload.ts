@@ -12,5 +12,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   saveSession: (data: any) => ipcRenderer.invoke('save-session', data),
   loadSession: () => ipcRenderer.invoke('load-session'),
   removeSession: () => ipcRenderer.invoke('remove-session'),
+  savePlaylist: (name: string, data: any) => ipcRenderer.invoke('save-playlist', name, data),
   quit: () => ipcRenderer.invoke('quit')
 });

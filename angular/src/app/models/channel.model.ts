@@ -11,11 +11,12 @@ export interface IChannel {
 }
 
 export type ChannelGroups = Record<string, IChannel[]>;
+export type SeriesGroups = Record<string, ISeriesShow[]>;
 
 export interface ParsedPlaylist {
   live: ChannelGroups;
   vod: ChannelGroups;
-  series: ChannelGroups;
+  series: SeriesGroups;
 }
 
 export enum MediaTypeEnum {
@@ -41,5 +42,6 @@ export interface ISeriesSeason {
 
 export interface ISeriesShow {
   name: string;
+  logo: string;
   seasons: ISeriesSeason[];
 }

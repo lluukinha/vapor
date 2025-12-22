@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { IChannel, MediaTypeEnum, ParsedPlaylist } from '../models/channel.model';
+import { IChannel, MediaTypeEnum, ParsedPlaylist, SeriesGroups } from '../models/channel.model';
 import { HttpClient } from '@angular/common/http';
 
 const VIDEO_EXTENSIONS = ['.mp4', '.mkv', '.avi', '.mov', '.webm'];
@@ -23,13 +23,59 @@ export class IptvService {
     );
   }
 
+  private parseSeriesInfo(name: string): { show: string; season: number; episode: number; } | null {
+    const match =
+      name.match(/(.+?)\s*[Ss](\d{1,2})[Ee](\d{1,2})/) ||
+      name.match(/(.+?)\s*[Ss](\d{1,2}) [Ee](\d{1,2})/) ||
+      name.match(/(.+?)\s*(\d{1,2})x(\d{1,2})/);
+
+    if (!match) return null;
+
+    return {
+      show: match[1].trim(),
+      season: Number(match[2]),
+      episode: Number(match[3])
+    };
+  }
+
   parseM3U(text: string): ParsedPlaylist {
     const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
-
     const result: ParsedPlaylist = {
       [MediaTypeEnum.LIVE]: {},
       [MediaTypeEnum.VOD]: {},
       [MediaTypeEnum.SERIES]: {}
+    };
+
+    const setSeasonFromSeries = (line: string, group: string, channel: Partial<IChannel>) => {
+      const info = this.parseSeriesInfo(this.getName(line));
+      if (!info) return null;
+
+      const { show, season, episode } = info;
+      let series = result[MediaTypeEnum.SERIES][group].find(s => s.name === show);
+
+      // if there is series but without logo and current line has logo, change to current one
+      if (!!series && series.logo.length === 0 && channel.logo!.length > 0) {
+          series.logo = channel.logo!;
+        }
+        // 🔎 find or create series
+        else if (!series) {
+          series = { name: show, seasons: [], logo: channel.logo! };
+          result[MediaTypeEnum.SERIES][group].push(series);
+        }
+
+        // 🔎 find or create season
+        let seasonObj = series.seasons.find(s => s.season === season);
+        if (!seasonObj) {
+          seasonObj = { season, episodes: [] };
+          series.seasons!.push(seasonObj);
+        }
+
+        seasonObj.episodes.push({
+          ...{ ...channel, type: MediaTypeEnum.SERIES } as IChannel,
+          episode
+        });
+
+        return seasonObj;
     };
 
     for (let i = 0; i < lines.length; i++) {
@@ -39,37 +85,23 @@ export class IptvService {
       const url = lines[i + 1];
       if (!url || url.startsWith('#')) continue;
 
+      const tvgId = this.extract(line, /tvg-id="([^"]*)"/);
+      const id = `${tvgId}_${i}`;
+      const logo = this.extract(line, /tvg-logo="([^"]*)"/) || '';
       const name = this.getName(line);
       const group = this.extract(line, /group-title="([^"]*)"/) || 'Outros';
+      const tvgName = this.extract(line, /tvg-name="([^"]*)"/);
+      const channel: Partial<IChannel> = { id, name, tvgId, tvgName, logo, group, url };
 
-      let type: MediaTypeEnum;
-
-      if (this.isVod(url)) {
-        type = this.isSeries(name) ? MediaTypeEnum.SERIES : MediaTypeEnum.VOD;
-      } else {
-        type = MediaTypeEnum.LIVE;
+      if (this.isSeries(name)) {
+        setSeasonFromSeries(line, group, channel);
+        continue;
       }
 
-      const tvgId = this.extract(line, /tvg-id="([^"]*)"/);
-
-      const channel: IChannel = {
-        id: `${tvgId}_${i}`,
-        name,
-        tvgId,
-        tvgName: this.extract(line, /tvg-name="([^"]*)"/),
-        logo: this.extract(line, /tvg-logo="([^"]*)"/),
-        group,
-        url,
-        type
-      };
-
+      const type = this.isVod(url) ? MediaTypeEnum.VOD : MediaTypeEnum.LIVE;
       const bucket = result[type];
-
-      if (!bucket[group]) {
-        bucket[group] = [];
-      }
-
-      bucket[group].push(channel);
+      if (!bucket[group]) bucket[group] = [];
+      bucket[group].push({ ...channel, type } as IChannel);
     }
 
     return result;
