@@ -277,6 +277,9 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.activeSeriesIndex = 0;
     this.activeSeasonIndex = 0;
     this.activeEpisodeIndex = 0;
+    this.selectedSeries = null;
+    this.selectedSeason = null;
+    this.selectedChannel = null;
     this.activeSection = 'series';
     this.scrollSeriesIntoView();
   }
@@ -286,6 +289,8 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.selectedSeries = series;
     this.activeSeasonIndex = 0;
     this.activeEpisodeIndex = 0;
+    this.selectedSeason = null;
+    this.selectedChannel = null;
     this.activeSection = 'seasons';
     this.scrollSeasonsIntoView();
   }
@@ -294,6 +299,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
     if (index !== undefined) this.activeSeasonIndex = index;
     this.selectedSeason = season;
     this.activeEpisodeIndex = 0;
+    this.selectedChannel = null;
     this.activeSection = 'episodes';
     this.scrollEpisodesIntoView();
   }
