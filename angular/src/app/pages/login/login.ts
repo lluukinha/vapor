@@ -37,6 +37,7 @@ export class LoginComponent {
 
   private type = 'm3u_plus';
   private output = 'ts';
+  private _selectedFile: File | null = null;
   private _selectedFileContent: string | null = null;
 
   onFileSelected(event: Event) {
@@ -48,30 +49,15 @@ export class LoginComponent {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      console.log(reader.result);
-      this._selectedFileContent = reader.result as string;
-    };
-    reader.onerror = () => {
-      this.outputMessage = 'Erro ao ler o arquivo';
-    };
-    reader.readAsText(file);
+    this._selectedFile = file;
   }
 
   async getFromUrl(url: string) {
     this.outputMessage = 'Baixando playlist...';
-    try {
-      const text = await this._electron.fetchText(url);
-      return text;
-    } catch (err) {
-      console.error('🔴 Erro no login:', err);
-      this.outputMessage = 'Erro ao baixar playlist';
-      return null;
-    }
+    return await this._electron.fetchText(url)
   }
 
-  private isResponseValid(response: string | null) : boolean {
+  private isPlaylistValid(response: string | null) : boolean {
     if (response === null || response === undefined || !response.startsWith('#EXTM3U')) {
       this.outputMessage = 'Resposta inválida';
       return false;
@@ -80,18 +66,46 @@ export class LoginComponent {
     return true;
   }
 
+  async getFromFile() {
+    return await this._electron.saveFile('teste', this._selectedFile);
+  }
+
+  async getPlaylist() {
+    return await this._electron.getPlaylist('teste');
+  }
+
   async login() {
     const realUrl = this.loginType === LoginTypeEnum.URL
       ? this.url
       : `${this.host}/get.php?username=${this.username}&password=${this.password}&type=${this.type}&output=${this.output}`;
 
-    const text = this.loginType === LoginTypeEnum.FILE
-      ? this._selectedFileContent
+    const response = this.loginType === LoginTypeEnum.FILE
+      ? await this.getFromFile()
       : await this.getFromUrl(realUrl);
 
-    if (!this.isResponseValid(text)) {
+    console.log(response);
+
+    if (!response.ok) {
+      this.outputMessage = 'Resposta inválida';
       return;
     }
+
+    console.log({ body: response.body, text: await response.text() });
+
+    this.outputMessage = 'Salvo com sucesso. Retornando playlist...';
+
+    const playlist = await this.getPlaylist();
+    if (!playlist.ok) {
+      return;
+    }
+
+    const text = await playlist.text();
+
+    if (!this.isPlaylistValid(text)) {
+      return;
+    }
+
+    this.outputMessage = 'Playlist válida, carregando aplicativo...';
 
     const channels = this._iptv.parseM3U(text!);
     await this._electron.saveSession({

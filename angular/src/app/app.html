@@ -1,3 +1,20 @@
-<div class="h-screen overflow-hidden bg-gray-900 text-white">
+<div
+  class="h-screen overflow-hidden text-white transition-colors ease-in duration-500"
+  [ngClass]="{
+    'bg-black/50': (isLoaded$ | async) && (isHome$ | async),
+    'bg-black/80': (isLoaded$ | async) && !(isHome$ | async)
+  }"
+>
+  <div class="top-0 left-0 w-screen h-screen absolute -z-10 overflow-hidden pointer-events-none bg-black">
+    <video
+      src="assets/videos/bg1.mp4"
+      autoplay
+      muted
+      loop
+      playsinline
+      class="w-full h-full object-cover"
+    ></video>
+  </div>
+
   <router-outlet />
 </div>

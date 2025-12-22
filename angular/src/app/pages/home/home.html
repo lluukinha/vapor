@@ -2,34 +2,34 @@
 
 <div class="flex h-full flex-col w-full justify-around">
 
-  <div class="flex w-full justify-center text-7xl">
-    Vapor
+  <div
+    class="flex w-full justify-center text-yellow-600 opacity-0 font-semibold text-shadow"
+    [ngClass]="{
+      'transition-opacity ease-in duration-700 opacity-100': isShowingLogo$ | async
+    }"
+    style="font-size: 200px;"
+    >
+    VaporTV
   </div>
 
   @if (!!sections) {
-  <div class="flex justify-around items-center">
+  <div
+    class="flex flex-col justify-around items-center gap-2 opacity-0"
+    [ngClass]="{
+      'transition-opacity ease-in duration-700 opacity-100': isShowingButtons$ | async
+    }"
+  >
     @for (section of sections; track section.id) {
       <button
-        class="bg-gray-800 p-8 rounded-xl"
-        [class.ring-4]="selectedSectionIndex === $index"
+        type="button"
+        class="text-white text-shadow-md text-shadow-lg/30 text-2xl flex items-center"
+        [class.font-bold]="selectedSectionIndex === $index"
         (mouseenter)="selectedSectionIndex = $index"
-        (click)="section.method()"
+        (click)="onClickSection(section, $event)"
       >
         {{ section.name }}
-        <p [innerHtml]="section.icon"></p>
       </button>
     }
   </div>
   }
-
-  <div class="flex gap-4 items-center">
-    Footer
-
-    <button (click)="logout()">
-      Logout
-    </button>
-
-    <button (click)="quit()">SAIR</button>
-  </div>
-
 </div>

@@ -6,6 +6,7 @@ import { CommonModule } from '@angular/common';
 import { PlayerComponent } from '../../components/player/player';
 import { Router } from '@angular/router';
 import { GamepadService } from '../../services/gamepad.service';
+import { SystemService } from '../../services/system.service';
 
 @Component({
   standalone: true,
@@ -154,7 +155,8 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   }
 
   goHome() {
-    this._router.navigateByUrl('home');
+    console.log('going home ');
+    this._router.navigateByUrl('/home');
   }
 
   playerClicked() {

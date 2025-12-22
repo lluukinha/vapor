@@ -32,9 +32,23 @@ export class ElectronService {
       map(channelGroups => channelGroups!.series)
     );
 
-  fetchText(url: string): Promise<any> {
+  fetchText(url: string): Promise<Response> {
     return fetch(`http://localhost:3333/playlist?url=${encodeURIComponent(url)}`);
-    // return window.electronAPI.fetchText(url);
+  }
+
+  getPlaylist(name: string): Promise<Response> {
+    return fetch(`http://localhost:3333/localPlaylist?name=${name}`);
+  }
+
+  saveFile(name: string, file: any) : Promise<Response> {
+    const formData = new FormData();
+    formData.append('name', name);
+    formData.append('file', file);
+
+    return fetch('http://localhost:3333/upload-playlist', {
+      method: 'POST',
+      body: formData,
+    });
   }
 
   saveSession(data: ISession): Promise<boolean> {

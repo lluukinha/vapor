@@ -51,17 +51,22 @@ export class IptvService {
       if (!info) return null;
 
       const { show, season, episode } = info;
-      let series = result[MediaTypeEnum.SERIES][group].find(s => s.name === show);
+
+      if (!result[MediaTypeEnum.SERIES][group]) {
+        result[MediaTypeEnum.SERIES][group] = [];
+      }
+
+      let series = result[MediaTypeEnum.SERIES][group]?.find(s => s.name === show);
 
       // if there is series but without logo and current line has logo, change to current one
       if (!!series && series.logo.length === 0 && channel.logo!.length > 0) {
-          series.logo = channel.logo!;
-        }
-        // 🔎 find or create series
-        else if (!series) {
-          series = { name: show, seasons: [], logo: channel.logo! };
-          result[MediaTypeEnum.SERIES][group].push(series);
-        }
+        series.logo = channel.logo!;
+      }
+      // 🔎 find or create series
+      else if (!series) {
+        series = { name: show, seasons: [], logo: channel.logo! };
+        result[MediaTypeEnum.SERIES][group].push(series);
+      }
 
         // 🔎 find or create season
         let seasonObj = series.seasons.find(s => s.season === season);

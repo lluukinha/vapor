@@ -1,8 +1,9 @@
-import { app, ipcRenderer, net } from 'electron';
+import { app } from 'electron';
 import path from 'path';
 import http from 'http';
 import { ChildProcess, spawn } from 'child_process';
 import fs from 'fs';
+import { getPlaylistFilePath, savePlaylist } from './file-storage';
 
 let currentFfmpeg: ChildProcess | null = null;
 const durationCache = new Map<string, number>();
@@ -83,18 +84,9 @@ const handleSavePlaylistEndpoint = async (req: http.IncomingMessage, res: http.S
   console.log("buscando ", target);
 
   const response = await fetch(target);
-  // return res.text();
-
-  // const response = await net.fetch(decodeURIComponent(target));
-
-  console.log(response);
-
   if (response.ok) {
     const body = await response.text();
-    const filePath = path.join(app.getPath('userData'), `${name}.playlist.vaportv`);
-    fs.writeFileSync(filePath, body, 'utf-8');
-    // ipcRenderer.invoke('save-playlist', name, body);
-
+    savePlaylist(name, body);
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ success: true, playlistName: name }));
   }
@@ -103,19 +95,71 @@ const handleSavePlaylistEndpoint = async (req: http.IncomingMessage, res: http.S
   return res.end(await response.text());
 };
 
+const handleUploadPlaylistEndpoint = (req: http.IncomingMessage, res: http.ServerResponse) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+
+  if (req.method !== 'POST') {
+    res.writeHead(405);
+    return res.end();
+  }
+
+  const contentType = req.headers['content-type'];
+
+  if (!contentType?.startsWith('multipart/form-data')) {
+    res.writeHead(400);
+    return res.end('Invalid content type');
+  }
+
+  const boundary = '--' + contentType.split('boundary=')[1];
+  let rawData = Buffer.alloc(0);
+
+  req.on('data', chunk => {
+    rawData = Buffer.concat([rawData, chunk]);
+  });
+
+  req.on('end', () => {
+    const parts = rawData.toString().split(boundary);
+    let name = "iptv";
+
+    for (const part of parts) {
+      if (part.includes('name="name"')) {
+        const [, value] = part.split('\r\n\r\n');
+        if (value) {
+          name = value.replace(/\r\n$/, '').trim();
+        }
+      }
+
+      if (part.includes('name="file"')) {
+        const [, fileContent] = part.split('\r\n\r\n');
+
+        if (!fileContent) continue;
+
+        const clean = fileContent.replace(/\r\n--$/, '');
+        savePlaylist(name, clean);
+      }
+    }
+
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: true, playlistName: name }));
+  });
+};
+
 const handleGetLocalPlaylistEndpoint = async (req: http.IncomingMessage, res: http.ServerResponse) => {
   const url = new URL(req.url ?? '', `http://localhost:${3333}`);
   const name = url.searchParams.get('name') || 'iptv';
 
   res.setHeader('Access-Control-Allow-Origin', '*');
-  const filePath = path.join(app.getPath('userData'), 'storage', `${name}.playlist.vaportv`);
-  if (!fs.existsSync(filePath)) {
-    res.writeHead(500);
-    return res.end({ success: false, errorMessage: `File ${name} not found.`});
+
+  if (!fs.existsSync(getPlaylistFilePath(name))) {
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({
+      success: false,
+      errorMessage: `File ${name} not found.`,
+    }));
   }
 
-  const content = fs.readFileSync(filePath, 'utf-8');
-  res.writeHead(200, { 'Content-Type': 'text/html' });
+  const content = fs.readFileSync(getPlaylistFilePath(name), 'utf-8');
+  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
   return res.end(content);
 };
 
@@ -126,6 +170,10 @@ export const proxyServer = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && req.url?.startsWith('/playlist')) {
     return handleSavePlaylistEndpoint(req, res);
+  }
+
+  if (req.url?.startsWith('/upload-playlist')) {
+    return handleUploadPlaylistEndpoint(req, res);
   }
 
   if (req.method === 'GET' && req.url?.startsWith('/localPlaylist')) {

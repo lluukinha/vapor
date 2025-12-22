@@ -1,11 +1,10 @@
 import { isPlatformBrowser } from "@angular/common";
 import { Inject, Injectable, PLATFORM_ID } from "@angular/core";
-import { BehaviorSubject, firstValueFrom, Subject, takeUntil } from "rxjs";
+import { BehaviorSubject, firstValueFrom, Subject } from "rxjs";
 
 @Injectable({ providedIn: 'root' })
 export class GamepadService {
   private _gamepadIndex$ = new BehaviorSubject<number | null>(null);
-
   private DEAD_ZONE = 0.5;
   private DELAY = 180;
   private lastFire: Partial<Record<UiAction, number>> = {};
@@ -14,7 +13,7 @@ export class GamepadService {
   private _cachedGamepad: Gamepad | null = null;
   private readonly _actions = Object.keys(GAMEPAD_MAPPING) as UiAction[];
 
-  public buttonPressed$ = new BehaviorSubject<UiAction | null>(null);
+  public buttonPressed$ = new Subject<UiAction | null>();
 
   constructor(@Inject(PLATFORM_ID) platformId: Object) {
     this._isBrowser = isPlatformBrowser(platformId);
@@ -40,6 +39,13 @@ export class GamepadService {
     loop();
 
     document.addEventListener('keydown', (event) => {
+      const target = event.target as HTMLElement | null;
+
+      if (target && (target.tagName === 'BUTTON' || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        console.log('olha so')
+        return;
+      }
+
       let buttonPressed: UiAction | null = null;
       switch (event.code) {
         case 'Space':

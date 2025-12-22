@@ -58,8 +58,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
           map(f => {
             const filteredCategories: SeriesCategory[] = [];
 
-            console.log({ categories });
-
             Object.keys(categories).forEach(c => {
               const series = categories[c].filter((c: ISeriesShow) => c.name.toLocaleLowerCase().search(f.toLocaleLowerCase()) > -1);
               if (series.length > 0) {

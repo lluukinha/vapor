@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain } from 'electron';
 import path from 'path';
 import fs from 'fs';
 import { proxyServer } from './util/proxy-server';
+import { saveUserData } from './util/file-storage';
 
 
 const SESSION_FILE = 'session.json';
@@ -40,13 +41,7 @@ ipcMain.handle('fetch-text', async (_, url: string) => {
 });
 
 ipcMain.handle('save-session', async (_, data) => {
-  const filePath = path.join(app.getPath('userData'), 'storage', SESSION_FILE);
-  fs.writeFileSync(
-    filePath,
-    JSON.stringify(data, null, 2),
-    'utf-8'
-  );
-
+  saveUserData(data);
   return true;
 });
 
