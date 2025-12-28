@@ -61,7 +61,6 @@ export class PlayerComponent implements OnDestroy {
     this.channelName = v.name;
 
     this.showDetails();
-    console.log( { v });
     this.play(v.url);
   };
 
@@ -144,7 +143,7 @@ export class PlayerComponent implements OnDestroy {
     }
 
     video.src = sourceUrl;
-    video.muted = true;
+    video.muted = false;
     video.autoplay = true;
     video.playsInline = true;
     video.controls = false;
@@ -166,6 +165,7 @@ export class PlayerComponent implements OnDestroy {
 
     video.onplaying = () => {
       console.log('▶️ playing');
+      this.remainingAttempts = this.attempts;
     };
 
     video.onerror = async () => {
@@ -192,10 +192,6 @@ export class PlayerComponent implements OnDestroy {
     };
 
     video.play()
-      .then(() => {
-        // 🔊 libera áudio logo após iniciar
-        video.muted = false;
-      })
     .catch(async err => {
       console.error('❌ play() failed', err);
       if (this.remainingAttempts === 0) {

@@ -38,7 +38,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
   public activeSeriesIndex: number = 0;
   public activeSeasonIndex: number = 0;
   public activeEpisodeIndex: number = 0;
-  public activeSection: 'category' | 'series' | 'seasons' | 'episodes' | 'vod' = 'category';
+  public activeSection: 'category' | 'series' | 'episodes' | 'vod' = 'category';
   public selectedCategory: SeriesCategory | null = null;
   public selectedSeries: ISeriesShow | null = null;
   public selectedSeason: ISeriesSeason | null = null;
@@ -93,14 +93,16 @@ export class SeriesComponent implements OnInit, OnDestroy {
               case 'series':
                 this.activeSection = 'category';
                 break;
-              case 'seasons':
-                this.activeSection = 'series';
-                break;
               case 'episodes':
-                this.activeSection = 'seasons';
+                // this.activeSection = 'seasons';
+                if (this.activeEpisodeIndex > 0) {
+                  this.activeEpisodeIndex -= 1;
+                } else {
+                  this.activeEpisodeIndex = ((this.selectedSeason?.episodes || []).length - 1);
+                }
+                this.scrollEpisodesIntoView();
                 break;
               case 'vod':
-                this.activeSection = 'episodes';
                 break;
             }
           }
@@ -114,19 +116,17 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 break;
               case 'series':
                 if (!!this.selectedSeries && !!this.selectedSeries.seasons?.length) {
-                  this.activeSection = 'seasons';
-                }
-                break;
-              case 'seasons':
-                if (!!this.selectedSeason && !!this.selectedSeason.episodes?.length) {
                   this.activeSection = 'episodes';
                 }
                 break;
               case 'episodes':
-                if (!!this.selectedChannel) {
-                  this.activeSection = 'vod';
+                if (this.activeEpisodeIndex < ((this.selectedSeason?.episodes || []).length - 1)) {
+                  this.activeEpisodeIndex += 1;
+                } else {
+                  this.activeEpisodeIndex = 0;
                 }
-                break;
+                this.scrollEpisodesIntoView();
+              break;
               case 'vod':
               break;
             }
@@ -150,23 +150,19 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 }
                 this.scrollSeriesIntoView();
                 break;
-              case 'seasons':
+              case 'episodes': {
                 if (this.activeSeasonIndex < ((this.selectedSeries?.seasons || []).length - 1)) {
                   this.activeSeasonIndex += 1;
                 } else {
                   this.activeSeasonIndex = 0;
                 }
+                const selectedSeasonFromIndex = this.selectedSeries!.seasons[this.activeSeasonIndex];
+                this.selectSeason(selectedSeasonFromIndex);
                 this.scrollSeasonsIntoView();
-                break;
-              case 'episodes':
-                if (this.activeEpisodeIndex < ((this.selectedSeason?.episodes || []).length - 1)) {
-                  this.activeEpisodeIndex += 1;
-                } else {
-                  this.activeEpisodeIndex = 0;
-                }
-                this.scrollEpisodesIntoView();
-                break;
+              }
+              break;
               case 'vod':
+                this.activeSection = 'episodes';
                 break;
             }
           }
@@ -190,22 +186,17 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 }
                 this.scrollSeriesIntoView();
                 break;
-              case 'seasons':
+              case 'episodes': {
                 if (this.activeSeasonIndex > 0) {
                   this.activeSeasonIndex -= 1;
                 } else {
                   this.activeSeasonIndex = ((this.selectedSeries?.seasons || []).length - 1);
                 }
+                const selectedSeasonFromIndex = this.selectedSeries!.seasons[this.activeSeasonIndex];
+                this.selectSeason(selectedSeasonFromIndex);
                 this.scrollSeasonsIntoView();
-                break;
-              case 'episodes':
-                if (this.activeEpisodeIndex > 0) {
-                  this.activeEpisodeIndex -= 1;
-                } else {
-                  this.activeEpisodeIndex = ((this.selectedSeason?.episodes || []).length - 1);
-                }
-                this.scrollEpisodesIntoView();
-                break;
+              }
+              break;
               case 'vod':
                 break;
             }
@@ -220,10 +211,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
               case 'series':
                 const selectedSeriesFromIndex = this.selectedCategory!.series[this.activeSeriesIndex];
                 this.selectSeries(selectedSeriesFromIndex!);
-                break;
-              case 'seasons':
-                const selectedSeasonFromIndex = this.selectedSeries!.seasons[this.activeSeasonIndex];
-                this.selectSeason(selectedSeasonFromIndex);
                 break;
               case 'episodes':
                 const selectedEpisodeFromIndex = this.selectedSeason!.episodes[this.activeEpisodeIndex];
@@ -243,14 +230,12 @@ export class SeriesComponent implements OnInit, OnDestroy {
               case 'series':
                 this.activeSection = 'category';
                 break;
-              case 'seasons':
-                this.activeSection = 'series';
-                break;
               case 'episodes':
-                this.activeSection = 'seasons';
+                this.activeSection = 'series';
                 break;
               case 'vod':
                 this.activeSection = 'episodes';
+                this.selectedChannel = null;
                 break;
             }
           }
@@ -289,9 +274,9 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.selectedSeries = series;
     this.activeSeasonIndex = 0;
     this.activeEpisodeIndex = 0;
-    this.selectedSeason = null;
+    this.selectedSeason = series.seasons[0];
     this.selectedChannel = null;
-    this.activeSection = 'seasons';
+    this.activeSection = 'episodes';
     this.scrollSeasonsIntoView();
   }
 
@@ -300,7 +285,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.selectedSeason = season;
     this.activeEpisodeIndex = 0;
     this.selectedChannel = null;
-    this.activeSection = 'episodes';
     this.scrollEpisodesIntoView();
   }
 
@@ -344,7 +328,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   private scrollEpisodesIntoView() {
     const el = this.episodeItems?.get(this.activeEpisodeIndex);
-    el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }
 
   ngOnDestroy(): void {
