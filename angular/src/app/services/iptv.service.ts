@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { IChannel, MediaTypeEnum, ParsedPlaylist, SeriesGroups } from '../models/channel.model';
 import { HttpClient } from '@angular/common/http';
+import { map } from 'rxjs';
 
 const VIDEO_EXTENSIONS = ['.mp4', '.mkv', '.avi', '.mov', '.webm'];
 
@@ -8,7 +9,7 @@ const VIDEO_EXTENSIONS = ['.mp4', '.mkv', '.avi', '.mov', '.webm'];
 export class IptvService {
   private _http = inject(HttpClient);
 
-  private isVod(url: string): boolean {
+  public isVod(url: string): boolean {
     const lower = url.toLowerCase();
     return VIDEO_EXTENSIONS.some(ext => lower.endsWith(ext));
   }

@@ -9,6 +9,7 @@ import { GamepadService } from '../../services/gamepad.service';
 import { FormsModule } from '@angular/forms';
 import { SearchInputComponent } from '../../components/search-input/search-input';
 import { VodPlayerComponent } from '../../components/vod-player/vod-player';
+import { SystemService } from '../../services/system.service';
 
 @Component({
   standalone: true,
@@ -27,13 +28,17 @@ export class SeriesComponent implements OnInit, OnDestroy {
   private _router = inject(Router);
   private _gamepad = inject(GamepadService);
   private _cdr = inject(ChangeDetectorRef);
+  private _system = inject(SystemService);
 
   private readonly _destroy$ = new Subject<void>();
   private readonly _filter$ = new BehaviorSubject<string>('');
+  private readonly _currentTimeMap: Record<string, number> = {};
 
   public isShowingSearchBar$ = new BehaviorSubject<boolean>(false);
   public isShowingPlayer$ = new BehaviorSubject<boolean>(false);
+  public currentPlayerTime$ = new BehaviorSubject<number>(0);
 
+  public notFoundImage = this._system.NOT_FOUND_IMAGE_PATH;
   public activeCategoryIndex: number = 0;
   public activeSeriesIndex: number = 0;
   public activeSeasonIndex: number = 0;
@@ -217,6 +222,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 this.selectChannel(selectedEpisodeFromIndex);
                 break;
               case 'vod':
+                this.currentPlayerTime$.next(this._currentTimeMap[this.getSelectedChannelId()] || 0);
                 this.isShowingPlayer$.next(true);
                 break;
             }
@@ -296,6 +302,18 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   goHome() {
     this._router.navigateByUrl('home');
+  }
+
+  closePlayer(currentTime: number) {
+    this.activeSection = 'vod';
+    this.isShowingPlayer$.next(false);
+
+    const id = this.getSelectedChannelId();
+    this._currentTimeMap[id] = currentTime;
+  }
+
+  private getSelectedChannelId() {
+    return [this.selectedSeries?.name, this.selectedSeason?.season, this.selectedChannel?.episode].join("_");
   }
 
   private resetIndexes() {

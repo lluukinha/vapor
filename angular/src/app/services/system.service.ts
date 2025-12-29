@@ -11,6 +11,8 @@ export class SystemService {
   public isShowingButtons$ = new BehaviorSubject<boolean>(false);
   public isShowingLogo$ = new BehaviorSubject<boolean>(false);
 
+  public NOT_FOUND_IMAGE_PATH = "assets/images/not-found.png";
+
   constructor(private _router: Router) {
     this.isHome$ = this._router.events.pipe(
       filter(event => event instanceof NavigationEnd),

@@ -69,6 +69,7 @@ export class PlayerComponent implements OnDestroy {
   }
 
   @Input() isVod: boolean = false;
+  @Input() currentPlayerTime: number = 0;
 
   ngOnInit() {
     this.videoDuration$
@@ -114,6 +115,12 @@ export class PlayerComponent implements OnDestroy {
       )
       .subscribe(res => {
         this.videoDuration$.next(res.duration);
+
+        if (!!this.currentPlayerTime) {
+          this.videoRef.nativeElement.pause();
+          this.videoRef.nativeElement.currentTime = this.currentPlayerTime;
+          this.videoRef.nativeElement.play();
+        }
       });
   }
 

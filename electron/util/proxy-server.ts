@@ -8,6 +8,13 @@ import { getPlaylistFilePath, savePlaylist } from './file-storage';
 let currentFfmpeg: ChildProcess | null = null;
 const durationCache = new Map<string, number>();
 
+const VIDEO_EXTENSIONS = ['.mp4', '.mkv', '.avi', '.mov', '.webm'];
+
+const isVod = (url: string): boolean => {
+  const lower = url.toLowerCase();
+  return VIDEO_EXTENSIONS.some(ext => lower.endsWith(ext));
+}
+
 const getFfmpegPath = () => {
   const isDev = !app.isPackaged;
 
@@ -25,19 +32,6 @@ const getFfmpegPath = () => {
 
   return "ffmpeg";
 }
-
-const parseDurationLine = (line: string): number | null => {
-  // aceita espaços antes de "Duration:"
-  const m = line.match(/^\s*Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
-  if (!m) return null;
-
-  const h = Number(m[1]);
-  const min = Number(m[2]);
-  const sec = Number(m[3]);
-
-  if (Number.isNaN(h) || Number.isNaN(min) || Number.isNaN(sec)) return null;
-  return h * 3600 + min * 60 + sec;
-};
 
 const handleDurationEndpoint = (req: http.IncomingMessage, res: http.ServerResponse) => {
   const url = new URL(req.url ?? '', `http://localhost:${3333}`);
@@ -195,17 +189,15 @@ const killProcess = (process: ChildProcess | null): Promise<void> => {
   });
 };
 
-const startNewFfmpeg = (target: string, res: http.ServerResponse) => {
-  console.log('🎬 Iniciando FFmpeg para:', target);
-  const ffmpegPath = getFfmpegPath();
+const getFlags = async (url: string) => {
 
-  const ffmpeg = spawn(ffmpegPath, [
+  const liveFlags = [
     '-hide_banner',
     '-loglevel', 'info',
     '-reconnect', '1',
     '-reconnect_streamed', '1',
     '-reconnect_delay_max', '5',
-    '-i', target,
+    '-i', url,
     '-c:v', 'libx264',
     '-preset', 'ultrafast',
     '-tune', 'zerolatency',
@@ -217,7 +209,32 @@ const startNewFfmpeg = (target: string, res: http.ServerResponse) => {
     '-f', 'mp4',
     '-movflags', 'frag_keyframe+empty_moov',
     'pipe:1'
-  ]);
+  ];
+
+  if (!isVod(url)) return liveFlags;
+
+  const duration = await probeDuration(url);
+
+   return [
+      '-hide_banner', '-loglevel', 'error',
+      '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5',
+      '-i', url,
+      '-t', duration.toString(),  // 🔥 FORÇA duração exata!
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency',
+      '-profile:v', 'baseline', '-level', '3.0',
+      '-c:a', 'aac', '-ar', '44100', '-ac', '2',
+      '-avoid_negative_ts', 'make_zero',
+      '-f', 'mp4',
+      '-movflags', 'frag_keyframe+empty_moov',
+      'pipe:1'
+    ];
+}
+
+const startNewFfmpeg = async (target: string, res: http.ServerResponse) => {
+  console.log('🎬 Iniciando FFmpeg para:', target);
+  const ffmpegPath = getFfmpegPath();
+
+  const ffmpeg = spawn(ffmpegPath, await getFlags(target));
 
   currentFfmpeg = ffmpeg;
 
@@ -236,29 +253,60 @@ const startNewFfmpeg = (target: string, res: http.ServerResponse) => {
     currentFfmpeg = null;
   });
 
-  let stderrBuf = '';
-  let detectedDuration: number | null = null;
-
   ffmpeg.stderr.on('data', data => {
-    const text = data.toString();
-    stderrBuf += text;
-
-    // processa linhas completas
-    let idx: number;
-    while ((idx = stderrBuf.indexOf('\n')) !== -1) {
-      const line = stderrBuf.slice(0, idx).replace(/\r$/, '');
-      stderrBuf = stderrBuf.slice(idx + 1);
-      // se quiser logar, logue por linha (bem mais legível)
-      // console.log('FFmpeg:', line);
-
-      if (!detectedDuration) {
-        const d = parseDurationLine(line);
-        if (d != null) {
-          detectedDuration = d;
-          durationCache.set(target, d);
-          console.log('⏱️ Duração detectada:', d);
-        }
-      }
-    }
+    // console.log(data);
   });
 }
+
+const probeDuration = async (target: string): Promise<number> => {
+  return new Promise((resolve, reject) => {
+
+    if (!!durationCache.get(target)) {
+      resolve(durationCache.get(target)!);
+    }
+
+    const ffmpegPath = getFfmpegPath();
+
+    const flags = [
+      '-hide_banner',
+      '-loglevel', 'info',
+      '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5',
+      '-i', target,
+      '-t', '20',  // 🔥 MAX 10s pro probe!
+      '-f', 'null',
+      '-'
+    ];
+    
+    console.log('🔍 Iniciando probe (timeout 10s)');
+    
+    const ffmpeg = spawn(ffmpegPath, flags);
+    let duration = 0;
+    let found = false;
+    
+    ffmpeg.stderr.on('data', data => {
+      const line = data.toString();
+      // console.log('PROBE:', line);
+      
+      const match = line.match(/Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/);
+      if (match && !found) {
+        const h = Number(match[1]);
+        const m = Number(match[2]);
+        const s = Number(match[3]);
+        duration = h * 3600 + m * 60 + s;
+        found = true;
+        durationCache.set(target, duration);
+        console.log('⏱️ Duration FINAL:', duration);
+        ffmpeg.kill('SIGKILL');  // 🔥 MATA IMEDIATO!
+        resolve(duration);
+      }
+    });
+    
+    // Timeout safety
+    setTimeout(() => {
+      if (!found) {
+        ffmpeg.kill('SIGKILL');
+        reject(new Error('Probe timeout'));
+      }
+    }, 10000);
+  });
+};

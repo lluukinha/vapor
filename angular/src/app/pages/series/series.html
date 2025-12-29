@@ -6,23 +6,22 @@
 
       <nav class="space-y-2 text-sm overflow-auto" [class.opacity-50]="activeSection !== 'category'">
         <div class="space-y-1 h-full">
-
           <div class="pl-2 space-y-1">
             @for (cat of filteredCategories$ | async; track cat.name) {
-            <div
-              #categoryItem
-              role="button"
-              class="rounded px-3 py-2 select-none hover:bg-white/20"
-              [ngClass]="{
-                'bg-white/10': selectedCategory?.name === cat.name,
-                'text-white/60': selectedCategory?.name !== cat.name,
-                'bg-white/20': activeCategoryIndex === $index && activeSection === 'category',
-              }"
-              (click)="selectCategory(cat, $index)"
-            >
-              {{ cat.name }} ({{ (cat.series || []).length }})
-            </div>
-          }
+              <div
+                #categoryItem
+                role="button"
+                class="rounded px-3 py-2 select-none hover:bg-white/20"
+                [ngClass]="{
+                  'bg-white/10': selectedCategory?.name === cat.name,
+                  'text-white/60': selectedCategory?.name !== cat.name,
+                  'bg-white/20': activeCategoryIndex === $index && activeSection === 'category',
+                }"
+                (click)="selectCategory(cat, $index)"
+              >
+                {{ cat.name }} ({{ (cat.series || []).length }})
+              </div>
+            }
           </div>
         </div>
       </nav>
@@ -50,7 +49,6 @@
           class="border-r border-white/10 overflow-auto w-3/12"
           [class.opacity-50]="activeSection !== 'series'"
         >
-
           @for (series of selectedCategory?.series; track series.name) {
             <div
               #seriesItem
@@ -65,7 +63,11 @@
             >
               <div class="flex items-center w-96 border-gray-700 h-full justify-between px-4">
                 <div class="px-4 flex items-center h-full gap-4">
-                  <img [src]="series.seasons[0].episodes[0].logo" class="w-8" />
+                  <img
+                    [src]="series.logo"
+                    (error)="series.logo = notFoundImage"
+                    class="w-8"
+                  />
                   <span class="py-2">
                     {{ series.name }}
                   </span>
@@ -76,156 +78,122 @@
         </div>
 
         <div class="flex flex-col w-9/12">
-          <div
-            class="chosen-channel p-4 w-full flex flex-col gap-4 transition-all ease-in duration-500"
-            [ngClass]="{
-              'h-0': !selectedChannel,
-              'h-1/2': !!selectedChannel
-            }"
-          >
-            @if (!!selectedChannel) {
+          <div class="chosen-channel p-4">
               <div class="channel-header flex flex-col text-center items-center gap-4">
-                {{ selectedSeries?.name }}
-                <img [src]="selectedChannel.logo" class=" w-96 h-52 object-cover" />
-                <span class="py-2">
-                  Temporada {{ selectedSeason?.season }} - Episódio {{ selectedChannel.episode }}
+                <span class="text-2xl">
+                  {{ selectedSeries?.name }}
                 </span>
-                <button
-                  type="button"
-                  class="text-body box-border rounded hover:text-heading shadow-xs font-medium leading-5 rounded-base text-sm px-4 py-2.5 focus:outline-none w-1/3 bg-green-600"
-                  [class.opacity-50]="activeSection !== 'vod'"
-                  [class.ring-4]="activeSection === 'vod'"
-                  (click)="isShowingPlayer$.next(true)"
+
+                <div
+                  class="w-full flex flex-col gap-4 transition-all ease-in duration-500 justify-center items-center"
+                  [ngClass]="{
+                    'h-0': !selectedChannel,
+                    'h-auto': !!selectedChannel
+                  }"
                 >
-                  PLAY
-                </button>
+                  @if (!!selectedChannel) {
+                    <div class="relative w-2/3 h-72 overflow-hidden rounded-lg">
+                      <!-- Background image -->
+                      <img
+                        [src]="selectedChannel.logo"
+                        (error)="selectedChannel.logo = notFoundImage"
+                        class="absolute inset-0 w-full h-full object-cover z-0"
+                      />
+
+                      <!-- Overlay escuro opcional -->
+                      <div class="absolute inset-0 bg-black/50 z-10"></div>
+
+                      <!-- Botão centralizado -->
+                      <button
+                        type="button"
+                        class="absolute z-20 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-sm px-6 py-3 rounded-full font-semibold bg-green-600 text-white hover:bg-green-700 focus:outline-none shadow-lg"
+                        [class.opacity-50]="activeSection !== 'vod'"
+                        [class.ring-4]="activeSection === 'vod'"
+                        (click)="isShowingPlayer$.next(true)"
+                      >
+                        ▶ PLAY
+                      </button>
+                    </div>
+
+                    <span class="py-2">
+                      Temporada {{ selectedSeason?.season }} - Episódio {{ selectedChannel.episode }}
+                    </span>
+                  }
+                </div>
               </div>
-            }
           </div>
 
           <div class="w-full h-auto overflow-auto">
-          @for (season of selectedSeries?.seasons; track season.season) {
-            <div class="flex flex-col gap-2">
-              <div
-                #seasonsItem
-                role="button"
-                class="min-h-14 flex items-center gap-4 border-b border-gray-700 select-none hover:bg-gray-700"
-                [ngClass]="{
-                  'font-semibold': selectedSeason?.season === season.season,
-                  'text-white/60': selectedSeason?.season !== season.season,
-                  'bg-gray-700': activeSeasonIndex === $index
-                }"
-                (click)="selectSeason(season, $index)"
-              >
-                <div class="flex items-center w-96 border-gray-700 h-full justify-between px-4">
-                  <div class="px-4 flex items-center h-full gap-4">
-                    <span class="py-2">
-                      Temporada {{ season.season }}
-                    </span>
+            @for (season of selectedSeries?.seasons; track season.season) {
+              <div class="flex flex-col gap-2">
+                <div
+                  #seasonsItem
+                  role="button"
+                  class="min-h-14 flex items-center gap-4 border-b border-gray-700 select-none hover:bg-gray-700"
+                  [ngClass]="{
+                    'font-semibold': selectedSeason?.season === season.season,
+                    'text-white/60': selectedSeason?.season !== season.season,
+                    'bg-gray-700': activeSeasonIndex === $index
+                  }"
+                  (click)="selectSeason(season, $index)"
+                >
+                  <div class="flex items-center w-96 border-gray-700 h-full justify-between px-4">
+                    <div class="px-4 flex items-center h-full gap-4">
+                      <span class="py-2">
+                        Temporada {{ season.season }}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <!-- Episodes -->
-               @if (selectedSeason?.season === season.season) {
-                <div
-                  class="border-r border-white/10 w-100 justify-normal flex gap-4 overflow-auto"
-                  [class.opacity-50]="activeSection !== 'episodes'"
-                >
-                  @for (episode of season?.episodes; track episode.name) {
-                    <div
-                      #episodesItem
-                      role="button"
-                      class="min-h-14 flex items-center gap-4 border-b border-gray-700 select-none hover:bg-gray-700"
-                      [ngClass]="{
-                        'font-semibold': selectedChannel?.name === episode.name,
-                        'text-white/60': selectedChannel?.name !== episode.name,
-                        'bg-gray-700': activeEpisodeIndex === $index
-                      }"
-                      (click)="selectChannel(episode, $index)"
-                    >
-                      <div class="flex items-center w-96 border-gray-700 h-full justify-between px-4">
-                        <div class="px-4 flex flex-col justify-center items-center w-full h-full gap-4">
-                          <img [src]="episode.logo" class="w-56 h-32 object-cover" />
-                          <span class="py-2">
-                            {{ episode.name }}
-                          </span>
+                <!-- Episodes -->
+                 @if (selectedSeason?.season === season.season) {
+                  <div
+                    class="border-r border-white/10 w-100 justify-normal flex gap-4 overflow-auto"
+                    [class.opacity-50]="activeSection !== 'episodes'"
+                  >
+                    @for (episode of season?.episodes; track episode.name) {
+                      <div
+                        #episodesItem
+                        role="button"
+                        class="min-h-14 flex items-center gap-4 border-b border-gray-700 select-none hover:bg-gray-700"
+                        [ngClass]="{
+                          'font-semibold': selectedChannel?.name === episode.name,
+                          'text-white/60': selectedChannel?.name !== episode.name,
+                          'bg-gray-700': activeEpisodeIndex === $index
+                        }"
+                        (click)="selectChannel(episode, $index)"
+                      >
+                        <div class="flex items-center w-80 border-gray-700 h-full justify-between px-4">
+                          <div class="p-2 flex flex-col justify-center items-center w-full h-full gap-4">
+                            <img
+                              [src]="episode.logo"
+                              class="w-56 h-32 object-cover rounded"
+                              (error)="episode.logo = notFoundImage"
+                            />
+                            <span class="py-2">
+                              T{{ season.season }} - Episódio {{ episode.episode }}
+                            </span>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  }
-                </div>
-               }
-            </div>
-          }
+                    }
+                  </div>
+                }
+              </div>
+            }
           </div>
         </div>
-
-        <!-- Seasons -->
-        <!-- <div
-          class="border-r border-white/10 overflow-auto w-2/12"
-          [class.opacity-50]="activeSection !== 'seasons'"
-        >
-
-          @for (season of selectedSeries?.seasons; track season.season) {
-            <div
-              #seasonsItem
-              role="button"
-              class="min-h-14 flex items-center gap-4 border-b border-gray-700 select-none hover:bg-gray-700"
-              [ngClass]="{
-                'font-semibold': selectedSeason?.season === season.season,
-                'text-white/60': selectedSeason?.season !== season.season,
-                'bg-gray-700': activeSeasonIndex === $index
-              }"
-              (click)="selectSeason(season, $index)"
-            >
-              <div class="flex items-center w-96 border-gray-700 h-full justify-between px-4">
-                <div class="px-4 flex items-center h-full gap-4">
-                  <span class="py-2">
-                    Temporada {{ season.season }}
-                  </span>
-                </div>
-              </div>
-            </div>
-          }
-        </div> -->
-
-        <!-- Episodes
-        <div
-          class="border-r border-white/10 overflow-auto w-2/12"
-          [class.opacity-50]="activeSection !== 'episodes'"
-        >
-
-          @for (episode of selectedSeason?.episodes; track episode.name) {
-            <div
-              #episodesItem
-              role="button"
-              class="min-h-14 flex items-center gap-4 border-b border-gray-700 select-none hover:bg-gray-700"
-              [ngClass]="{
-                'font-semibold': selectedChannel?.name === episode.name,
-                'text-white/60': selectedChannel?.name !== episode.name,
-                'bg-gray-700': activeEpisodeIndex === $index
-              }"
-              (click)="selectChannel(episode, $index)"
-            >
-              <div class="flex items-center w-96 border-gray-700 h-full justify-between px-4">
-                <div class="px-4 flex items-center h-full gap-4">
-                  <span class="py-2">
-                    {{ episode.name }}
-                  </span>
-                </div>
-              </div>
-            </div>
-          }
-        </div> -->
       </div>
   </main>
 </div>
 
 @if (selectedChannel && (isShowingPlayer$ | async)) {
   <app-vod-player
+    class="absolute inset-0 z-20"
     [vod]="selectedChannel"
-    (close)="activeSection = 'vod'; isShowingPlayer$.next(false)"
+    [currentPlayerTime]="(currentPlayerTime$ | async) || 0"
+    (close)="closePlayer($event)"
   />
 }
 

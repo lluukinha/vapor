@@ -21,9 +21,10 @@ enum CancelStatusEnum {
 export class VodPlayerComponent implements OnDestroy {
   @ViewChild('player', { static: true }) playerRef!: PlayerComponent;
 
-  @Output() close = new EventEmitter();
+  @Output() close = new EventEmitter<number>();
 
   @Input({ required: true }) vod: IChannel | null = null;
+  @Input() currentPlayerTime: number = 0;
 
   private readonly _gamepad = inject(GamepadService);
   private readonly _cdr = inject(ChangeDetectorRef);
@@ -52,7 +53,7 @@ export class VodPlayerComponent implements OnDestroy {
       text: 'Yes, CLOSE',
       classList: 'bg-green-600',
       method: () => {
-        this.close.emit();
+        this.close.emit(this.playerRef.videoRef.nativeElement.currentTime);
       }
     }
   ]

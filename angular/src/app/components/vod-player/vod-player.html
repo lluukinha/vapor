@@ -4,6 +4,7 @@
   [isVod]="true"
   [channel]="vod"
   [isFullscreen]="true"
+  [currentPlayerTime]="currentPlayerTime"
   (playerClicked)="isShowingDetails$.next(!isShowingDetails$.value)"
   (videoDuration)="videoDuration$.next($event)"
 />
