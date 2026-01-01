@@ -34,6 +34,18 @@
   @if (isShowingDetails && !isVod && (isFullscreen$ | async)) {
     <div class="w-full h-56 bg-gradient-to-t from-black via-black/80 to-transparent absolute bottom-0 left-0 text-white text-7xl flex items-center px-8">
       {{ channelName }}
+
+      @if (isVod) {
+        <div
+          class="w-full h-10 bg-white/30 rounded cursor-pointer absolute bottom-0 left-0"
+          (click)="onProgressClick($event)"
+        >
+          <div
+            class="h-full bg-red-500 rounded pointer-events-none"
+            [style.width.%]="progressPercent"
+          ></div>
+        </div>
+      }
     </div>
   }
 </div>

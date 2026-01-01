@@ -117,6 +117,10 @@ export class IptvService {
     return this._http.get<{ duration: number; live: boolean }>(`http://localhost:3333/duration`, { params: { url } });
   }
 
+  killCurrent() {
+    return this._http.get<void>(`http://localhost:3333/kill-ffmpeg`);
+  }
+
   private extract(text: string, regex: RegExp): string | undefined {
     const match = text.match(regex);
     return match ? match[1] : undefined;

@@ -1,6 +1,6 @@
 import { ChangeDetectorRef, Component, ElementRef, EventEmitter, inject, Input, OnDestroy, Output, ViewChild } from '@angular/core';
 import { IChannel } from '../../models/channel.model';
-import { BehaviorSubject, distinctUntilChanged, filter, firstValueFrom, interval, Subject, switchMap, take, takeUntil } from 'rxjs';
+import { BehaviorSubject, distinctUntilChanged, firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { IptvService } from '../../services/iptv.service';
 
@@ -26,13 +26,36 @@ export class PlayerComponent implements OnDestroy {
   private readonly _iptv = inject(IptvService);
 
   private readonly _destroy$ = new Subject<void>();
-  private _playerUrl: string = "";
   private readonly attempts = 5;
+  private _playerUrl: string = "";
+  private seekOffset: number = 0;
   private remainingAttempts = this.attempts;
-  private durationRequested = false;
 
   public isShowingDetails: boolean = false;
   public channelName: string = "";
+  public progressPercent = 0;
+
+  startProgressWatcher() {
+    const update = () => {
+      const duration = this.videoDuration$.value;
+      if (duration > 0) {
+        this.progressPercent = (this.getLogicalCurrentTime() / duration) * 100;
+      }
+      requestAnimationFrame(update);
+    };
+    update();
+  }
+
+  onProgressClick(event: MouseEvent) {
+    if (!this.isVod || this.videoDuration$.value === 0) return;
+    const el = event.currentTarget as HTMLElement;
+    const rect = el.getBoundingClientRect();
+    const clickX = event.clientX - rect.left;
+    const percent = clickX / rect.width;
+
+    const targetTime = percent * this.videoDuration$.value;
+    this.seekTo(Math.floor(targetTime));
+  }
 
   public videoStatus: VideoStatus = VideoStatus.SUCCESS;
 
@@ -61,6 +84,7 @@ export class PlayerComponent implements OnDestroy {
     this.channelName = v.name;
 
     this.showDetails();
+    this.startProgressWatcher();
     this.play(v.url);
   };
 
@@ -94,6 +118,23 @@ export class PlayerComponent implements OnDestroy {
       });
   }
 
+  private getLogicalCurrentTime(): number {
+    const video = this.videoRef.nativeElement;
+    return this.seekOffset + video.currentTime;
+  }
+
+  async seekTo(seconds: number) {
+    this.seekOffset = seconds;
+    this.currentPlayerTime = seconds;
+
+    if (!this.isVod || !this._playerUrl) return;
+    console.log(`🎬 Restart VOD em ${seconds}s`);
+    // Atualiza UI (sem depender do <video>)
+    this.currentPlayerTime = seconds;
+    // Novo play como se fosse outro filme
+    await this.play(this._playerUrl, seconds);
+  }
+
   private showDetails() {
     this.isShowingDetails = true;
     this.showDetailsTimeout = setTimeout(() => {
@@ -103,39 +144,19 @@ export class PlayerComponent implements OnDestroy {
     this._cdr.detectChanges();
   }
 
-  private getVideoDuration() {
-    if (this.durationRequested) return;
-    this.durationRequested = true;
-
-    interval(500)
-      .pipe(
-        switchMap(() => this._iptv.getDuration(this._playerUrl)),
-        filter(res => res.duration != null),
-        take(1)
-      )
-      .subscribe(res => {
-        this.videoDuration$.next(res.duration);
-
-        if (!!this.currentPlayerTime) {
-          this.videoRef.nativeElement.pause();
-          this.videoRef.nativeElement.currentTime = this.currentPlayerTime;
-          this.videoRef.nativeElement.play();
-        }
-      });
-  }
-
   private delay(ms: number): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, ms));
   }
 
-  async play(url: string) {
+  async play(url: string, seconds: number = 0) {
     this.remainingAttempts = this.attempts;
-    this.durationRequested = false;
     const video = this.videoRef.nativeElement;
     console.log('▶️ Tocando via proxy:', this._playerUrl);
     this.videoStatus = VideoStatus.LOADING;
 
-    const proxyUrl = `http://localhost:3333/stream?url=${encodeURIComponent(url)}`;
+    await firstValueFrom(this._iptv.killCurrent());
+
+    const proxyUrl = `http://localhost:3333/stream?url=${encodeURIComponent(url)}&seek=${seconds}`;
     const sourceUrl = proxyUrl;
 
     if (!video.paused || !!video.src) {
@@ -149,21 +170,20 @@ export class PlayerComponent implements OnDestroy {
       video.onerror = null;
     }
 
+    if (this.isVod) {
+      const duration = (await firstValueFrom(this._iptv.getDuration(this._playerUrl))).duration;
+      this.videoDuration$.next(duration);
+    }
+
     video.src = sourceUrl;
     video.muted = false;
     video.autoplay = true;
     video.playsInline = true;
     video.controls = false;
-
     video.load();
-
     this._cdr.detectChanges();
 
-    video.onloadedmetadata = () => {
-      if (this.isVod) {
-        this.getVideoDuration();
-      }
-    };
+    video.onloadedmetadata = () => {};
 
     video.oncanplay = () => {
       this.videoStatus = VideoStatus.SUCCESS;
@@ -199,35 +219,32 @@ export class PlayerComponent implements OnDestroy {
     };
 
     video.play()
-    .catch(async err => {
-      console.error('❌ play() failed', err);
-      if (this.remainingAttempts === 0) {
-        this.videoStatus = VideoStatus.ERROR;
-        this._cdr.detectChanges();
-      } else {
-        console.log('Retrying to play')
-        this.videoStatus = VideoStatus.LOADING;
-        this._cdr.detectChanges();
-        this.remainingAttempts -= 1;
+      .catch(async err => {
+        console.error('❌ play() failed', err);
+        if (this.remainingAttempts === 0) {
+          this.videoStatus = VideoStatus.ERROR;
+          this._cdr.detectChanges();
+        } else {
+          console.log('Retrying to play')
+          this.videoStatus = VideoStatus.LOADING;
+          this._cdr.detectChanges();
+          this.remainingAttempts -= 1;
 
-        video.pause();
-        video.removeAttribute("src");
-        video.load();
-        await this.delay(1000);
-
-        video.src = proxyUrl + `&r=${this.remainingAttempts}`;
-        video.load();
-        video.play().catch(console.error);
-      }
-    });
+          video.pause();
+          video.removeAttribute("src");
+          video.load();
+          await this.delay(1000);
+          video.src = proxyUrl + `&r=${this.remainingAttempts}`;
+          video.load();
+          video.play().catch(console.error);
+        }
+      });
   }
 
   triggerMuted() {
     const muted = !!this.videoRef.nativeElement.muted;
     this.videoRef.nativeElement.muted = !muted;
   }
-
-
 
   ngOnDestroy(): void {
     const video = this.videoRef.nativeElement;

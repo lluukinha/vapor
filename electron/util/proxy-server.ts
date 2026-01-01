@@ -33,7 +33,7 @@ const getFfmpegPath = () => {
   return "ffmpeg";
 }
 
-const handleDurationEndpoint = (req: http.IncomingMessage, res: http.ServerResponse) => {
+const handleDurationEndpoint = async (req: http.IncomingMessage, res: http.ServerResponse) => {
   const url = new URL(req.url ?? '', `http://localhost:${3333}`);
   const target = url.searchParams.get('url');
 
@@ -43,7 +43,7 @@ const handleDurationEndpoint = (req: http.IncomingMessage, res: http.ServerRespo
     return res.end();
   }
 
-  const duration = durationCache.get(target) ?? null;
+  const duration = !durationCache.has(target) ? await probeWithRetry(target) : durationCache.get(target);
   res.writeHead(200, { 'Content-Type': 'application/json' });
   return res.end(JSON.stringify({ duration, live: false }));
 };
@@ -51,16 +51,17 @@ const handleDurationEndpoint = (req: http.IncomingMessage, res: http.ServerRespo
 const handleStreamEndpoint = async (req: http.IncomingMessage, res: http.ServerResponse) => {
   const url = new URL(req.url ?? '', `http://localhost:${3333}`);
   const target = url.searchParams.get('url');
+  const seekTo = parseFloat(url.searchParams.get('seek') || '0');
+
   if (!target) {
     res.writeHead(400);
     return res.end('Missing url');
   }
 
-    // 🔴 MATA FFmpeg anterior SE existir
+  // 🔴 MATA FFmpeg anterior SE existir
   await killProcess(currentFfmpeg);
-
   currentFfmpeg = null;
-  startNewFfmpeg(target, res);
+  startNewFfmpeg(target, res, seekTo);
 };
 
 const handleSavePlaylistEndpoint = async (req: http.IncomingMessage, res: http.ServerResponse) => {
@@ -156,6 +157,14 @@ const handleGetLocalPlaylistEndpoint = async (req: http.IncomingMessage, res: ht
 };
 
 export const proxyServer = http.createServer(async (req, res) => {
+  if (req.url === '/kill-ffmpeg') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    if (!!currentFfmpeg) await killProcess(currentFfmpeg);
+    currentFfmpeg = null;
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ ok: true }));
+  }
+
   if (req.method === 'GET' && req.url?.startsWith('/duration')) {
     return handleDurationEndpoint(req, res);
   }
@@ -189,7 +198,7 @@ const killProcess = (process: ChildProcess | null): Promise<void> => {
   });
 };
 
-const getFlags = async (url: string) => {
+const getFlags = (url: string, seekTo: number) => {
 
   const liveFlags = [
     '-hide_banner',
@@ -213,28 +222,39 @@ const getFlags = async (url: string) => {
 
   if (!isVod(url)) return liveFlags;
 
-  const duration = await probeDuration(url);
+  const vodFlags = [
+    '-hide_banner', '-loglevel', 'error',
+    '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5',
+    '-i', url,
+  ];
 
-   return [
-      '-hide_banner', '-loglevel', 'error',
-      '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5',
-      '-i', url,
-      '-t', duration.toString(),  // 🔥 FORÇA duração exata!
-      '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency',
-      '-profile:v', 'baseline', '-level', '3.0',
-      '-c:a', 'aac', '-ar', '44100', '-ac', '2',
-      '-avoid_negative_ts', 'make_zero',
-      '-f', 'mp4',
-      '-movflags', 'frag_keyframe+empty_moov',
-      'pipe:1'
-    ];
+  if (seekTo > 0) {
+    vodFlags.push(...['-ss', seekTo.toString()]);
+  }
+
+  return [
+    ...vodFlags,
+    '-c:v', 'libx264',
+    '-preset', 'ultrafast',
+    '-profile:v', 'baseline',
+    '-level', '3.0',
+    '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac',
+    '-ar', '44100',
+    '-ac', '2',
+    '-avoid_negative_ts', 'make_zero',
+    '-fflags', '+genpts',
+    '-f', 'mp4',
+    '-movflags', 'frag_keyframe+empty_moov+default_base_moof+faststart',
+    'pipe:1'
+  ];
 }
 
-const startNewFfmpeg = async (target: string, res: http.ServerResponse) => {
+const startNewFfmpeg = (target: string, res: http.ServerResponse, seekTo: number) => {
   console.log('🎬 Iniciando FFmpeg para:', target);
   const ffmpegPath = getFfmpegPath();
 
-  const ffmpeg = spawn(ffmpegPath, await getFlags(target));
+  const ffmpeg = spawn(ffmpegPath, getFlags(target, seekTo));
 
   currentFfmpeg = ffmpeg;
 
@@ -258,6 +278,28 @@ const startNewFfmpeg = async (target: string, res: http.ServerResponse) => {
   });
 }
 
+const probeWithRetry = async (target: string, retries = 5, delayMs = 500): Promise<number> => {
+  let lastError: any;
+
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      console.log(`🔍 Probe tentativa ${attempt}/${retries}`);
+      const duration = await probeDuration(target);
+      return duration;
+    } catch (err) {
+      lastError = err;
+      console.warn(`⚠️ Probe falhou (${attempt}/${retries})`);
+
+      if (attempt < retries) {
+        await new Promise(res => setTimeout(res, delayMs));
+      }
+    }
+  }
+
+  throw lastError;
+};
+
+
 const probeDuration = async (target: string): Promise<number> => {
   return new Promise((resolve, reject) => {
 
@@ -272,21 +314,21 @@ const probeDuration = async (target: string): Promise<number> => {
       '-loglevel', 'info',
       '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5',
       '-i', target,
-      '-t', '20',  // 🔥 MAX 10s pro probe!
+      '-t', '10',
       '-f', 'null',
       '-'
     ];
-    
+
     console.log('🔍 Iniciando probe (timeout 10s)');
-    
+
     const ffmpeg = spawn(ffmpegPath, flags);
     let duration = 0;
     let found = false;
-    
+
     ffmpeg.stderr.on('data', data => {
       const line = data.toString();
       // console.log('PROBE:', line);
-      
+
       const match = line.match(/Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/);
       if (match && !found) {
         const h = Number(match[1]);
@@ -300,7 +342,7 @@ const probeDuration = async (target: string): Promise<number> => {
         resolve(duration);
       }
     });
-    
+
     // Timeout safety
     setTimeout(() => {
       if (!found) {
