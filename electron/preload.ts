@@ -12,6 +12,23 @@ contextBridge.exposeInMainWorld('electronAPI', {
   saveSession: (data: any) => ipcRenderer.invoke('save-session', data),
   loadSession: () => ipcRenderer.invoke('load-session'),
   removeSession: () => ipcRenderer.invoke('remove-session'),
-  savePlaylist: (name: string, data: any) => ipcRenderer.invoke('save-playlist', name, data),
+  savePlaylist: (playlistInfo: any, data: any) => ipcRenderer.invoke('save-playlist', playlistInfo, data),
+  killProcess: () => ipcRenderer.invoke('kill-process'),
+
+  /* DB RELATED */
+  setDefaultPlaylist: (playlistId: number) => ipcRenderer.invoke('set-default-playlist', playlistId),
+  getPlaylists: () => ipcRenderer.invoke('get-playlists'),
+  getSettings: () => ipcRenderer.invoke('get-settings'),
+  deletePlaylist: (playlistId: number) => ipcRenderer.invoke('delete-playlist', playlistId),
+  getHome: (playlistId: number) => ipcRenderer.invoke('get-home', playlistId),
+  getCategories: (playlistId: number, type: string, filter?: string) => ipcRenderer.invoke('get-categories', playlistId, type, filter),
+  getChannels: (playlistId: number, type: string, category: string, filter?: string) => ipcRenderer.invoke('get-channels', playlistId, type, category, filter),
+  hideCategory: (playlistId: number, type: string, category: string, isHidden: boolean) => ipcRenderer.invoke('hide-category', playlistId, type, category, isHidden),
+  blockCategory: (playlistId: number, type: string, category: string, isBlocked: boolean) => ipcRenderer.invoke('block-category', playlistId, type, category, isBlocked),
+  hideChannel: (channelId: number, isHidden: boolean) => ipcRenderer.invoke('hide-channel', channelId, isHidden),
+  blockChannel: (channelId: number, isBlocked: boolean) => ipcRenderer.invoke('block-channel', channelId, isBlocked),
+  updateChannelDuration: (channelId: number, duration: number) => ipcRenderer.invoke('update-channel-duration', channelId, duration),
+  /* DB RELATED */
+
   quit: () => ipcRenderer.invoke('quit')
 });

@@ -2,7 +2,9 @@
 
     <!-- Sidebar -->
     <aside class="w-2/12 bg-gray-950 border-r border-white/10 p-2 gap-4 flex flex-col overflow-hidden">
-      <div class="text-yellow-500 font-bold text-2xl px-4">VaporTV</div>
+      <div class="text-yellow-500 font-bold text-2xl px-4">
+        {{ systemName$ | async }}
+      </div>
 
       <nav class="space-y-2 text-sm overflow-auto" [class.opacity-50]="activeSection !== 'category'">
         <div class="space-y-1 h-full">
@@ -13,13 +15,13 @@
                 role="button"
                 class="rounded px-3 py-2 select-none hover:bg-white/20"
                 [ngClass]="{
-                  'bg-white/10': selectedCategory?.name === cat.name,
-                  'text-white/60': selectedCategory?.name !== cat.name,
+                  'bg-white/10': (selectedCategory$ | async) === cat.name,
+                  'text-white/60': (selectedCategory$ | async) !== cat.name,
                   'bg-white/20': activeCategoryIndex === $index && activeSection === 'category',
                 }"
                 (click)="selectCategory(cat, $index)"
               >
-                {{ cat.name }} ({{ (cat.series || []).length }})
+                {{ cat.name }} ({{ cat.quantity }})
               </div>
             }
           </div>
@@ -49,7 +51,7 @@
           class="border-r border-white/10 overflow-auto w-3/12"
           [class.opacity-50]="activeSection !== 'series'"
         >
-          @for (series of selectedCategory?.series; track series.name) {
+          @for (series of series$ | async; track series.name) {
             <div
               #seriesItem
               role="button"

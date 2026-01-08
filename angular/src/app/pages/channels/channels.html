@@ -2,7 +2,9 @@
 
     <!-- Sidebar -->
     <aside class="w-64 bg-[#0b0f14] border-r border-white/10 p-2 gap-4  flex flex-col overflow-hidden">
-      <div class="text-yellow-500 font-bold text-2xl px-4">VaporTV</div>
+      <div class="text-yellow-500 font-bold text-2xl px-4">
+        {{ systemName$ | async }}
+      </div>
 
       <nav class="space-y-2 text-sm overflow-auto">
         <div class="space-y-1 h-full">
@@ -14,13 +16,13 @@
               role="button"
               class="rounded px-3 py-2 select-none hover:bg-white/20"
               [ngClass]="{
-                'bg-white/10': selectedCategory?.name === cat.name,
-                'text-white/60': selectedCategory?.name !== cat.name,
+                'bg-white/10': (selectedCategory$ | async) === cat.name,
+                'text-white/60': (selectedCategory$ | async) !== cat.name,
                 'bg-white/20': activeCategoryIndex === $index && activeSection === 'category',
               }"
-              (click)="selectCategory(cat)"
+              (click)="selectCategory(cat, $index)"
             >
-              {{ cat.name }} ({{ cat.channels.length }})
+              {{ cat.name }} ({{ cat.quantity }})
             </div>
           }
           </div>
@@ -84,7 +86,7 @@
 
           <!-- Channels -->
           <div class="border-r border-white/10 overflow-auto">
-            @for (channel of selectedCategory?.channels; track channel.id) {
+            @for (channel of channels$ | async; track channel.id) {
               <div
                 #channelItem
                 role="button"
@@ -92,9 +94,10 @@
                 [ngClass]="{
                   'font-semibold': selectedChannel?.id === channel.id,
                   'text-white/60': selectedChannel?.id !== channel.id,
-                  'bg-gray-700': activeChannelIndex === $index
+                  'bg-gray-700': activeChannelIndex === $index,
+                  'hidden': channel.isHidden
                 }"
-                (click)="selectChannel(channel)"
+                (click)="selectChannel(channel, $index)"
               >
                 <div class="flex items-center w-96 border-r border-gray-700 h-full justify-between px-4">
                   <div class="px-4 flex items-center h-full gap-4">

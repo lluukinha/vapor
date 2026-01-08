@@ -3,6 +3,7 @@ import { IChannel } from '../../models/channel.model';
 import { BehaviorSubject, distinctUntilChanged, firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { IptvService } from '../../services/iptv.service';
+import { SystemService } from '../../services/system.service';
 
 enum VideoStatus {
   LOADING,
@@ -24,15 +25,15 @@ export class PlayerComponent implements OnDestroy {
 
   private readonly _cdr = inject(ChangeDetectorRef);
   private readonly _iptv = inject(IptvService);
+  private readonly _system = inject(SystemService);
 
   private readonly _destroy$ = new Subject<void>();
   private readonly attempts = 5;
-  private _playerUrl: string = "";
   private seekOffset: number = 0;
   private remainingAttempts = this.attempts;
 
   public isShowingDetails: boolean = false;
-  public channelName: string = "";
+  public channelInfo: IChannel | null = null;
   public progressPercent = 0;
 
   startProgressWatcher() {
@@ -80,8 +81,7 @@ export class PlayerComponent implements OnDestroy {
 
   @Input({ required: true }) set channel(v: IChannel | null) {
     if (!v) return;
-    this._playerUrl = v.url;
-    this.channelName = v.name;
+    this.channelInfo = v;
 
     this.showDetails();
     this.startProgressWatcher();
@@ -127,12 +127,12 @@ export class PlayerComponent implements OnDestroy {
     this.seekOffset = seconds;
     this.currentPlayerTime = seconds;
 
-    if (!this.isVod || !this._playerUrl) return;
+    if (!this.isVod || !this.channelInfo?.url) return;
     console.log(`🎬 Restart VOD em ${seconds}s`);
     // Atualiza UI (sem depender do <video>)
     this.currentPlayerTime = seconds;
     // Novo play como se fosse outro filme
-    await this.play(this._playerUrl, seconds);
+    await this.play(this.channelInfo?.url, seconds);
   }
 
   private showDetails() {
@@ -151,10 +151,10 @@ export class PlayerComponent implements OnDestroy {
   async play(url: string, seconds: number = 0) {
     this.remainingAttempts = this.attempts;
     const video = this.videoRef.nativeElement;
-    console.log('▶️ Tocando via proxy:', this._playerUrl);
+    console.log('▶️ Tocando via proxy:', this.channelInfo?.url);
     this.videoStatus = VideoStatus.LOADING;
 
-    await firstValueFrom(this._iptv.killCurrent());
+    this._system.killCurrentPlayer();
 
     const proxyUrl = `http://localhost:3333/stream?url=${encodeURIComponent(url)}&seek=${seconds}`;
     const sourceUrl = proxyUrl;
@@ -170,8 +170,15 @@ export class PlayerComponent implements OnDestroy {
       video.onerror = null;
     }
 
-    if (this.isVod) {
-      const duration = (await firstValueFrom(this._iptv.getDuration(this._playerUrl))).duration;
+    if (this.isVod && !!this.channelInfo) {
+
+      let duration = this.channelInfo.duration;
+      if (!this.channelInfo.duration) {
+        const durationFromPlayer = await firstValueFrom(this._iptv.getDuration(this.channelInfo?.url));
+        window.electronAPI.updateChannelDuration(this.channelInfo.id, durationFromPlayer.duration);
+        duration = durationFromPlayer.duration;
+      }
+
       this.videoDuration$.next(duration);
     }
 
@@ -256,6 +263,7 @@ export class PlayerComponent implements OnDestroy {
     video.oncanplay = null;
     video.onplaying = null;
     video.onerror = null;
+    this._system.killCurrentPlayer();
     this._destroy$.next();
     this._destroy$.complete();
   }

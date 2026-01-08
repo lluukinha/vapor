@@ -1,11 +1,16 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
 import path from 'path';
 import fs from 'fs';
-import { proxyServer } from './util/proxy-server';
+import { killGlobalProcess, proxyServer } from './util/proxy-server';
 import { saveUserData } from './util/file-storage';
-
+import Database from 'better-sqlite3';
 
 const SESSION_FILE = 'session.json';
+const dbDir = app.getPath('userData');
+const dbPath = path.join(dbDir, 'app.db');
+fs.mkdirSync(dbDir, { recursive: true }); // usually already exists, but safe
+
+const db = new Database(dbPath);
 
 function createWindow() {
   const isDev = !app.isPackaged;
@@ -21,7 +26,8 @@ function createWindow() {
     title: 'Vapor IPTV',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true
+      contextIsolation: true,
+      nodeIntegration: true
     }
   });
 
@@ -45,11 +51,11 @@ ipcMain.handle('save-session', async (_, data) => {
   return true;
 });
 
-ipcMain.handle('save-playlist', async (_, name, data) => {
-  const filePath = path.join(app.getPath('userData'), 'storage', `${name}.playlist.vaportv`);
-  fs.writeFileSync(filePath, data, 'utf-8');
-  return true;
-});
+// ipcMain.handle('save-playlist', async (_, name, data) => {
+//   const filePath = path.join(app.getPath('userData'), 'storage', `${name}.playlist.vaportv`);
+//   fs.writeFileSync(filePath, data, 'utf-8');
+//   return true;
+// });
 
 ipcMain.handle('load-session', async () => {
   const filePath = path.join(app.getPath('userData'), SESSION_FILE);
@@ -70,6 +76,154 @@ ipcMain.handle('remove-session', async () => {
   return true;
 });
 
+ipcMain.handle('set-default-playlist', (_, playlistId: number) => {
+  return db.prepare(`UPDATE settings SET defaultPlaylistId = @playlistId`).run({ playlistId });
+});
+
+ipcMain.handle('get-playlists', () => {
+  return db.prepare(`SELECT * FROM playlists`).all();
+});
+
+ipcMain.handle('get-settings', () => {
+  return db.prepare(`SELECT * FROM settings`).get();
+});
+
+ipcMain.handle('get-home', (_, playlistId: number) => {
+  return db.prepare(`SELECT count(1) quantity, type FROM channels WHERE playlistId = ? GROUP BY type`).all(playlistId);
+});
+
+ipcMain.handle('kill-process', () => {
+  killGlobalProcess();
+});
+
+ipcMain.handle('get-categories', (_, playlistId: number, type: string, filter?: string) => {
+  const hasFilter = !!filter?.length;
+
+  const quantityCount = type === "series" ? "COUNT(DISTINCT show)" : "count(1)";
+
+  return db.prepare(`
+    SELECT category as name, ${quantityCount} quantity
+    FROM channels
+    WHERE playlistId = @playlistId
+    AND type = @type
+    ${hasFilter ? 'AND LOWER(name) LIKE @filter' : ''}
+    GROUP BY category
+    `).all({ playlistId, type, ...(hasFilter && { filter: `%${filter.toLowerCase()}%` })});
+});
+
+ipcMain.handle('get-channels', (_, playlistId: number, type: string, category: string, filter?: string) => {
+  const hasFilter = !!filter?.length;
+
+  return db.prepare(`
+    SELECT * FROM channels
+    WHERE playlistId = @playlistId
+    AND type = @type
+    AND category = @category
+    ${hasFilter ? 'AND LOWER(name) LIKE @filter' : ''}
+  `).all({ playlistId, type, category, ...(hasFilter && { filter: `%${filter.toLowerCase()}%` })});
+});
+
+ipcMain.handle('update-channel-duration', (_, channelId: number, duration: number) => {
+  return db
+    .prepare(`UPDATE channels SET duration = @duration WHERE id = @channelId`)
+    .run({ channelId, duration });
+});
+
+ipcMain.handle('hide-category', (_, playlistId: number, type: string, category: string, isHidden: boolean) => {
+  return db
+    .prepare(`UPDATE channels SET isHidden = 1 WHERE playlistId = @playlistId AND type = @type AND category = @category`)
+    .run({ playlistId, type, category, isHidden: isHidden ? 1 : 0 });
+});
+
+ipcMain.handle('hide-channel', (_, channelId: number, isHidden: boolean) => {
+  return db
+    .prepare(`UPDATE channels SET isHidden = 1 WHERE id = @channelId`)
+    .run({ channelId, isHidden: isHidden ? 1 : 0 });
+});
+
+ipcMain.handle('block-category', (_, playlistId: number, type: string, category: string, isBlocked: boolean) => {
+  return db
+    .prepare(`UPDATE channels SET isBlocked = @isBlocked WHERE playlistId = @playlistId AND type = @type AND category = @category`)
+    .run({ playlistId, type, category, isBlocked: isBlocked ? 1 : 0 });
+});
+
+ipcMain.handle('block-channel', (_, channelId: number, isBlocked: boolean) => {
+  return db
+    .prepare(`UPDATE channels SET isBlocked = @isBlocked WHERE id = @channelId`)
+    .run({ channelId, isBlocked: isBlocked ? 1 : 0 });
+});
+
+ipcMain.handle('delete-playlist', (_, playlistId: number) => {
+  const defaultPlaylistId = db.prepare(`SELECT defaultPlaylistId FROM settings`).get();
+  if (defaultPlaylistId === playlistId) return;
+  db.prepare("DELETE FROM channels WHERE playlistId = ?").run(playlistId);
+  db.prepare("DELETE FROM playlists WHERE playlistId = ?").run(playlistId);
+});
+
+ipcMain.handle('save-playlist', async (_, playlistInfo, data) => {
+  const stmt = db.prepare(`
+    INSERT INTO playlists
+    (name, url, host, login, password, isFile)
+    VALUES
+    (?, ?, ?, ?, ?, ?)
+  `);
+
+  const result = stmt.run(
+    playlistInfo.name,
+    playlistInfo.url,
+    playlistInfo.host,
+    playlistInfo.login,
+    playlistInfo.password,
+    playlistInfo.isFile ? 1 : 0
+  );
+
+  console.log(playlistInfo);
+
+  const playlistId = result.lastInsertRowid;
+  db.prepare("UPDATE settings SET defaultPlaylistId = ?").run(playlistId);
+
+  if (!playlistInfo.isFile) {
+    const response = await fetch(playlistInfo.url);
+    if (response.ok) {
+      data = await response.text();
+    }
+  }
+
+  const channels = parseM3U(data);
+
+  const insertChannel = db.prepare(`
+    INSERT INTO channels
+    (name, tvgId, tvgName, logo, category, url, type, show, season, episode, duration, isBlocked, isHidden, playlistId)
+    VALUES
+    (@name, @tvgId, @tvgName, @logo, @category, @url, @type, @show, @season, @episode, 0, 0, 0, ${playlistId}
+  )
+  `);
+
+  const insertManyChannels = db.transaction((channels) => {
+    for (const channel of channels) {
+      insertChannel.run({
+        name: channel.name,
+        tvgId: channel.tvgId,
+        tvgName: channel.tvgName,
+        logo: channel.logo,
+        category: channel.category,
+        url: channel.url,
+        type: channel.type,
+        isBlocked: channel.isBlocked ?? 0,
+        isHidden: channel.isHidden ?? 0,
+        playlistId: channel.playlistId,
+        show: channel.show,
+        season: channel.season,
+        episode: channel.episode
+      });
+    }
+  });
+
+  insertManyChannels(channels);
+
+  return playlistId;
+});
+
 ipcMain.handle('quit', () => {
   app.quit();
 });
@@ -78,4 +232,137 @@ proxyServer.listen(3333, () => {
   console.log(`🎥 FFmpeg stream proxy em http://localhost:${3333}`);
 });
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  db.prepare(`PRAGMA foreign_keys = ON;`).run();
+  db.prepare(`
+    CREATE TABLE IF NOT EXISTS playlists (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL,
+      url TEXT,
+      host TEXT,
+      login TEXT,
+      password TEXT,
+      isFile INTEGER DEFAULT 0
+    )`).run();
+  db.prepare(`
+    CREATE TABLE IF NOT EXISTS channels (
+      id INTEGER PRIMARY KEY,
+      name TEXT,
+      tvgId TEXT,
+      tvgName TEXT,
+      logo TEXT,
+      category TEXT,
+      url TEXT,
+      type TEXT,
+      show TEXT,
+      season INTEGER,
+      episode INTEGER,
+      duration INTEGER,
+      isBlocked INTEGER DEFAULT 0,
+      isHidden INTEGER DEFAULT 0,
+      playlistId INTEGER,
+      FOREIGN KEY(playlistId) REFERENCES playlists(id)
+    )
+  `).run();
+  db.prepare(`
+    CREATE TABLE IF NOT EXISTS settings
+    (
+      id INTEGER PRIMARY KEY,
+      name TEXT DEFAULT 'My-tv',
+      pin TEXT DEFAULT '0000',
+      defaultPlaylistId INTEGER NULL,
+      FOREIGN KEY(defaultPlaylistId) REFERENCES playlists(id)
+    )
+    `).run();
+  db.prepare(`
+    INSERT INTO settings
+    (name, pin, defaultPlaylistId)
+    VALUES
+    ('My-tv', '0000', NULL)
+  `).run();
+
+  createWindow();
+});
+
+const extract = (text: string, regex: RegExp): string | undefined => {
+  const match = text.match(regex);
+  return match ? match[1] : undefined;
+}
+
+const getName = (extinf: string): string => {
+  const parts = extinf.split(',');
+  return parts.length > 1 ? parts[parts.length - 1].trim() : 'Unknown';
+}
+
+const VIDEO_EXTENSIONS = ['.mp4', '.mkv', '.avi', '.mov', '.webm'];
+
+const isVod = (url: string): boolean => {
+  const lower = url.toLowerCase();
+  return VIDEO_EXTENSIONS.some(ext => lower.endsWith(ext));
+}
+
+const isSeries = (name: string): boolean => {
+  const n = name.toLowerCase();
+  return (
+    /s\d{1,2}e\d{1,2}/i.test(n) ||   // S01E01, S1E1
+    /s\d{1,2} e\d{1,2}/i.test(n) ||   // S01 E01, S1 E1
+    /\d{1,2}x\d{1,2}/i.test(n) ||    // 1x01
+    /season\s?\d+/i.test(n)          // Season 1
+  );
+}
+
+const parseSeriesInfo = (name: string): { show: string; season: number; episode: number; } | null => {
+  const match =
+    name.match(/(.+?)\s*[Ss](\d{1,2})[Ee](\d{1,2})/) ||
+    name.match(/(.+?)\s*[Ss](\d{1,2}) [Ee](\d{1,2})/) ||
+    name.match(/(.+?)\s*(\d{1,2})x(\d{1,2})/);
+
+  if (!match) return null;
+
+  return {
+    show: match[1].trim(),
+    season: Number(match[2]),
+    episode: Number(match[3])
+  };
+}
+
+const parseM3U = (text: string) => {
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+
+  const channels = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.startsWith('#EXTINF')) continue;
+    const url = lines[i + 1];
+    if (!url || url.startsWith('#')) continue;
+
+    const tvgId = extract(line, /tvg-id="([^"]*)"/);
+    const logo = extract(line, /tvg-logo="([^"]*)"/) || '';
+    const name = getName(line);
+    const category = extract(line, /group-title="([^"]*)"/) || 'Outros';
+    const tvgName = extract(line, /tvg-name="([^"]*)"/);
+    let type = null;
+
+    let show: string = "";
+    let season: number = 0;
+    let episode: number = 0;
+
+    if (isSeries(name)) {
+      type = "series";
+      const info = parseSeriesInfo(name);
+      show = info!.show;
+      season = info!.season;
+      episode = info!.episode;
+    } else if (isVod(url)) {
+      type = "vod";
+    } else {
+      type = "live";
+    }
+
+    const channel = { name, tvgId, tvgName, logo, category, url, type, show, season, episode };
+    channels.push(channel);
+  }
+
+  return channels;
+}

@@ -79,44 +79,18 @@ export class LoginComponent {
       ? this.url
       : `${this.host}/get.php?username=${this.username}&password=${this.password}&type=${this.type}&output=${this.output}`;
 
-    const response = this.loginType === LoginTypeEnum.FILE
-      ? await this.getFromFile()
-      : await this.getFromUrl(realUrl);
-
-    console.log(response);
-
-    if (!response.ok) {
-      this.outputMessage = 'Resposta inválida';
-      return;
-    }
-
-    console.log({ body: response.body, text: await response.text() });
-
-    this.outputMessage = 'Salvo com sucesso. Retornando playlist...';
-
-    const playlist = await this.getPlaylist();
-    if (!playlist.ok) {
-      return;
-    }
-
-    const text = await playlist.text();
-
-    if (!this.isPlaylistValid(text)) {
-      return;
-    }
-
-    this.outputMessage = 'Playlist válida, carregando aplicativo...';
-
-    const channels = this._iptv.parseM3U(text!);
-    await this._electron.saveSession({
-      host: this.host,
-      username: this.username,
-      password: this.password,
+    const playlistInfo = {
+      name: 'test',
       url: realUrl,
-      channels
-    });
+      host: this.host,
+      login: this.username,
+      password: this.password,
+      isFile: this.loginType === LoginTypeEnum.FILE
+    }
 
-    console.log('💾 sessão salva');
+    const playlistId = await this._electron.savePlaylist(playlistInfo, this._selectedFile ? await this._selectedFile!.text() : null);
+    console.log(playlistId);
+
     this._router.navigateByUrl('/home');
   }
 }

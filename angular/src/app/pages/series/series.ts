@@ -1,9 +1,8 @@
-import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChild, ViewChildren } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
 import { ElectronService } from '../../services/electron.service';
-import { BehaviorSubject, debounceTime, distinctUntilChanged, filter, firstValueFrom, map, shareReplay, Subject, switchMap, takeUntil, tap, withLatestFrom } from 'rxjs';
-import { ChannelCategory, IChannel, ISeriesSeason, ISeriesShow, SeriesCategory } from '../../models/channel.model';
+import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
+import { IChannel, ISeriesSeason, ISeriesShow, MediaTypeEnum, SeriesCategory } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
-import { PlayerComponent } from '../../components/player/player';
 import { Router } from '@angular/router';
 import { GamepadService } from '../../services/gamepad.service';
 import { FormsModule } from '@angular/forms';
@@ -37,6 +36,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
   public isShowingSearchBar$ = new BehaviorSubject<boolean>(false);
   public isShowingPlayer$ = new BehaviorSubject<boolean>(false);
   public currentPlayerTime$ = new BehaviorSubject<number>(0);
+  public systemName$ = this._system.systemName$;
 
   public notFoundImage = this._system.NOT_FOUND_IMAGE_PATH;
   public activeCategoryIndex: number = 0;
@@ -44,7 +44,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
   public activeSeasonIndex: number = 0;
   public activeEpisodeIndex: number = 0;
   public activeSection: 'category' | 'series' | 'episodes' | 'vod' = 'category';
-  public selectedCategory: SeriesCategory | null = null;
   public selectedSeries: ISeriesShow | null = null;
   public selectedSeason: ISeriesSeason | null = null;
   public selectedChannel: IChannel | null = null;
@@ -56,24 +55,27 @@ export class SeriesComponent implements OnInit, OnDestroy {
     );
   public hasFilter$ = this.filter$.pipe(map(f => !!f.trim().length));
 
-  public filteredCategories$ = this._electron.seriesCategories$
+  public selectedCategory$ = new BehaviorSubject<string | null>(null);
+
+  public filteredCategories$ = this.filter$
     .pipe(
-      switchMap(categories => this.filter$
-        .pipe(
-          map(f => {
-            const filteredCategories: SeriesCategory[] = [];
+      withLatestFrom(this._system.defaultPlaylistId$),
+      switchMap(([f, defaultPlaylistId]) => window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.SERIES, f)),
+      shareReplay(1)
+    );
 
-            Object.keys(categories).forEach(c => {
-              const series = categories[c].filter((c: ISeriesShow) => c.name.toLocaleLowerCase().search(f.toLocaleLowerCase()) > -1);
-              if (series.length > 0) {
-                filteredCategories.push({ name: c, series: series });
-              }
-            })
+  private _channels$ = combineLatest([this.filter$, this.selectedCategory$])
+    .pipe(
+      distinctUntilChanged(),
+      withLatestFrom(this._system.defaultPlaylistId$),
+      filter(([_, defaultPlaylistId]) => !!defaultPlaylistId),
+      switchMap(([[filter, category], defaultPlaylistId]) => !category ? [] : window.electronAPI.getChannels(defaultPlaylistId, MediaTypeEnum.SERIES, category!, filter)),
+      shareReplay(1)
+    );
 
-            return filteredCategories;
-          })
-        )
-      ),
+  public series$ = this._channels$
+    .pipe(
+      map(channels => this.setSeasonsFromSeries(channels)),
       shareReplay(1)
     );
 
@@ -87,6 +89,10 @@ export class SeriesComponent implements OnInit, OnDestroy {
       .subscribe(async ([button]) => {
         if (button === null) return;
 
+        const categories = await firstValueFrom(this.filteredCategories$);
+        const series = await firstValueFrom(this.series$);
+        const selectedCategory = await firstValueFrom(this.selectedCategory$);
+
         switch (button) {
           case 'tertiary':
             this.isShowingSearchBar$.next(true);
@@ -99,7 +105,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 this.activeSection = 'category';
                 break;
               case 'episodes':
-                // this.activeSection = 'seasons';
                 if (this.activeEpisodeIndex > 0) {
                   this.activeEpisodeIndex -= 1;
                 } else {
@@ -115,7 +120,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
           case 'right':
             switch (this.activeSection) {
               case 'category':
-                if (!!this.selectedCategory && !!this.selectedCategory.series?.length) {
+                if (!!selectedCategory && !!series?.length) {
                   this.activeSection = 'series';
                 }
                 break;
@@ -139,7 +144,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
           case 'down': {
             switch (this.activeSection) {
               case 'category':
-                const categories = await firstValueFrom(this.filteredCategories$);
                 if (this.activeCategoryIndex < (categories.length - 1)) {
                   this.activeCategoryIndex += 1;
                 } else {
@@ -148,7 +152,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 this.scrollCategoryIntoView();
                 break;
               case 'series':
-                if (this.activeSeriesIndex < ((this.selectedCategory?.series || []).length - 1)) {
+                if (this.activeSeriesIndex < ((series || []).length - 1)) {
                   this.activeSeriesIndex += 1;
                 } else {
                   this.activeSeriesIndex = 0;
@@ -175,7 +179,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
           case 'up': {
             switch (this.activeSection) {
               case 'category':
-                const categories = await firstValueFrom(this.filteredCategories$);
                 if (this.activeCategoryIndex > 0) {
                   this.activeCategoryIndex -= 1;
                 } else {
@@ -187,7 +190,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 if (this.activeSeriesIndex > 0) {
                   this.activeSeriesIndex -= 1;
                 } else {
-                  this.activeSeriesIndex = (this.selectedCategory?.series || []).length - 1;
+                  this.activeSeriesIndex = (series || []).length - 1;
                 }
                 this.scrollSeriesIntoView();
                 break;
@@ -214,7 +217,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 this.selectCategory(categories[this.activeCategoryIndex]);
               break;
               case 'series':
-                const selectedSeriesFromIndex = this.selectedCategory!.series[this.activeSeriesIndex];
+                const selectedSeriesFromIndex = series[this.activeSeriesIndex];
                 this.selectSeries(selectedSeriesFromIndex!);
                 break;
               case 'episodes':
@@ -264,7 +267,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   selectCategory(category: SeriesCategory, index? : number) {
     if (index !== undefined) this.activeCategoryIndex = index;
-    this.selectedCategory = category;
+    this.selectedCategory$.next(category.name);
     this.activeSeriesIndex = 0;
     this.activeSeasonIndex = 0;
     this.activeEpisodeIndex = 0;
@@ -321,7 +324,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.activeSeriesIndex = 0;
     this.activeSeasonIndex = 0;
     this.activeEpisodeIndex = 0;
-    this.selectedCategory = null;
+    this.selectedCategory$.next(null);
     this.selectedSeries = null;
     this.selectedSeason = null;
     this.selectedChannel = null;
@@ -348,6 +351,36 @@ export class SeriesComponent implements OnInit, OnDestroy {
     const el = this.episodeItems?.get(this.activeEpisodeIndex);
     el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }
+
+  private setSeasonsFromSeries(channels: IChannel[]) : ISeriesShow[] {
+    const seriesList: ISeriesShow[] = [];
+
+    channels.forEach(c => {
+      let series = seriesList?.find(s => s.name === c.show);
+
+      // if there is series but without logo and current line has logo, change to current one
+      if (!!series && series.logo.length === 0 && c.logo!.length > 0) {
+        series.logo = c.logo!;
+      }
+      // 🔎 find or create series
+      else if (!series) {
+        series = { name: c.show!, seasons: [], logo: c.logo! };
+        seriesList.push(series);
+      }
+
+      // 🔎 find or create season
+      let seasonObj = series.seasons.find(s => s.season === c.season);
+      if (!seasonObj) {
+        seasonObj = { season: c.season!, episodes: [] };
+        series.seasons!.push(seasonObj);
+      }
+
+      seasonObj.episodes.push({ ...{ ...c, type: MediaTypeEnum.SERIES } as IChannel, episode: c.episode });
+      return seasonObj;
+    });
+
+    return seriesList;
+  };
 
   ngOnDestroy(): void {
     this._destroy$.next();

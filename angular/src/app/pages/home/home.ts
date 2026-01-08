@@ -3,8 +3,7 @@ import { Router } from '@angular/router';
 import { GamepadService } from '../../services/gamepad.service';
 import { MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
-import { BehaviorSubject, distinctUntilChanged, Subject, takeUntil } from 'rxjs';
+import { firstValueFrom, map, Observable, of, shareReplay, Subject, switchMap, takeUntil } from 'rxjs';
 import { ElectronService } from '../../services/electron.service';
 import { SystemService } from '../../services/system.service';
 
@@ -26,40 +25,60 @@ export class HomeComponent implements OnDestroy {
   private _destroy$ = new Subject<void>();
   public isShowingLogo$ = this._system.isShowingLogo$;
   public isShowingButtons$ = this._system.isShowingButtons$;
+  public systemName$ = this._system.systemName$;
   public selectedSectionIndex = 0;
 
-  protected sections = [
-    {
-      name: "Live channels",
-      id: MediaTypeEnum.LIVE,
-      method: () => { this.goLiveChannels() }
-    },
-    {
-      name: "Movies",
-      id: MediaTypeEnum.VOD,
-      method: () => { this.goVod() }
-    },
-    {
-      name: "Series",
-      id: MediaTypeEnum.SERIES,
-      method: () => { this.goSeries() }
-    },
-    {
-      name: "Remove playlist",
-      id: 'logout',
-      method: () => { this.logout() }
-    },
-    {
-      name: "Exit",
-      id: 'exit',
-      method: () => { this.quit() }
-    },
-  ];
+  protected sections$: Observable<{ name: string, id: string, method: () => void; }[]> = this._system.defaultPlaylistId$
+    .pipe(
+      switchMap((defaultPlaylistId) => {
+        if (!defaultPlaylistId) return of([]);
+        return window.electronAPI.getHome(defaultPlaylistId);
+      }),
+      map((homeSettings: any[]) => {
+        const liveChannels = {
+          name: "Live channels",
+          id: MediaTypeEnum.LIVE,
+          method: () => { this.goLiveChannels() }
+        };
+
+        const vods = {
+          name: "Movies",
+          id: MediaTypeEnum.VOD,
+          method: () => { this.goVod() }
+        };
+
+        const series = {
+          name: "Series",
+          id: MediaTypeEnum.SERIES,
+          method: () => { this.goSeries() }
+        };
+
+        const sections = [];
+
+        if (homeSettings.some(s => s.type === MediaTypeEnum.LIVE && s.quantity > 0)) {
+          sections.push(liveChannels);
+        }
+
+        if (homeSettings.some(s => s.type === MediaTypeEnum.VOD && s.quantity > 0)) {
+          sections.push(vods);
+        }
+
+        if (homeSettings.some(s => s.type === MediaTypeEnum.SERIES && s.quantity > 0)) {
+          sections.push(series);
+        }
+
+        sections.push({ name: "Exit", id: 'exit', method: () => { this.quit() } });
+
+        return sections;
+      }),
+      shareReplay(1)
+    );
 
   constructor() {
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
-      .subscribe(button => {
+      .subscribe(async button => {
+        const sections = await firstValueFrom(this.sections$);
         switch (button) {
           case 'up':
             if (this.selectedSectionIndex > 0) {
@@ -69,7 +88,7 @@ export class HomeComponent implements OnDestroy {
 
             break;
           case 'down':
-            if (this.selectedSectionIndex < (this.sections.length - 1)) {
+            if (this.selectedSectionIndex < (sections.length - 1)) {
               this.selectedSectionIndex += 1;
               this._cdr.markForCheck();
             }
@@ -78,20 +97,18 @@ export class HomeComponent implements OnDestroy {
             this._system.triggerLoaded();
           break;
           case 'confirm':
-            return this.sections[this.selectedSectionIndex].method();
+            return sections[this.selectedSectionIndex].method();
         }
       });
   }
 
   onClickSection(section: any, event: MouseEvent) {
-  event.preventDefault();
-  event.stopPropagation();
-
-  // 🔒 bloqueia o confirm que vem do keydown
-  console.log(event);
-
-  section.method();
-}
+    event.preventDefault();
+    event.stopPropagation();
+    // 🔒 bloqueia o confirm que vem do keydown
+    console.log(event);
+    section.method();
+  }
 
   goLiveChannels() {
     this._router.navigateByUrl('/channels');

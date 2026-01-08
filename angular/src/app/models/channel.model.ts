@@ -1,5 +1,5 @@
 export interface IChannel {
-  id: string;
+  id: number;
   name: string;
   tvgId?: string;
   tvgName?: string;
@@ -8,6 +8,11 @@ export interface IChannel {
   url: string;
   type: MediaTypeEnum;
   episode?: number;
+  show?: string;
+  season?: number;
+  duration: number;
+  isHidden: boolean;
+  isBlocked: boolean;
 }
 
 export type ChannelGroups = Record<string, IChannel[]>;
@@ -27,12 +32,14 @@ export enum MediaTypeEnum {
 
 export interface ChannelCategory {
   name: string;
-  channels: IChannel[];
+  quantity?: number;
+  channels?: IChannel[];
 }
 
 export interface SeriesCategory {
   name: string;
-  series: ISeriesShow[];
+  quantity?: number;
+  series?: ISeriesShow[];
 };
 
 export interface ISeriesSeason {

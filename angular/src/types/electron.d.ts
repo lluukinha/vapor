@@ -1,4 +1,6 @@
+import { Observable } from "rxjs";
 import { ISession } from "../app/models/session.model";
+import { IChannel } from "../app/models/channel.model";
 
 export {};
 
@@ -9,6 +11,24 @@ declare global {
       saveSession(data: ISession): Promise<boolean>;
       loadSession(): Promise<ISession>;
       removeSession(): Promise<void>;
+      savePlaylist(playlistInfo: any, data: any): any;
+
+      /* DB RELATED */
+      setDefaultPlaylist(playlistId: number): any;
+      getPlaylists(): any;
+      getSettings(): any;
+      killProcess(): void;
+      deletePlaylist(playlistId: number): any;
+      getHome(playlistId: number): any[];
+      getCategories(playlistId: number, type: string, filter?: string): Observable<{ name: string, quantity: number }[]>;
+      getChannels(playlistId: number, type: string, category: string, filter?: string): Observable<IChannel[]>;
+      hideCategory(playlistId: number, type: string, category: string, isHidden: boolean): any;
+      blockCategory(playlistId: number, type: string, category: string, isBlocked: boolean): any;
+      hideChannel(channelId: number, isHidden: boolean): any;
+      blockChannel(channelId: number, isBlocked: boolean): any;
+      updateChannelDuration(channelId: number, duration: number) : any;
+      /* DB RELATED */
+
       quit(): void;
     };
   }

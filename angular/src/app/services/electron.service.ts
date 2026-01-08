@@ -55,6 +55,14 @@ export class ElectronService {
     return window.electronAPI.saveSession(data);
   }
 
+  savePlaylist(playlistInfo: any, data: any) {
+    return window.electronAPI.savePlaylist(playlistInfo, data);
+  }
+
+  getPlaylists() {
+    return window.electronAPI.getPlaylists();
+  }
+
   quit() {
     return window.electronAPI.quit();
   }

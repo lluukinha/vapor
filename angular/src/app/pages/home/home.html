@@ -9,10 +9,10 @@
     }"
     style="font-size: 200px;"
     >
-    VaporTV
+    {{ systemName$ | async }}
   </div>
 
-  @if (!!sections) {
+  @if (sections$ | async; as sections) {
   <div
     class="flex flex-col justify-around items-center gap-2 opacity-0"
     [ngClass]="{

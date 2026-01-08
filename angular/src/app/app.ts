@@ -1,7 +1,7 @@
 import { Component, ElementRef, Inject, inject, OnDestroy, OnInit, PLATFORM_ID, signal, ViewChild } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { ElectronService } from './services/electron.service';
-import { firstValueFrom, Observable, Subject, takeUntil } from 'rxjs';
+import { Observable, Subject, takeUntil } from 'rxjs';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { SystemService } from './services/system.service';
 
@@ -34,15 +34,8 @@ export class App implements OnInit, OnDestroy {
     if (!this._isBrowser) return;
 
     this._system.setLoaded(true);
-    await this._electron.loadSession();
-    const hasSession = await firstValueFrom(this._electron.hasSession$);
-    if (hasSession) {
-      console.log('📦 Sessão encontrada');
-      this._router.navigateByUrl('/home');
-    } else {
-      console.log('🔐 Nenhuma sessão');
-      this._router.navigateByUrl('/login');
-    }
+    this._router.navigateByUrl('/home');
+    // this._router.navigateByUrl('/login');
 
     this.isHome$
       .pipe(takeUntil(this._destroy$))

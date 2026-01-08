@@ -1,14 +1,14 @@
-import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChild, ViewChildren } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
 import { ElectronService } from '../../services/electron.service';
-import { BehaviorSubject, debounceTime, distinctUntilChanged, filter, firstValueFrom, map, shareReplay, Subject, switchMap, takeUntil, tap, withLatestFrom } from 'rxjs';
-import { ChannelCategory, IChannel } from '../../models/channel.model';
+import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
+import { ChannelCategory, IChannel, MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
-import { PlayerComponent } from '../../components/player/player';
 import { Router } from '@angular/router';
 import { GamepadService } from '../../services/gamepad.service';
 import { FormsModule } from '@angular/forms';
 import { SearchInputComponent } from '../../components/search-input/search-input';
 import { VodPlayerComponent } from '../../components/vod-player/vod-player';
+import { SystemService } from '../../services/system.service';
 
 @Component({
   standalone: true,
@@ -25,6 +25,7 @@ export class VodComponent implements OnInit, OnDestroy {
   private _router = inject(Router);
   private _gamepad = inject(GamepadService);
   private _cdr = inject(ChangeDetectorRef);
+  private _system = inject(SystemService);
 
   private readonly _destroy$ = new Subject<void>();
   private readonly _filter$ = new BehaviorSubject<string>('');
@@ -32,10 +33,10 @@ export class VodComponent implements OnInit, OnDestroy {
   public isShowingSearchBar$ = new BehaviorSubject<boolean>(false);
   public isShowingPlayer$ = new BehaviorSubject<boolean>(false);
 
+  public systemName$ = this._system.systemName$;
   public activeCategoryIndex: number = 0;
   public activeChannelIndex: number = 0;
   public activeSection: 'category' | 'channels' | 'vod' = 'category';
-  public selectedCategory: ChannelCategory | null = null;
   public selectedChannel: IChannel | null = null;
   public filter$ = this._filter$
     .asObservable()
@@ -45,24 +46,21 @@ export class VodComponent implements OnInit, OnDestroy {
     );
   public hasFilter$ = this.filter$.pipe(map(f => !!f.trim().length));
 
-  public filteredCategories$ = this._electron.vodCategories$
+  public selectedCategory$ = new BehaviorSubject<string | null>(null);
+
+  public filteredCategories$ = this.filter$
     .pipe(
-      switchMap(categories => this.filter$
-        .pipe(
-          map(f => {
-            const filteredCategories: ChannelCategory[] = [];
+      withLatestFrom(this._system.defaultPlaylistId$),
+      switchMap(([f, defaultPlaylistId]) => window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.VOD, f)),
+      shareReplay(1)
+    );
 
-            categories.forEach(c => {
-              const movies = c.channels.filter(c => c.name.toLocaleLowerCase().search(f.toLocaleLowerCase()) > -1);
-              if (movies.length > 0) {
-                filteredCategories.push({ name: c.name, channels: movies });
-              }
-            })
-
-            return filteredCategories;
-          })
-        )
-      ),
+  public channels$ = combineLatest([this.filter$, this.selectedCategory$])
+    .pipe(
+      distinctUntilChanged(),
+      withLatestFrom(this._system.defaultPlaylistId$),
+      filter(([_, defaultPlaylistId]) => !!defaultPlaylistId),
+      switchMap(([[filter, category], defaultPlaylistId]) => !category ? [] : window.electronAPI.getChannels(defaultPlaylistId, MediaTypeEnum.VOD, category!, filter)),
       shareReplay(1)
     );
 
@@ -76,6 +74,7 @@ export class VodComponent implements OnInit, OnDestroy {
       .subscribe(async ([button]) => {
         if (button === null) return;
         const categories = await firstValueFrom(this.filteredCategories$);
+        const channels = await firstValueFrom(this.channels$);
 
         switch (button) {
           case 'tertiary':
@@ -90,7 +89,7 @@ export class VodComponent implements OnInit, OnDestroy {
             }
           break;
           case 'right':
-            if (this.activeSection === 'category' && !!this.selectedCategory) {
+            if (this.activeSection === 'category' && !!this.selectedCategory$.value) {
               this.activeSection = 'channels';
             }
             else if (this.activeSection === 'channels' && !!this.selectedChannel) {
@@ -133,7 +132,7 @@ export class VodComponent implements OnInit, OnDestroy {
               this.selectCategory(categories[this.activeCategoryIndex]);
             }
             else if (this.activeSection === 'channels' && this.activeChannelIndex !== null) {
-              const selectedChannelFromIndex = this.selectedCategory!.channels[this.activeChannelIndex];
+              const selectedChannelFromIndex = channels![this.activeChannelIndex];
               this.selectChannel(selectedChannelFromIndex!);
             }
             else if (this.activeSection === 'vod' && this.selectedChannel) {
@@ -171,7 +170,7 @@ export class VodComponent implements OnInit, OnDestroy {
 
   selectCategory(category: ChannelCategory, index?: number) {
     if (index !== undefined) this.activeCategoryIndex = index;
-    this.selectedCategory = category;
+    this.selectedCategory$.next(category.name);
     this.activeChannelIndex = 0;
     this.activeSection = 'channels';
     this.scrollChannelIntoView();
@@ -200,7 +199,7 @@ export class VodComponent implements OnInit, OnDestroy {
   private resetIndexes() {
     this.activeCategoryIndex = 0;
     this.activeChannelIndex = 0;
-    this.selectedCategory = null;
+    this.selectedCategory$.next(null);
     this.selectedChannel = null;
     this.activeSection = 'category';
     this.scrollCategoryIntoView();
@@ -216,15 +215,16 @@ export class VodComponent implements OnInit, OnDestroy {
     el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
-  private updateChannelIndex(isPositive: boolean) {
+  private async updateChannelIndex(isPositive: boolean) {
+    const channels = await firstValueFrom(this.channels$);
     if (!isPositive) {
       if (this.activeChannelIndex > 0) {
         this.activeChannelIndex -= 1;
       } else {
-        this.activeChannelIndex = this.selectedCategory!.channels.length - 1;
+        this.activeChannelIndex = channels.length - 1;
       }
     } else {
-      if (this.activeChannelIndex < (this.selectedCategory!.channels.length - 1)) {
+      if (this.activeChannelIndex < (channels.length - 1)) {
         this.activeChannelIndex += 1;
       } else {
         this.activeChannelIndex = 0;

@@ -10,6 +10,11 @@ const durationCache = new Map<string, number>();
 
 const VIDEO_EXTENSIONS = ['.mp4', '.mkv', '.avi', '.mov', '.webm'];
 
+
+export const killGlobalProcess = async () => {
+  if (!!currentFfmpeg) await killProcess(currentFfmpeg);
+}
+
 const isVod = (url: string): boolean => {
   const lower = url.toLowerCase();
   return VIDEO_EXTENSIONS.some(ext => lower.endsWith(ext));
@@ -225,7 +230,6 @@ const getFlags = (url: string, seekTo: number) => {
   const vodFlags = [
     '-hide_banner', '-loglevel', 'error',
     '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5',
-    '-i', url,
   ];
 
   if (seekTo > 0) {
@@ -234,6 +238,7 @@ const getFlags = (url: string, seekTo: number) => {
 
   return [
     ...vodFlags,
+    '-i', url,
     '-c:v', 'libx264',
     '-preset', 'ultrafast',
     '-profile:v', 'baseline',

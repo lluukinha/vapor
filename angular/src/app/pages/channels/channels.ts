@@ -1,7 +1,6 @@
 import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
-import { ElectronService } from '../../services/electron.service';
-import { firstValueFrom, Subject, takeUntil } from 'rxjs';
-import { ChannelCategory, IChannel } from '../../models/channel.model';
+import { BehaviorSubject, distinctUntilChanged, filter, firstValueFrom, Observable, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
+import { ChannelCategory, IChannel, MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { PlayerComponent } from '../../components/player/player';
 import { Router } from '@angular/router';
@@ -19,21 +18,36 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   @ViewChildren('categoryItem') categoryItems!: QueryList<ElementRef<HTMLElement>>;
   @ViewChildren('channelItem') channelItems!: QueryList<ElementRef<HTMLElement>>;
 
-  private _electron = inject(ElectronService);
   private _router = inject(Router);
   private _gamepad = inject(GamepadService);
+  private _system = inject(SystemService);
   private _cdr = inject(ChangeDetectorRef);
 
   private readonly _destroy$ = new Subject<void>();
 
-  public liveCategories$ = this._electron.liveCategories$;
+  public liveCategories$: Observable<Array<{ name: string, quantity: number }>> = this._system.defaultPlaylistId$
+    .pipe(
+      switchMap(defaultPlaylistId => window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.LIVE)),
+      shareReplay(1)
+    );
+
   public activeCategoryIndex: number = 0;
   public activeChannelIndex: number = 0;
   public activeSection: 'category' | 'channels' = 'category';
-  public selectedCategory: ChannelCategory | null = null;
   public selectedChannel: IChannel | null = null;
   public isPlayerFullscreen: boolean = false;
   public dateTime: string = "";
+
+  public selectedCategory$ = new BehaviorSubject<string | null>(null);
+  public systemName$ = this._system.systemName$;
+  public channels$ = this.selectedCategory$
+    .pipe(
+      distinctUntilChanged(),
+      withLatestFrom(this._system.defaultPlaylistId$),
+      filter(([_, defaultPlaylistId]) => !!defaultPlaylistId),
+      switchMap(([category, defaultPlaylistId]) => !category ? [] : window.electronAPI.getChannels(defaultPlaylistId, MediaTypeEnum.LIVE, category!)),
+      shareReplay(1)
+    );
 
   ngOnInit() {
     this.dateTime = new Intl.DateTimeFormat(undefined, {
@@ -50,6 +64,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
       .subscribe(async button => {
         if (button === null) return;
         const categories = await firstValueFrom(this.liveCategories$);
+        const channels = await firstValueFrom(this.channels$);
 
         switch (button) {
           case 'left':
@@ -60,14 +75,14 @@ export class ChannelsComponent implements OnInit, OnDestroy {
           break;
           case 'right':
             if (this.isPlayerFullscreen) break;
-            if (this.activeSection === 'category' && !!this.selectedCategory) {
+            if (this.activeSection === 'category' && !!this.selectedCategory$.value) {
               this.activeSection = 'channels';
             }
           break;
           case 'down': {
             if (this.isPlayerFullscreen) {
               this.updateChannelIndex(true);
-              const selectedChannelFromIndex = this.selectedCategory!.channels[this.activeChannelIndex];
+              const selectedChannelFromIndex = channels[this.activeChannelIndex];
               this.selectChannel(selectedChannelFromIndex!);
               break;
             }
@@ -88,7 +103,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
           case 'up': {
             if (this.isPlayerFullscreen) {
               this.updateChannelIndex(false);
-              const selectedChannelFromIndex = this.selectedCategory!.channels[this.activeChannelIndex];
+              const selectedChannelFromIndex = channels[this.activeChannelIndex];
               this.selectChannel(selectedChannelFromIndex!);
 
               break;
@@ -114,7 +129,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
               this.selectCategory(categories[this.activeCategoryIndex]);
             }
             else if (this.activeSection === 'channels' && this.activeChannelIndex !== null) {
-              const selectedChannelFromIndex = this.selectedCategory!.channels[this.activeChannelIndex];
+              const selectedChannelFromIndex = channels[this.activeChannelIndex];
               this.selectChannel(selectedChannelFromIndex!);
             }
           }
@@ -137,14 +152,17 @@ export class ChannelsComponent implements OnInit, OnDestroy {
       });
   }
 
-  selectCategory(category: ChannelCategory) {
-    this.selectedCategory = category;
+  selectCategory(category: ChannelCategory, index?: number) {
+    if (index !== undefined) this.activeCategoryIndex = index;
+    this.selectedCategory$.next(category.name);
     this.activeChannelIndex = 0;
     this.activeSection = 'channels';
     this.scrollChannelIntoView();
   }
 
-  selectChannel(channel: IChannel) {
+  selectChannel(channel: IChannel, index? : number) {
+    if (index !== undefined) this.activeChannelIndex = index;
+
     if (channel.id === this.selectedChannel?.id) {
       this.isPlayerFullscreen = true;
       return;
@@ -173,15 +191,16 @@ export class ChannelsComponent implements OnInit, OnDestroy {
     el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
-  private updateChannelIndex(isPositive: boolean) {
+  private async updateChannelIndex(isPositive: boolean) {
+    const channels = await firstValueFrom(this.channels$);
     if (!isPositive) {
       if (this.activeChannelIndex > 0) {
         this.activeChannelIndex -= 1;
       } else {
-        this.activeChannelIndex = this.selectedCategory!.channels.length - 1;
+        this.activeChannelIndex = channels.length - 1;
       }
     } else {
-      if (this.activeChannelIndex < (this.selectedCategory!.channels.length - 1)) {
+      if (this.activeChannelIndex < (channels!.length - 1)) {
         this.activeChannelIndex += 1;
       } else {
         this.activeChannelIndex = 0;
