@@ -194,12 +194,23 @@ export const proxyServer = http.createServer(async (req, res) => {
   return res.end();
 });
 
-const killProcess = (process: ChildProcess | null): Promise<void> => {
+const killProcess = (proc: ChildProcess | null): Promise<void> => {
   return new Promise((resolve) => {
-    if (!process) return resolve();
+    if (!proc || proc.killed) return resolve();
 
-    process.once('close', () => resolve());
-    process.kill('SIGKILL');
+    const cleanup = () => {
+      proc.removeAllListeners();
+      resolve();
+    };
+
+    proc.once('close', cleanup);
+    proc.once('exit', cleanup);
+
+    try {
+      proc.kill('SIGKILL');
+    } catch {
+      cleanup();
+    }
   });
 };
 
@@ -269,6 +280,12 @@ const startNewFfmpeg = (target: string, res: http.ServerResponse, seekTo: number
     'Accept-Ranges': 'bytes',
     'Cache-Control': 'no-cache',
     'Connection': 'keep-alive'
+  });
+
+  res.on('close', async () => {
+    if (ffmpeg && !ffmpeg.killed) {
+      await killProcess(ffmpeg);
+    }
   });
 
   ffmpeg.stdout.pipe(res);
@@ -349,11 +366,13 @@ const probeDuration = async (target: string): Promise<number> => {
     });
 
     // Timeout safety
-    setTimeout(() => {
+    const timeout = setTimeout(() => {
       if (!found) {
         ffmpeg.kill('SIGKILL');
         reject(new Error('Probe timeout'));
       }
     }, 10000);
+
+    ffmpeg.once('exit', () => clearTimeout(timeout));
   });
 };

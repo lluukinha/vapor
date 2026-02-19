@@ -1,6 +1,6 @@
 import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
 import { ElectronService } from '../../services/electron.service';
-import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
+import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, of, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { ChannelCategory, IChannel, MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -60,7 +60,7 @@ export class VodComponent implements OnInit, OnDestroy {
       distinctUntilChanged(),
       withLatestFrom(this._system.defaultPlaylistId$),
       filter(([_, defaultPlaylistId]) => !!defaultPlaylistId),
-      switchMap(([[filter, category], defaultPlaylistId]) => !category ? [] : window.electronAPI.getChannels(defaultPlaylistId, MediaTypeEnum.VOD, category!, filter)),
+      switchMap(([[filter, category], defaultPlaylistId]) => !category ? of([]) : window.electronAPI.getChannels(defaultPlaylistId, MediaTypeEnum.VOD, category!, filter)),
       shareReplay(1)
     );
 
@@ -154,7 +154,7 @@ export class VodComponent implements OnInit, OnDestroy {
           break;
         }
 
-        this._cdr.detectChanges();
+        this._cdr.markForCheck();
       });
   }
 

@@ -1,5 +1,5 @@
 import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
-import { BehaviorSubject, distinctUntilChanged, filter, firstValueFrom, Observable, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
+import { BehaviorSubject, distinctUntilChanged, filter, firstValueFrom, Observable, of, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { ChannelCategory, IChannel, MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { PlayerComponent } from '../../components/player/player';
@@ -28,7 +28,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   public liveCategories$: Observable<Array<{ name: string, quantity: number }>> = this._system.defaultPlaylistId$
     .pipe(
       switchMap(defaultPlaylistId => window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.LIVE)),
-      shareReplay(1)
+      shareReplay(1),
     );
 
   public activeCategoryIndex: number = 0;
@@ -45,7 +45,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
       distinctUntilChanged(),
       withLatestFrom(this._system.defaultPlaylistId$),
       filter(([_, defaultPlaylistId]) => !!defaultPlaylistId),
-      switchMap(([category, defaultPlaylistId]) => !category ? [] : window.electronAPI.getChannels(defaultPlaylistId, MediaTypeEnum.LIVE, category!)),
+      switchMap(([category, defaultPlaylistId]) => !category ? of([]) : window.electronAPI.getChannels(defaultPlaylistId, MediaTypeEnum.LIVE, category!)),
       shareReplay(1)
     );
 
@@ -65,6 +65,8 @@ export class ChannelsComponent implements OnInit, OnDestroy {
         if (button === null) return;
         const categories = await firstValueFrom(this.liveCategories$);
         const channels = await firstValueFrom(this.channels$);
+
+        console.log({ button });
 
         switch (button) {
           case 'left':
@@ -148,7 +150,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
           break;
         }
 
-        this._cdr.detectChanges();
+        this._cdr.markForCheck();
       });
   }
 

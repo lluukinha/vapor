@@ -20,23 +20,40 @@ export class GamepadService {
 
     if (!this._isBrowser) return;
 
-    window?.addEventListener('gamepadconnected', (e: GamepadEvent) => {
-      this._gamepadIndex$.next(e.gamepad.index);
-      this.updateCache();
+    // @ts-expect-error
+    const { GamepadListener } = gamepad;
+
+    const listener = new GamepadListener({
+      deadZone: 0.05,
+      precision: 3,
     });
 
-    window?.addEventListener('gamepaddisconnected', () => {
-      this._gamepadIndex$.next(null);
+    listener.on('gamepad:connected', (event: any) => {
+      console.log('Gamepad connected => ', event);
     });
 
-    this.tryToGetGamepad();
+    listener.on('gamepad:disconnected', (event: any) => {
+      console.log('Gamepad disconnected => ', event);
+    });
 
-    const loop = () => {
-      this.poll(button => this.setButtonPressed(button));
-      requestAnimationFrame(loop);
-    };
+    listener.on('gamepad:axis', (event: any) => {
+      const { index, axis, value } = event.detail;
+      console.log(`Axis [${axis}]: ${value}`);
+    });
 
-    loop();
+    listener.on('gamepad:button', (event: any) => {
+      const { index, button, value, pressed } = event.detail;
+
+      if (!!pressed) {
+        const action = getUIActionFromButton(button);
+        if (action !== null) {
+          this.setButtonPressed(action);
+        }
+      }
+      // console.log(index, "Button [" + button + "] " + (pressed ? 'pressed' : 'released') + ": " + value, event.detail);
+    });
+
+    listener.start();
 
     document.addEventListener('keydown', (event) => {
       const target = event.target as HTMLElement | null;
@@ -92,24 +109,6 @@ export class GamepadService {
     });
   }
 
-  // private startPolling() {
-  //   if (this._rafId !== null) return; // Já está rodando
-
-  //   const loop = () => {
-  //     this.poll(button => this.setButtonPressed(button));
-  //     this._rafId = requestAnimationFrame(loop);
-  //   };
-
-  //   loop();
-  // }
-
-  // private stopPolling() {
-  //   if (this._rafId !== null) {
-  //     cancelAnimationFrame(this._rafId);
-  //     this._rafId = null;
-  //   }
-  // }
-
   public async getGamepad() {
     const index = await firstValueFrom(this._gamepadIndex$);
     if (!this._isBrowser || index === null) return null;
@@ -117,14 +116,8 @@ export class GamepadService {
   }
 
   public setButtonPressed(action: UiAction | null) {
+    console.log({ action });
     this.buttonPressed$.next(action);
-  }
-
-  public tryToGetGamepad() {
-    const gamepads = navigator?.getGamepads();
-    if (!!gamepads && gamepads.length > 0 && gamepads[0] !== null) {
-      this._gamepadIndex$.next(0);
-    }
   }
 
   private async updateCache() {
@@ -132,22 +125,7 @@ export class GamepadService {
     this._cachedGamepad = index !== null ? navigator.getGamepads()[index] : null;
   }
 
-  async poll(onAction: (action: UiAction) => void) {
-    // const gp = await this.getGamepad();
-    // if (!gp) return;
-    if (!this._cachedGamepad) return; // sync!
-    const gp = this._cachedGamepad;
-
-    const now = performance.now();
-
-    this._actions.forEach(action => {
-      if (this.isTriggered(gp, action, now)) {
-        onAction(action);
-      }
-    });
-  }
-
-   private isTriggered(gp: Gamepad, action: UiAction, now: number): boolean {
+  private isTriggered(gp: Gamepad, action: UiAction, now: number): boolean {
     const cfg = GAMEPAD_MAPPING[action];
 
     // Direcional
@@ -195,6 +173,35 @@ export type UiAction =
   | 'tertiary'
   | 'start'
   | 'select';
+
+const getUIActionFromButton = (button: number) : UiAction | null => {
+  switch (button) {
+    case 12:
+      return 'up';
+    case 13:
+      return 'down';
+    case 14:
+      return 'left';
+    case 15:
+      return 'right';
+    case 0:
+      return 'confirm';
+    case 1:
+      return 'cancel';
+    case 2:
+      return 'secondary';
+    case 3:
+      return 'tertiary';
+    case 8:
+      return 'select';
+    case 9:
+      return 'start';
+    default:
+      break;
+  }
+
+  return null;
+}
 
 export const GAMEPAD_MAPPING = {
   up: {
