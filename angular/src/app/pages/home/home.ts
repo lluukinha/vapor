@@ -53,6 +53,12 @@ export class HomeComponent implements OnDestroy {
           method: () => { this.goSeries() }
         };
 
+        const login = {
+          name: "Login",
+          id: "login",
+          method: () => { this.goToLogin() }
+        }
+
         const sections = [];
 
         if (homeSettings.some(s => s.type === MediaTypeEnum.LIVE && s.quantity > 0)) {
@@ -65,6 +71,10 @@ export class HomeComponent implements OnDestroy {
 
         if (homeSettings.some(s => s.type === MediaTypeEnum.SERIES && s.quantity > 0)) {
           sections.push(series);
+        }
+
+        if (homeSettings.length === 0) {
+          sections.push(login);
         }
 
         sections.push({ name: "Exit", id: 'exit', method: () => { this.quit() } });
@@ -120,6 +130,10 @@ export class HomeComponent implements OnDestroy {
 
   goSeries() {
     this._router.navigateByUrl('/series');
+  }
+
+  goToLogin() {
+    this._router.navigateByUrl('/login');
   }
 
   logout() {

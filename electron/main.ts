@@ -177,8 +177,6 @@ ipcMain.handle('save-playlist', async (_, playlistInfo, data) => {
     playlistInfo.isFile ? 1 : 0
   );
 
-  console.log(playlistInfo);
-
   const playlistId = result.lastInsertRowid;
   db.prepare("UPDATE settings SET defaultPlaylistId = ?").run(playlistId);
 

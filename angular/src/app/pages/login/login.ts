@@ -74,6 +74,10 @@ export class LoginComponent {
     return await this._electron.getPlaylist('teste');
   }
 
+  goHome() {
+    this._router.navigateByUrl('/home');
+  }
+
   async login() {
     const realUrl = this.loginType === LoginTypeEnum.URL
       ? this.url
