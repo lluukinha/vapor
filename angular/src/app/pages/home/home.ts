@@ -53,12 +53,6 @@ export class HomeComponent implements OnDestroy {
           method: () => { this.goSeries() }
         };
 
-        const login = {
-          name: "Login",
-          id: "login",
-          method: () => { this.goToLogin() }
-        }
-
         const sections = [];
 
         if (homeSettings.some(s => s.type === MediaTypeEnum.LIVE && s.quantity > 0)) {
@@ -73,10 +67,7 @@ export class HomeComponent implements OnDestroy {
           sections.push(series);
         }
 
-        if (homeSettings.length === 0) {
-          sections.push(login);
-        }
-
+        sections.push({ name: "Playlists", id: "playlists", method: () => { this.goToPlaylists() } });
         sections.push({ name: "Exit", id: 'exit', method: () => { this.quit() } });
 
         return sections;
@@ -132,8 +123,8 @@ export class HomeComponent implements OnDestroy {
     this._router.navigateByUrl('/series');
   }
 
-  goToLogin() {
-    this._router.navigateByUrl('/login');
+  goToPlaylists() {
+    this._router.navigateByUrl('/playlists');
   }
 
   logout() {

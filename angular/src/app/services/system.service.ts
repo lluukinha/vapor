@@ -2,12 +2,23 @@ import { isPlatformBrowser } from "@angular/common";
 import { Inject, Injectable, PLATFORM_ID } from "@angular/core";
 import { NavigationEnd, Router } from "@angular/router";
 import { BehaviorSubject, distinctUntilChanged, filter, map, Observable, of, ReplaySubject, shareReplay, startWith, Subject, switchMap, takeUntil } from "rxjs";
+import { ElectronService } from "./electron.service";
+
+interface IPlaylistInfo {
+  name: string;
+  url: string;
+  host: string;
+  login: string;
+  password: string;
+  isFile: boolean;
+}
 
 @Injectable({ providedIn: 'root' })
 export class SystemService {
 
   private _destroy$ = new Subject<void>();
   private _loadSettings$ = new ReplaySubject<void>(1);
+  private _loadPlaylists$ = new ReplaySubject<void>(1);
   private _isBrowser = false;
 
   public isLoaded$ = new BehaviorSubject<boolean>(false);
@@ -18,14 +29,20 @@ export class SystemService {
   public defaultPlaylistId$: Observable<number>;
   public systemName$: Observable<string>;
 
+  public playlists$ = this._loadPlaylists$.pipe(
+    switchMap(() => this._isBrowser ? window.electronAPI.getPlaylists() : of([]))
+  )
+
   public NOT_FOUND_IMAGE_PATH = "assets/images/not-found.png";
 
   constructor(
     @Inject(PLATFORM_ID) platformId: Object,
-    private _router: Router
+    private _router: Router,
+    private _electron: ElectronService
   ) {
     this._isBrowser = isPlatformBrowser(platformId);
     this.loadSettings();
+    this.loadPlaylists();
 
     this.settings$ = this._loadSettings$.pipe(
       switchMap(() => this._isBrowser ? window.electronAPI.getSettings() : of(null)),
@@ -77,11 +94,22 @@ export class SystemService {
     this._loadSettings$.next();
   }
 
+  loadPlaylists() {
+    this._loadPlaylists$.next();
+  }
+
   triggerLoaded() {
     this.isLoaded$.next(!this.isLoaded$.value);
   }
 
   killCurrentPlayer() {
     if (this._isBrowser) window.electronAPI.killProcess();
+  }
+
+  async importPlaylist(playlistInfo: IPlaylistInfo, file: any) {
+    const playlistId = await this._electron.savePlaylist(playlistInfo, file);
+    console.log('Playlist Id added: ' + playlistId);
+    this.loadPlaylists();
+    return true;
   }
 }

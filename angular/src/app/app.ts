@@ -4,12 +4,13 @@ import { ElectronService } from './services/electron.service';
 import { Observable, Subject, takeUntil } from 'rxjs';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { SystemService } from './services/system.service';
+import { MatDialogModule } from '@angular/material/dialog';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, CommonModule],
+  imports: [RouterOutlet, CommonModule, MatDialogModule],
   templateUrl: './app.html',
-  styleUrl: './app.scss'
+  styleUrl: './app.scss',
 })
 export class App implements OnInit, OnDestroy {
   @ViewChild('bgVideo', { static: true }) bgVideoRef!: ElementRef<HTMLVideoElement>;
@@ -35,7 +36,6 @@ export class App implements OnInit, OnDestroy {
 
     this._system.setLoaded(true);
     this._router.navigateByUrl('/home');
-    // this._router.navigateByUrl('/login');
 
     this.isHome$
       .pipe(takeUntil(this._destroy$))

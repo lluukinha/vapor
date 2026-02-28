@@ -1,0 +1,60 @@
+<div class="flex w-full justify-center text-2xl p-2 border-b border-slate-700" mat-dialog-title>
+  Import new playlist
+</div>
+
+<div class="flex flex-col justify-around h-full items-center p-4 border-b border-slate-700 gap-4" mat-dialog-content>
+  <div class="flex gap-2">
+    <button
+      [class.opacity-50]="loginType !== loginTypeEnum.USERNAME"
+      (click)="loginType = loginTypeEnum.USERNAME"
+      [disabled]="isLoading"
+    >
+      USAR LOGIN E SENHA
+    </button>
+
+    <button
+      [class.opacity-50]="loginType !== loginTypeEnum.URL"
+      (click)="loginType = loginTypeEnum.URL"
+      [disabled]="isLoading"
+    >
+      USAR URL
+    </button>
+
+    <button
+      [class.opacity-50]="loginType !== loginTypeEnum.FILE"
+      (click)="loginType = loginTypeEnum.FILE"
+      [disabled]="isLoading"
+    >
+      USAR ARQUIVO
+    </button>
+  </div>
+
+  <div class="w-full flex flex-col gap-2 justify-center items-center">
+
+  <div class="w-2/3 flex flex-col text-black">
+    <input [(ngModel)]="name" placeholder="Playlist name" class="p-2 rounded" [disabled]="isLoading" />
+  </div>
+
+  @if (loginType == loginTypeEnum.URL) {
+    <div class="w-2/3 flex flex-col text-black">
+      <input [(ngModel)]="url" placeholder="http://example.com/get.php?..." class="p-2 rounded" [disabled]="isLoading" />
+    </div>
+  }
+  @else if (loginType == loginTypeEnum.USERNAME) {
+    <div class="w-2/3 flex flex-col gap-2 text-black">
+      <input [(ngModel)]="host" placeholder="http://example.com" class="p-2 rounded" [disabled]="isLoading" />
+      <input [(ngModel)]="username" placeholder="User" class="p-2 rounded" [disabled]="isLoading" />
+      <input [(ngModel)]="password" type="password" placeholder="Password" class="p-2 rounded" [disabled]="isLoading" />
+    </div>
+  }
+  @else if (loginType === loginTypeEnum.FILE) {
+    <input type="file" (change)="onFileSelected($event)" [disabled]="isLoading" />
+  }
+
+  </div>
+</div>
+
+<div class="p-3 flex justify-end gap-4" mat-dialog-actions>
+  <button mat-button mat-dialog-close="cancel" [disabled]="isLoading">Cancel</button>
+  <button mat-button color="primary" (click)="import()" [disabled]="isLoading">Import</button>
+</div>

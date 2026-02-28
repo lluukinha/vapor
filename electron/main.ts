@@ -81,7 +81,19 @@ ipcMain.handle('set-default-playlist', (_, playlistId: number) => {
 });
 
 ipcMain.handle('get-playlists', () => {
-  return db.prepare(`SELECT * FROM playlists`).all();
+  const query = `
+    SELECT
+      p.id,
+      p.name,
+      COUNT(CASE WHEN c.type = 'live' THEN 1 END) as liveCount,
+      COUNT(CASE WHEN c.type = 'series' THEN 1 END) as seriesCount,
+      COUNT(CASE WHEN c.type = 'vod' THEN 1 END) as vodCount,
+      COUNT(CASE WHEN c.type = 'radio' THEN 1 END) as radioCount
+    FROM playlists p
+    LEFT JOIN channels c ON c.playlistId = p.id
+    GROUP BY p.id
+  `;
+  return db.prepare(query).all();
 });
 
 ipcMain.handle('get-settings', () => {

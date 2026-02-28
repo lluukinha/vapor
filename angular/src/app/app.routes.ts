@@ -4,6 +4,7 @@ import { LoginComponent } from './pages/login/login';
 import { ChannelsComponent } from './pages/channels/channels';
 import { VodComponent } from './pages/vod/vod';
 import { SeriesComponent } from './pages/series/series';
+import { PlaylistsComponent } from './pages/playlists/playlists';
 
 export const routes: Routes = [
   { path: 'home', component: HomeComponent },
@@ -11,5 +12,6 @@ export const routes: Routes = [
   { path: 'channels', component: ChannelsComponent },
   { path: 'vod', component: VodComponent },
   { path: 'series', component: SeriesComponent },
+  { path: 'playlists', component: PlaylistsComponent },
   { path: '**', redirectTo: 'home', pathMatch: 'full' }
 ];
