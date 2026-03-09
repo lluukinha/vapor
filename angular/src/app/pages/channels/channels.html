@@ -86,7 +86,7 @@
 
           <!-- Channels -->
           <div class="border-r border-white/10 overflow-auto">
-            @for (channel of channels$ | async; track channel.id) {
+            @for (channel of visibleChannels$ | async; track channel.id) {
               <div
                 #channelItem
                 role="button"
@@ -95,7 +95,9 @@
                   'font-semibold': selectedChannel?.id === channel.id,
                   'text-white/60': selectedChannel?.id !== channel.id,
                   'bg-gray-700': activeChannelIndex === $index,
-                  'hidden': channel.isHidden
+                  'hidden': channel.isHidden && !systemConfig.isShowingHiddenChannels,
+                  'opacity-50': channel.isHidden && systemConfig.isShowingHiddenChannels,
+                  'line-through': channel.isHidden && systemConfig.isShowingHiddenChannels
                 }"
                 (click)="selectChannel(channel, $index)"
               >

@@ -3,9 +3,6 @@ import { Component, inject } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { MatDialogRef } from "@angular/material/dialog";
 import { ElectronService } from "../../services/electron.service";
-import { IptvService } from "../../services/iptv.service";
-import { Router } from "@angular/router";
-import { BehaviorSubject } from "rxjs";
 import { SystemService } from "../../services/system.service";
 
 enum LoginTypeEnum {
@@ -25,7 +22,6 @@ export class ImportPlaylistDialog {
   constructor(public dialogRef: MatDialogRef<ImportPlaylistDialog>) { }
 
   private _electron = inject(ElectronService);
-  private _router = inject(Router);
   private _system = inject(SystemService);
 
   public loginType = LoginTypeEnum.USERNAME;
@@ -33,23 +29,18 @@ export class ImportPlaylistDialog {
 
   public isLoading = false;
 
-  // public host = '';
-  // public username = '';
-  // public password = '';
   public url = '';
   public outputMessage = "";
-  name = "";
-  host = '';
-  username = '';
-  password = '';
+  public name = "";
+  public host = '';
+  public username = '';
+  public password = '';
 
   private type = 'm3u_plus';
   private output = 'ts';
   private _selectedFile: File | null = null;
-  private _selectedFileContent: string | null = null;
 
   onFileSelected(event: Event) {
-    console.log({ event });
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) {
@@ -63,15 +54,6 @@ export class ImportPlaylistDialog {
   async getFromUrl(url: string) {
     this.outputMessage = 'Baixando playlist...';
     return await this._electron.fetchText(url)
-  }
-
-  private isPlaylistValid(response: string | null) : boolean {
-    if (response === null || response === undefined || !response.startsWith('#EXTM3U')) {
-      this.outputMessage = 'Resposta inválida';
-      return false;
-    }
-
-    return true;
   }
 
   async getFromFile() {
@@ -107,6 +89,6 @@ export class ImportPlaylistDialog {
   }
 
   closeDialog() {
-    this.dialogRef.close('Pizza!');
+    this.dialogRef.close(null);
   }
 }

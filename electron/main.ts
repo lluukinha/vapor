@@ -143,13 +143,13 @@ ipcMain.handle('update-channel-duration', (_, channelId: number, duration: numbe
 
 ipcMain.handle('hide-category', (_, playlistId: number, type: string, category: string, isHidden: boolean) => {
   return db
-    .prepare(`UPDATE channels SET isHidden = 1 WHERE playlistId = @playlistId AND type = @type AND category = @category`)
+    .prepare(`UPDATE channels SET isHidden = @isHidden WHERE playlistId = @playlistId AND type = @type AND category = @category`)
     .run({ playlistId, type, category, isHidden: isHidden ? 1 : 0 });
 });
 
 ipcMain.handle('hide-channel', (_, channelId: number, isHidden: boolean) => {
   return db
-    .prepare(`UPDATE channels SET isHidden = 1 WHERE id = @channelId`)
+    .prepare(`UPDATE channels SET isHidden = @isHidden WHERE id = @channelId`)
     .run({ channelId, isHidden: isHidden ? 1 : 0 });
 });
 

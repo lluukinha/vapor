@@ -1,0 +1,15 @@
+<div class="flex flex-col justify-around h-full items-center p-4 gap-4" mat-dialog-content>
+  <div class="w-full text-sm font-medium text-heading bg-neutral-primary-soft border border-default rounded-base">
+    @for (option of options; track option.name) {
+    <button
+      aria-current="true"
+      type="button"
+      class="w-full px-4 py-2 font-medium text-center text-uppercase bg-neutral-secondary-medium border-b border-default rounded-t-base cursor-pointer focus:outline-none hover:bg-gray-600"
+      [class.bg-gray-500]="activeChoiceIndex === $index"
+      (click)="closeDialog($index)"
+    >
+      {{ option.name }}
+    </button>
+  }
+  </div>
+</div>

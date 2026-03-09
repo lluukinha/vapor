@@ -56,12 +56,12 @@ export class GamepadService {
     listener.start();
 
     document.addEventListener('keydown', (event) => {
-      const target = event.target as HTMLElement | null;
+      // const target = event.target as HTMLElement | null;
 
-      if (target && (target.tagName === 'BUTTON' || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
-        console.log('olha so')
-        return;
-      }
+      // if (target && (target.tagName === 'BUTTON' || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+      //   console.log('olha so')
+      //   return;
+      // }
 
       let buttonPressed: UiAction | null = null;
       switch (event.code) {
@@ -116,7 +116,6 @@ export class GamepadService {
   }
 
   public setButtonPressed(action: UiAction | null) {
-    console.log({ action });
     this.buttonPressed$.next(action);
   }
 
