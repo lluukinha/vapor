@@ -59,6 +59,14 @@ export class ElectronService {
     return window.electronAPI.savePlaylist(playlistInfo, data);
   }
 
+  deletePlaylist(playlistId: number) {
+    return window.electronAPI.deletePlaylist(playlistId);
+  }
+
+  setDefaultPlaylist(playlistId: number) {
+    return window.electronAPI.setDefaultPlaylist(playlistId);
+  }
+
   getPlaylists() {
     return window.electronAPI.getPlaylists();
   }

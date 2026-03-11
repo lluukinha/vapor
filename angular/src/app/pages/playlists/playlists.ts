@@ -1,5 +1,5 @@
 import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
-import { Observable, shareReplay, Subject, switchMap, takeUntil } from 'rxjs';
+import { firstValueFrom, Observable, shareReplay, Subject, switchMap, takeUntil } from 'rxjs';
 import { MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -51,6 +51,7 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
           case 'confirm':
           break;
           case 'cancel':
+            this.goHome();
           break;
         }
 
@@ -59,21 +60,26 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
   }
 
   goHome() {
-    console.log('going home ');
     this._router.navigateByUrl('/home');
   }
 
-  importPlaylist() {
+  async importPlaylist() {
     console.log('opening');
     const ref = this._dialog.open(ImportPlaylistDialog, {
       width: '600px',
       data: { foo: 'bar' } // opcional
     });
 
-    ref.afterClosed().subscribe(result => {
-      console.log('Dialog result:', result);
-    });
+    const result = await firstValueFrom(ref.afterClosed());
+    console.log('Dialog result:', result);
+  }
 
+  async deletePlaylist(playlistId: number) {
+    await this._system.deletePlaylist(playlistId);
+  }
+
+  async setDefaultPlaylist(playlistId: number) {
+    await this._system.setDefaultPlaylist(playlistId);
   }
 
   ngOnDestroy(): void {

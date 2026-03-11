@@ -1,9 +1,10 @@
 import { CommonModule } from "@angular/common";
-import { Component, inject } from "@angular/core";
+import { ChangeDetectorRef, Component, inject } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { MatDialogRef } from "@angular/material/dialog";
 import { ElectronService } from "../../services/electron.service";
 import { SystemService } from "../../services/system.service";
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 enum LoginTypeEnum {
   URL,
@@ -14,7 +15,7 @@ enum LoginTypeEnum {
 @Component({
   standalone: true,
   selector: 'app-import-playlist-dialog',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, MatProgressSpinnerModule],
   templateUrl: './import-playlist-dialog.html',
   styleUrl: './import-playlist-dialog.scss',
 })
@@ -23,6 +24,7 @@ export class ImportPlaylistDialog {
 
   private _electron = inject(ElectronService);
   private _system = inject(SystemService);
+  private _cdr = inject(ChangeDetectorRef);
 
   public loginType = LoginTypeEnum.USERNAME;
   public loginTypeEnum = LoginTypeEnum;
@@ -72,7 +74,7 @@ export class ImportPlaylistDialog {
       : `${this.host}/get.php?username=${this.username}&password=${this.password}&type=${this.type}&output=${this.output}`;
 
     const playlistInfo = {
-      name: 'test',
+      name: this.name,
       url: realUrl,
       host: this.host,
       login: this.username,
@@ -81,7 +83,13 @@ export class ImportPlaylistDialog {
     }
 
     const importResponse = await this._system.importPlaylist(playlistInfo, this._selectedFile ? await this._selectedFile!.text() : null);
+    console.log({ importResponse });
     this.isLoading = false;
+
+    if (importResponse === null) {
+      this._cdr.markForCheck();
+      this.outputMessage = 'Error importing playlist. Try again.';
+    }
 
     if (importResponse) {
       this.closeDialog();

@@ -15,7 +15,7 @@ declare global {
 
       /* DB RELATED */
       setDefaultPlaylist(playlistId: number): any;
-      getPlaylists(): any;
+      getPlaylists(): any[];
       getSettings(): any;
       killProcess(): void;
       deletePlaylist(playlistId: number): any;

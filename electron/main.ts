@@ -51,12 +51,6 @@ ipcMain.handle('save-session', async (_, data) => {
   return true;
 });
 
-// ipcMain.handle('save-playlist', async (_, name, data) => {
-//   const filePath = path.join(app.getPath('userData'), 'storage', `${name}.playlist.vaportv`);
-//   fs.writeFileSync(filePath, data, 'utf-8');
-//   return true;
-// });
-
 ipcMain.handle('load-session', async () => {
   const filePath = path.join(app.getPath('userData'), SESSION_FILE);
   if (!fs.existsSync(filePath)) return null;
@@ -166,13 +160,31 @@ ipcMain.handle('block-channel', (_, channelId: number, isBlocked: boolean) => {
 });
 
 ipcMain.handle('delete-playlist', (_, playlistId: number) => {
-  const defaultPlaylistId = db.prepare(`SELECT defaultPlaylistId FROM settings`).get();
-  if (defaultPlaylistId === playlistId) return;
+  const result = db.prepare(`SELECT defaultPlaylistId FROM settings`).get() as any;
+  if (result.defaultPlaylistId === playlistId) {
+    db.prepare(`UPDATE settings SET defaultPlaylistId = (SELECT id FROM playlists WHERE id <> ? limit 1)`).run(playlistId);
+  }
+
   db.prepare("DELETE FROM channels WHERE playlistId = ?").run(playlistId);
-  db.prepare("DELETE FROM playlists WHERE playlistId = ?").run(playlistId);
+  db.prepare("DELETE FROM playlists WHERE id = ?").run(playlistId);
+
+  return true;
 });
 
 ipcMain.handle('save-playlist', async (_, playlistInfo, data) => {
+  if (!playlistInfo.isFile) {
+    const response = await fetch(playlistInfo.url);
+    if (response.ok) {
+      data = await response.text();
+    }
+  }
+
+  if (!data) {
+    return null;
+  }
+
+  const channels = parseM3U(data);
+
   const stmt = db.prepare(`
     INSERT INTO playlists
     (name, url, host, login, password, isFile)
@@ -191,15 +203,6 @@ ipcMain.handle('save-playlist', async (_, playlistInfo, data) => {
 
   const playlistId = result.lastInsertRowid;
   db.prepare("UPDATE settings SET defaultPlaylistId = ?").run(playlistId);
-
-  if (!playlistInfo.isFile) {
-    const response = await fetch(playlistInfo.url);
-    if (response.ok) {
-      data = await response.text();
-    }
-  }
-
-  const channels = parseM3U(data);
 
   const insertChannel = db.prepare(`
     INSERT INTO channels
@@ -284,12 +287,16 @@ app.whenReady().then(() => {
       FOREIGN KEY(defaultPlaylistId) REFERENCES playlists(id)
     )
     `).run();
-  db.prepare(`
-    INSERT INTO settings
-    (name, pin, defaultPlaylistId)
-    VALUES
-    ('My-tv', '0000', NULL)
-  `).run();
+
+  const settingsResult = db.prepare(`SELECT COUNT(1) quantity FROM settings`).get() as any;
+  if (settingsResult.quantity == 0) {
+    db.prepare(`
+      INSERT INTO settings
+      (name, pin, defaultPlaylistId)
+      VALUES
+      ('My-tv', '0000', NULL)
+    `).run();
+  }
 
   createWindow();
 });

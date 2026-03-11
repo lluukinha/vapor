@@ -35,7 +35,7 @@ export class MultiChoiceDialog {
 
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
-      .subscribe(async button => {
+      .subscribe(button => {
         if (button === null) return;
 
         switch (button) {
