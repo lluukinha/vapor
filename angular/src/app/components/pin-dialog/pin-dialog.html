@@ -1,7 +1,7 @@
 <div
   #container
   tabindex="0"
-  class="outline-none flex flex-col items-center gap-6 p-8 bg-slate-900 text-white select-none"
+  class="outline-none flex flex-col items-center gap-4 p-6 bg-slate-900 text-white select-none"
   (keydown)="onKeyDown($event)"
 >
   <h3 class="text-lg font-semibold tracking-wide text-gray-200">Enter PIN</h3>
@@ -19,10 +19,17 @@
     <p class="text-red-400 text-sm -mt-2">Incorrect PIN</p>
   }
 
-  <button
-    (click)="cancel()"
-    class="w-full py-2 rounded border border-gray-600 hover:border-white text-gray-300 hover:text-white transition-colors"
-  >
-    Cancel
-  </button>
+  <div class="grid grid-cols-3 gap-2 w-full mt-2">
+    @for (key of keypad; track key; let i = $index) {
+      <button
+        class="py-3 rounded text-lg font-medium transition-colors"
+        [ngClass]="activeKeyIndex === i
+          ? 'bg-white text-black'
+          : 'bg-slate-700 hover:bg-slate-600 text-white'"
+        (click)="pressKey(key)"
+      >
+        {{ key }}
+      </button>
+    }
+  </div>
 </div>

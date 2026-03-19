@@ -23,11 +23,23 @@ export class PinDialog implements AfterViewInit, OnDestroy {
   public error = false;
   public readonly dots = [0, 1, 2, 3];
 
+  // 3×4 grid: rows 0-2 are digits 1-9, row 3 is [⌫, 0, ✓]
+  public readonly keypad = ['1','2','3','4','5','6','7','8','9','⌫','0','✓'];
+  public activeKeyIndex = 0;
+
   constructor(public dialogRef: MatDialogRef<PinDialog>) {
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
       .subscribe(button => {
-        if (button === 'cancel') this.cancel();
+        switch (button) {
+          case 'up':      this._moveKey(0, -1); break;
+          case 'down':    this._moveKey(0,  1); break;
+          case 'left':    this._moveKey(-1, 0); break;
+          case 'right':   this._moveKey( 1, 0); break;
+          case 'confirm': this.pressKey(this.keypad[this.activeKeyIndex]); break;
+          case 'cancel':  this.cancel(); break;
+        }
+        this._cdr.markForCheck();
       });
   }
 
@@ -35,18 +47,42 @@ export class PinDialog implements AfterViewInit, OnDestroy {
     this.containerRef.nativeElement.focus();
   }
 
-  onKeyDown(event: KeyboardEvent) {
-    if (/^\d$/.test(event.key) && this.pin.length < 4) {
-      this.pin += event.key;
-      this.error = false;
-      if (this.pin.length === 4) this.verify();
-    } else if (event.key === 'Backspace') {
+  private _moveKey(dcol: number, drow: number) {
+    const row = Math.floor(this.activeKeyIndex / 3);
+    const col = this.activeKeyIndex % 3;
+    if (drow !== 0) {
+      this.activeKeyIndex = ((row + drow + 4) % 4) * 3 + col;
+    } else {
+      this.activeKeyIndex = row * 3 + (col + dcol + 3) % 3;
+    }
+  }
+
+  pressKey(key: string) {
+    if (key === '⌫') {
       this.pin = this.pin.slice(0, -1);
       this.error = false;
+    } else if (key === '✓') {
+      if (this.pin.length > 0) this.verify();
+    } else {
+      if (this.pin.length < 4) {
+        this.pin += key;
+        this.error = false;
+        if (this.pin.length === 4) this.verify();
+      }
+    }
+    this._cdr.markForCheck();
+  }
+
+  onKeyDown(event: KeyboardEvent) {
+    if (/^\d$/.test(event.key)) {
+      this.pressKey(event.key);
+    } else if (event.key === 'Backspace') {
+      this.pressKey('⌫');
+    } else if (event.key === 'Enter') {
+      this.pressKey('✓');
     } else if (event.key === 'Escape') {
       this.cancel();
     }
-    this._cdr.markForCheck();
   }
 
   async verify() {
