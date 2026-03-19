@@ -6,6 +6,7 @@ import fs from 'fs';
 import { getPlaylistFilePath, savePlaylist } from './file-storage';
 
 let currentFfmpeg: ChildProcess | null = null;
+let streamGeneration = 0;
 const durationCache = new Map<string, number>();
 
 const VIDEO_EXTENSIONS = ['.mp4', '.mkv', '.avi', '.mov', '.webm'];
@@ -63,9 +64,16 @@ const handleStreamEndpoint = async (req: http.IncomingMessage, res: http.ServerR
     return res.end('Missing url');
   }
 
-  // 🔴 MATA FFmpeg anterior SE existir
+  const myGeneration = ++streamGeneration;
+
   await killProcess(currentFfmpeg);
   currentFfmpeg = null;
+
+  if (myGeneration !== streamGeneration) {
+    res.writeHead(409);
+    return res.end();
+  }
+
   startNewFfmpeg(target, res, seekTo);
 };
 
@@ -109,13 +117,14 @@ const handleUploadPlaylistEndpoint = (req: http.IncomingMessage, res: http.Serve
   }
 
   const boundary = '--' + contentType.split('boundary=')[1];
-  let rawData = Buffer.alloc(0);
+  const chunks: Buffer[] = [];
 
   req.on('data', chunk => {
-    rawData = Buffer.concat([rawData, chunk]);
+    chunks.push(chunk);
   });
 
   req.on('end', () => {
+    const rawData = Buffer.concat(chunks);
     const parts = rawData.toString().split(boundary);
     let name = "iptv";
 
@@ -207,7 +216,7 @@ const killProcess = (proc: ChildProcess | null): Promise<void> => {
     proc.once('exit', cleanup);
 
     try {
-      proc.kill('SIGKILL');
+      if (!proc.kill('SIGKILL')) cleanup();
     } catch {
       cleanup();
     }
@@ -292,10 +301,10 @@ const startNewFfmpeg = (target: string, res: http.ServerResponse, seekTo: number
 
   ffmpeg.on('close', (code) => {
     console.log(`⚰️ FFmpeg morreu (code ${code ?? 'null'})`);
-    currentFfmpeg = null;
+    if (currentFfmpeg === ffmpeg) currentFfmpeg = null;
   });
 
-  ffmpeg.stderr.on('data', data => {
+  ffmpeg.stderr.on('data', () => {
     // console.log(data);
   });
 }
@@ -326,7 +335,7 @@ const probeDuration = async (target: string): Promise<number> => {
   return new Promise((resolve, reject) => {
 
     if (!!durationCache.get(target)) {
-      resolve(durationCache.get(target)!);
+      return resolve(durationCache.get(target)!);
     }
 
     const ffmpegPath = getFfmpegPath();

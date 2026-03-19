@@ -31,6 +31,7 @@ export class PlayerComponent implements OnDestroy {
   private readonly attempts = 5;
   private seekOffset: number = 0;
   private remainingAttempts = this.attempts;
+  private playId = 0;
 
   public isShowingDetails: boolean = false;
   public channelInfo: IChannel | null = null;
@@ -149,12 +150,11 @@ export class PlayerComponent implements OnDestroy {
   }
 
   async play(url: string, seconds: number = 0) {
+    const myPlayId = ++this.playId;
     this.remainingAttempts = this.attempts;
     const video = this.videoRef.nativeElement;
     console.log('▶️ Tocando via proxy:', this.channelInfo?.url);
     this.videoStatus = VideoStatus.LOADING;
-
-    this._system.killCurrentPlayer();
 
     const proxyUrl = `http://localhost:3333/stream?url=${encodeURIComponent(url)}&seek=${seconds}`;
     const sourceUrl = proxyUrl;
@@ -182,6 +182,8 @@ export class PlayerComponent implements OnDestroy {
       this.videoDuration$.next(duration);
     }
 
+    if (myPlayId !== this.playId) return;
+
     video.src = sourceUrl;
     video.muted = false;
     video.autoplay = true;
@@ -203,6 +205,7 @@ export class PlayerComponent implements OnDestroy {
     };
 
     video.onerror = async () => {
+      if (myPlayId !== this.playId) return;
       console.error('❌ video error', video.error);
 
       if (this.remainingAttempts === 0) {
@@ -219,6 +222,7 @@ export class PlayerComponent implements OnDestroy {
         video.load();
         await this.delay(1000);
 
+        if (myPlayId !== this.playId) return;
         video.src = proxyUrl + `&r=${this.remainingAttempts}`;
         video.load();
         video.play().catch(console.error);
@@ -227,6 +231,7 @@ export class PlayerComponent implements OnDestroy {
 
     video.play()
       .catch(async err => {
+        if (myPlayId !== this.playId) return;
         console.error('❌ play() failed', err);
         if (this.remainingAttempts === 0) {
           this.videoStatus = VideoStatus.ERROR;
@@ -241,6 +246,7 @@ export class PlayerComponent implements OnDestroy {
           video.removeAttribute("src");
           video.load();
           await this.delay(1000);
+          if (myPlayId !== this.playId) return;
           video.src = proxyUrl + `&r=${this.remainingAttempts}`;
           video.load();
           video.play().catch(console.error);

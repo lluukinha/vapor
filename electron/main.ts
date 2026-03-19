@@ -288,6 +288,9 @@ app.whenReady().then(() => {
     )
     `).run();
 
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_channels_playlist_type ON channels(playlistId, type)`).run();
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_channels_playlist_type_cat ON channels(playlistId, type, category)`).run();
+
   const settingsResult = db.prepare(`SELECT COUNT(1) quantity FROM settings`).get() as any;
   if (settingsResult.quantity == 0) {
     db.prepare(`
