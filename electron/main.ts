@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import path from 'path';
 import fs from 'fs';
 import { killGlobalProcess, proxyServer } from './util/proxy-server';
@@ -72,6 +72,49 @@ ipcMain.handle('remove-session', async () => {
 
 ipcMain.handle('update-settings', (_, name: string, pin: string) => {
   return db.prepare(`UPDATE settings SET name = @name, pin = @pin`).run({ name, pin });
+});
+
+const bgDir = () => path.join(app.getPath('userData'), 'backgrounds');
+
+ipcMain.handle('save-background', (_, filename: string, buffer: ArrayBuffer) => {
+  const dir = bgDir();
+  fs.mkdirSync(dir, { recursive: true });
+
+  const existing = db.prepare(`SELECT backgroundFile FROM settings`).get() as any;
+  if (existing?.backgroundFile) {
+    const oldPath = path.join(dir, existing.backgroundFile);
+    if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+  }
+
+  fs.writeFileSync(path.join(dir, filename), Buffer.from(buffer));
+  db.prepare(`UPDATE settings SET backgroundFile = ?`).run(filename);
+  return true;
+});
+
+ipcMain.handle('remove-background', () => {
+  const existing = db.prepare(`SELECT backgroundFile FROM settings`).get() as any;
+  if (existing?.backgroundFile) {
+    const filePath = path.join(bgDir(), existing.backgroundFile);
+    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+  }
+  db.prepare(`UPDATE settings SET backgroundFile = NULL`).run();
+  return true;
+});
+
+ipcMain.handle('get-background', () => {
+  const settings = db.prepare(`SELECT backgroundFile FROM settings`).get() as any;
+  if (!settings?.backgroundFile) return null;
+
+  const filePath = path.join(bgDir(), settings.backgroundFile);
+  if (!fs.existsSync(filePath)) return null;
+
+  return { buffer: fs.readFileSync(filePath), filename: settings.backgroundFile };
+});
+
+ipcMain.handle('open-backgrounds-folder', () => {
+  const dir = bgDir();
+  fs.mkdirSync(dir, { recursive: true });
+  shell.openPath(dir);
 });
 
 ipcMain.handle('set-default-playlist', (_, playlistId: number) => {
@@ -288,6 +331,7 @@ app.whenReady().then(() => {
       name TEXT DEFAULT 'My-tv',
       pin TEXT DEFAULT '0000',
       defaultPlaylistId INTEGER NULL,
+      backgroundFile TEXT DEFAULT NULL,
       FOREIGN KEY(defaultPlaylistId) REFERENCES playlists(id)
     )
     `).run();

@@ -8,13 +8,19 @@
   <div class="top-0 left-0 w-screen h-screen absolute -z-10 overflow-hidden pointer-events-none bg-black">
     <video
       #bgVideo
-      src="assets/videos/bg1.mp4"
+      [attr.src]="bgIsVideo ? bgUrl : null"
       autoplay
       muted
       loop
       playsinline
       class="w-full h-full object-cover"
+      [class.hidden]="!bgIsVideo"
     ></video>
+    <img
+      [attr.src]="!bgIsVideo ? bgUrl : null"
+      class="w-full h-full object-cover"
+      [class.hidden]="bgIsVideo"
+    />
   </div>
 
   <router-outlet />

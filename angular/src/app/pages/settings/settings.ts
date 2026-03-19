@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -14,6 +14,8 @@ import { SystemService } from '../../services/system.service';
   styleUrl: './settings.scss',
 })
 export class SettingsComponent implements OnInit, OnDestroy {
+  @ViewChild('bgFileInput') bgFileInputRef!: ElementRef<HTMLInputElement>;
+
   private _router = inject(Router);
   private _gamepad = inject(GamepadService);
   private _system = inject(SystemService);
@@ -22,10 +24,12 @@ export class SettingsComponent implements OnInit, OnDestroy {
   private readonly _destroy$ = new Subject<void>();
 
   public systemName$ = this._system.systemName$;
+  public backgroundFile$ = this._system.backgroundFile$;
   public name = '';
   public pin = '';
   public isSaving = false;
   public saved = false;
+  public isUploadingBg = false;
 
   async ngOnInit() {
     const settings = await firstValueFrom(this._system.settings$);
@@ -62,6 +66,32 @@ export class SettingsComponent implements OnInit, OnDestroy {
       this.saved = false;
       this._cdr.markForCheck();
     }, 2000);
+  }
+
+  async onBgFileSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    this.isUploadingBg = true;
+    this._cdr.markForCheck();
+
+    const buffer = await file.arrayBuffer();
+    await window.electronAPI.saveBackground(file.name, buffer);
+    this._system.loadSettings();
+
+    this.isUploadingBg = false;
+    this.bgFileInputRef.nativeElement.value = '';
+    this._cdr.markForCheck();
+  }
+
+  openFolder() {
+    window.electronAPI.openBackgroundsFolder();
+  }
+
+  async removeBg() {
+    await window.electronAPI.removeBackground();
+    this._system.loadSettings();
   }
 
   goHome() {

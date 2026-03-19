@@ -46,6 +46,50 @@
         @if (saved) { Saved! } @else if (isSaving) { Saving... } @else { Save }
       </button>
 
+      <div class="border-t border-gray-700 pt-6 flex flex-col gap-3">
+        <label class="text-gray-400 text-sm uppercase tracking-wider">Background</label>
+
+        @if (backgroundFile$ | async; as bgFile) {
+          <div class="flex items-center justify-between bg-slate-800 border border-gray-600 rounded px-4 py-3 text-sm">
+            <span class="text-gray-300 truncate">{{ bgFile }}</span>
+            <button
+              (click)="removeBg()"
+              class="ml-3 text-red-400 hover:text-red-300 transition-colors shrink-0"
+            >
+              Remove
+            </button>
+          </div>
+        } @else {
+          <span class="text-sm text-gray-500">Using default background</span>
+        }
+
+        <input
+          #bgFileInput
+          type="file"
+          accept="image/*,video/*"
+          class="hidden"
+          (change)="onBgFileSelected($event)"
+        />
+        <div class="flex gap-2">
+          <button
+            (click)="bgFileInput.click()"
+            [disabled]="isUploadingBg"
+            class="flex-1 py-2 rounded border border-gray-500 hover:border-white hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-gray-300"
+          >
+            @if (isUploadingBg) { Uploading... } @else { Upload image or video }
+          </button>
+          <button
+            (click)="openFolder()"
+            title="Open backgrounds folder"
+            class="px-3 py-2 rounded border border-gray-500 hover:border-white hover:text-white transition-colors text-gray-300"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9.776c.112-.017.227-.026.344-.026h15.812c.117 0 .232.009.344.026m-16.5 0a2.25 2.25 0 0 0-1.883 2.542l.857 6a2.25 2.25 0 0 0 2.227 1.932H19.05a2.25 2.25 0 0 0 2.227-1.932l.857-6a2.25 2.25 0 0 0-1.883-2.542m-16.5 0V6A2.25 2.25 0 0 1 6 3.75h3.879a1.5 1.5 0 0 1 1.06.44l2.122 2.12a1.5 1.5 0 0 0 1.06.44H18A2.25 2.25 0 0 1 20.25 9v.776" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
     </div>
   </div>
 

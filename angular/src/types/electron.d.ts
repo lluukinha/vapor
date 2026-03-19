@@ -15,6 +15,10 @@ declare global {
 
       /* DB RELATED */
       updateSettings(name: string, pin: string): any;
+      saveBackground(filename: string, buffer: ArrayBuffer): Promise<boolean>;
+      removeBackground(): Promise<boolean>;
+      getBackground(): Promise<{ buffer: ArrayBuffer; filename: string } | null>;
+      openBackgroundsFolder(): Promise<void>;
       setDefaultPlaylist(playlistId: number): any;
       getPlaylists(): any[];
       getSettings(): any;

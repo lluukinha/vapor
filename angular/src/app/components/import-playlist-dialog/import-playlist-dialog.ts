@@ -1,8 +1,7 @@
 import { CommonModule } from "@angular/common";
 import { ChangeDetectorRef, Component, inject } from "@angular/core";
-import { FormsModule } from "@angular/forms";
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from "@angular/forms";
 import { MatDialogRef } from "@angular/material/dialog";
-import { ElectronService } from "../../services/electron.service";
 import { SystemService } from "../../services/system.service";
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
@@ -15,80 +14,78 @@ enum LoginTypeEnum {
 @Component({
   standalone: true,
   selector: 'app-import-playlist-dialog',
-  imports: [CommonModule, FormsModule, MatProgressSpinnerModule],
+  imports: [CommonModule, ReactiveFormsModule, MatProgressSpinnerModule],
   templateUrl: './import-playlist-dialog.html',
   styleUrl: './import-playlist-dialog.scss',
 })
 export class ImportPlaylistDialog {
   constructor(public dialogRef: MatDialogRef<ImportPlaylistDialog>) { }
 
-  private _electron = inject(ElectronService);
   private _system = inject(SystemService);
   private _cdr = inject(ChangeDetectorRef);
 
   public loginType = LoginTypeEnum.USERNAME;
   public loginTypeEnum = LoginTypeEnum;
-
   public isLoading = false;
-
-  public url = '';
   public outputMessage = "";
-  public name = "";
-  public host = '';
-  public username = '';
-  public password = '';
 
   private type = 'm3u_plus';
   private output = 'ts';
   private _selectedFile: File | null = null;
 
+  public form = new FormGroup({
+    name:     new FormControl('', Validators.required),
+    url:      new FormControl(''),
+    host:     new FormControl(''),
+    username: new FormControl(''),
+    password: new FormControl(''),
+  });
+
+  get isFormValid(): boolean {
+    const { name, url, host, username, password } = this.form.controls;
+    if (!name.value?.trim()) return false;
+
+    switch (this.loginType) {
+      case LoginTypeEnum.URL:
+        return !!url.value?.trim();
+      case LoginTypeEnum.USERNAME:
+        return !!host.value?.trim() && !!username.value?.trim() && !!password.value?.trim();
+      case LoginTypeEnum.FILE:
+        return !!this._selectedFile;
+    }
+  }
+
   onFileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) {
-      this.outputMessage = 'Nenhum arquivo selecionado';
-      return;
-    }
-
-    this._selectedFile = file;
-  }
-
-  async getFromUrl(url: string) {
-    this.outputMessage = 'Baixando playlist...';
-    return await this._electron.fetchText(url)
-  }
-
-  async getFromFile() {
-    return await this._electron.saveFile('teste', this._selectedFile);
-  }
-
-  async getPlaylist() {
-    return await this._electron.getPlaylist('teste');
+    this._selectedFile = input.files?.[0] ?? null;
+    this._cdr.markForCheck();
   }
 
   async import() {
+    if (!this.isFormValid) return;
     this.isLoading = true;
 
+    const { name, url, host, username, password } = this.form.value;
+
     const realUrl = this.loginType === LoginTypeEnum.URL
-      ? this.url
-      : `${this.host}/get.php?username=${this.username}&password=${this.password}&type=${this.type}&output=${this.output}`;
+      ? url!
+      : `${host}/get.php?username=${username}&password=${password}&type=${this.type}&output=${this.output}`;
 
     const playlistInfo = {
-      name: this.name,
+      name: name!,
       url: realUrl,
-      host: this.host,
-      login: this.username,
-      password: this.password,
+      host: host!,
+      login: username!,
+      password: password!,
       isFile: this.loginType === LoginTypeEnum.FILE
-    }
+    };
 
-    const importResponse = await this._system.importPlaylist(playlistInfo, this._selectedFile ? await this._selectedFile!.text() : null);
-    console.log({ importResponse });
+    const importResponse = await this._system.importPlaylist(playlistInfo, this._selectedFile ? await this._selectedFile.text() : null);
     this.isLoading = false;
 
     if (importResponse === null) {
-      this._cdr.markForCheck();
       this.outputMessage = 'Error importing playlist. Try again.';
+      this._cdr.markForCheck();
     }
 
     if (importResponse) {

@@ -28,6 +28,7 @@ export class SystemService {
   public settings$: Observable<any>;
   public defaultPlaylistId$: Observable<number>;
   public systemName$: Observable<string>;
+  public backgroundFile$!: Observable<string | null>;
 
   public playlists$ = this._loadPlaylists$.pipe(
     switchMap(() => this._isBrowser ? window.electronAPI.getPlaylists() : of([]))
@@ -59,6 +60,13 @@ export class SystemService {
     this.systemName$ = this.settings$
       .pipe(
         map(s => s?.name),
+        distinctUntilChanged(),
+        shareReplay(1)
+      );
+
+    this.backgroundFile$ = this.settings$
+      .pipe(
+        map(s => s?.backgroundFile ?? null),
         distinctUntilChanged(),
         shareReplay(1)
       );
