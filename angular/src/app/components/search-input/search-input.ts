@@ -1,86 +1,109 @@
-import { CommonModule } from "@angular/common";
-import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, EventEmitter, inject, Input, OnDestroy, OnInit, Output, ViewChild } from "@angular/core";
-import { FormControl, FormsModule, ReactiveFormsModule } from "@angular/forms";
-import { BehaviorSubject, Subject, takeUntil } from "rxjs";
-import { GamepadService } from "../../services/gamepad.service";
+import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, inject, Inject, OnDestroy, ViewChild } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { Subject, takeUntil } from 'rxjs';
+import { GamepadService } from '../../services/gamepad.service';
 
 @Component({
   standalone: true,
-  selector: 'app-search-input',
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  selector: 'app-search-dialog',
+  imports: [CommonModule],
   templateUrl: './search-input.html',
-  styleUrl: './search-input.scss',
 })
-export class SearchInputComponent implements OnInit, AfterViewInit, OnDestroy {
-  @ViewChild('searchInput') searchInput!: ElementRef<HTMLInputElement>;
-
-  @Output() close = new EventEmitter();
-  @Output() search = new EventEmitter<string>();
-
-  @Input() filter: string | null = null;
+export class SearchDialog implements AfterViewInit, OnDestroy {
+  @ViewChild('container', { static: true }) containerRef!: ElementRef<HTMLDivElement>;
 
   private readonly _gamepad = inject(GamepadService);
   private readonly _cdr = inject(ChangeDetectorRef);
-
   private readonly _destroy$ = new Subject<void>();
-  public searchControl = new FormControl<string>('');
 
-  public isInputFocused: boolean = true;
-  public canSubmit: boolean = true;
+  public text = '';
+  public activeRow = 0;
+  public activeCol = 0;
 
-  private toggleFocus() {
-    this.isInputFocused = !this.isInputFocused;
-    if (this.isInputFocused) {
-      this.searchInput.nativeElement.focus();
-    } else {
-      this.searchInput.nativeElement.blur();
-    }
-  }
+  public readonly rows = [
+    ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
+    ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'],
+    ['z', 'x', 'c', 'v', 'b', 'n', 'm', '⌫'],
+    ['⎵', '✓'],
+  ];
 
-  sendForm() {
-    console.log('sendForm');
-    this.search.emit(this.searchControl.value || '');
-  }
-
-  ngAfterViewInit(): void {
-    this.searchInput.nativeElement.focus();
-  }
-
-  ngOnInit() {
-    this.canSubmit = true;
-    if (this.filter !== null) {
-      this.searchControl.setValue(this.filter);
-    }
+  constructor(
+    public dialogRef: MatDialogRef<SearchDialog>,
+    @Inject(MAT_DIALOG_DATA) data: { filter: string },
+  ) {
+    this.text = data?.filter ?? '';
 
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
-      .subscribe(async button => {
-        console.log('from button press');
+      .subscribe(button => {
         switch (button) {
-          case 'cancel':
-            this.close.emit();
-          break;
-          case 'down':
-          case 'up':
-            this.toggleFocus();
-          break;
-          case 'confirm': {
-            if (this.isInputFocused) break;
-            this.search.emit(this.searchControl.value!);
+          case 'up':    this._moveRow(-1); break;
+          case 'down':  this._moveRow(1); break;
+          case 'left': {
+            const len = this.rows[this.activeRow].length;
+            this.activeCol = (this.activeCol - 1 + len) % len;
+            break;
           }
-          break;
-          case 'start':
-            this.search.emit(this.searchControl.value!);
-          break;
+          case 'right': {
+            const len = this.rows[this.activeRow].length;
+            this.activeCol = (this.activeCol + 1) % len;
+            break;
+          }
+          case 'confirm': this.pressKey(this.rows[this.activeRow][this.activeCol]); break;
+          case 'cancel':  this.cancel(); break;
+          case 'start':   this.submit(); break;
         }
-
-        this._cdr.detectChanges();
+        this._cdr.markForCheck();
       });
   }
 
-  ngOnDestroy(): void {
+  ngAfterViewInit() {
+    this.containerRef.nativeElement.focus();
+  }
+
+  private _moveRow(delta: number) {
+    this.activeRow = (this.activeRow + delta + this.rows.length) % this.rows.length;
+    this.activeCol = Math.min(this.activeCol, this.rows[this.activeRow].length - 1);
+  }
+
+  pressKey(key: string) {
+    if (key === '⌫') {
+      this.text = this.text.slice(0, -1);
+    } else if (key === '⎵') {
+      this.text += ' ';
+    } else if (key === '✓') {
+      this.submit();
+      return;
+    } else {
+      this.text += key;
+    }
+    this._cdr.markForCheck();
+  }
+
+  onKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Backspace') {
+      this.text = this.text.slice(0, -1);
+    } else if (event.key === 'Enter') {
+      this.submit();
+    } else if (event.key === 'Escape') {
+      this.cancel();
+    } else if (event.key.length === 1) {
+      this.text += event.key;
+    }
+    this._cdr.markForCheck();
+  }
+
+  submit() {
+    this.dialogRef.close(this.text);
+  }
+
+  cancel() {
+    this.dialogRef.close(null);
+  }
+
+  ngOnDestroy() {
     this._destroy$.next();
     this._destroy$.complete();
   }
-
 }

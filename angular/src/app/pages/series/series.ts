@@ -4,18 +4,14 @@ import { IChannel, ISeriesSeason, ISeriesShow, MediaTypeEnum, SeriesCategory } f
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { GamepadService } from '../../services/gamepad.service';
-import { FormsModule } from '@angular/forms';
-import { SearchInputComponent } from '../../components/search-input/search-input';
 import { VodPlayerComponent } from '../../components/vod-player/vod-player';
 import { SystemService } from '../../services/system.service';
-import { MatDialog } from '@angular/material/dialog';
-import { MultiChoiceDialog } from '../../components/multi-choice-dialog/multi-choice-dialog';
-import { PinDialog } from '../../components/pin-dialog/pin-dialog';
+import { DialogService } from '../../services/dialog.service';
 
 @Component({
   standalone: true,
   selector: 'app-series',
-  imports: [CommonModule, FormsModule, SearchInputComponent, VodPlayerComponent],
+  imports: [CommonModule, VodPlayerComponent],
   templateUrl: './series.html',
   styleUrl: './series.scss',
 })
@@ -29,7 +25,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
   private _gamepad = inject(GamepadService);
   private _cdr = inject(ChangeDetectorRef);
   private _system = inject(SystemService);
-  private _dialog = inject(MatDialog);
+  private _dialogService = inject(DialogService);
 
   private _loadData$ = new ReplaySubject<void>(1);
   private readonly _destroy$ = new Subject<void>();
@@ -46,7 +42,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
     isSessionUnlockedAll: false,
   };
 
-  public isShowingSearchBar$ = new BehaviorSubject<boolean>(false);
   public isShowingPlayer$ = new BehaviorSubject<boolean>(false);
   public currentPlayerTime$ = new BehaviorSubject<number>(0);
   public systemName$ = this._system.systemName$;
@@ -197,10 +192,9 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   private async _requirePin(): Promise<boolean> {
     this._canInput$.next(false);
-    const dialogRef = this._dialog.open(PinDialog, { width: '280px' });
-    const result = await firstValueFrom(dialogRef.afterClosed());
+    const result = await this._dialogService.openPin();
     this._canInput$.next(true);
-    return result === true;
+    return result;
   }
 
   private async _blockChannel(channel: IChannel, isBlocked: boolean) {
@@ -217,6 +211,15 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this._loadData$.next();
   }
 
+  private async _openSearch() {
+    this._canInput$.next(false);
+    const result = await this._dialogService.openSearch(this._filter$.value);
+    this._canInput$.next(true);
+    if (typeof result === 'string') {
+      await this.updateFilter(result);
+    }
+  }
+
   ngOnInit() {
     this.loadData();
 
@@ -230,8 +233,8 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
     this._gamepad.buttonPressed$
       .pipe(
-        withLatestFrom(this.isShowingSearchBar$, this.isShowingPlayer$),
-        filter(([_, isShowingSearchBar, isShowingPlayer]) => !isShowingSearchBar && !isShowingPlayer),
+        withLatestFrom(this.isShowingPlayer$),
+        filter(([_, isShowingPlayer]) => !isShowingPlayer),
         takeUntil(this._destroy$)
       )
       .subscribe(([button]) => {
@@ -242,7 +245,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
         switch (button) {
           case 'tertiary':
-            this.isShowingSearchBar$.next(true);
+            this._openSearch();
             break;
 
           case 'left': {
@@ -278,14 +281,16 @@ export class SeriesComponent implements OnInit, OnDestroy {
                   this.activeSection = 'episodes';
                 }
                 break;
-              case 'episodes':
-                if (this.activeEpisodeIndex < (this.selectedSeason?.episodes || []).length - 1) {
+              case 'episodes': {
+                const episodeCount = (this.selectedSeason?.episodes || []).length;
+                if (this.activeEpisodeIndex < episodeCount - 1) {
                   this.activeEpisodeIndex += 1;
                 } else {
                   this.activeEpisodeIndex = 0;
                 }
                 this.scrollEpisodesIntoView();
                 break;
+              }
               case 'vod':
                 break;
             }
@@ -304,12 +309,20 @@ export class SeriesComponent implements OnInit, OnDestroy {
                   ? this.activeSeriesIndex + 1 : 0;
                 this.scrollSeriesIntoView();
                 break;
-              case 'episodes':
-                this.activeSeasonIndex = this.activeSeasonIndex < (this.selectedSeries?.seasons || []).length - 1
-                  ? this.activeSeasonIndex + 1 : 0;
-                this.selectSeason(this.selectedSeries!.seasons[this.activeSeasonIndex]);
-                this.scrollSeasonsIntoView();
+              case 'episodes': {
+                const episodes = this.selectedSeason?.episodes || [];
+                const lastRowStart = Math.floor((episodes.length - 1) / 3) * 3;
+                if (this.activeEpisodeIndex < lastRowStart) {
+                  this.activeEpisodeIndex = Math.min(this.activeEpisodeIndex + 3, episodes.length - 1);
+                  this.scrollEpisodesIntoView();
+                } else {
+                  this.activeSeasonIndex = this.activeSeasonIndex < (this.selectedSeries?.seasons || []).length - 1
+                    ? this.activeSeasonIndex + 1 : 0;
+                  this.selectSeason(this.selectedSeries!.seasons[this.activeSeasonIndex]);
+                  this.scrollSeasonsIntoView();
+                }
                 break;
+              }
               case 'vod':
                 this.activeSection = 'episodes';
                 break;
@@ -330,10 +343,15 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 this.scrollSeriesIntoView();
                 break;
               case 'episodes':
-                this.activeSeasonIndex = this.activeSeasonIndex > 0
-                  ? this.activeSeasonIndex - 1 : (this.selectedSeries?.seasons || []).length - 1;
-                this.selectSeason(this.selectedSeries!.seasons[this.activeSeasonIndex]);
-                this.scrollSeasonsIntoView();
+                if (this.activeEpisodeIndex >= 3) {
+                  this.activeEpisodeIndex -= 3;
+                  this.scrollEpisodesIntoView();
+                } else {
+                  this.activeSeasonIndex = this.activeSeasonIndex > 0
+                    ? this.activeSeasonIndex - 1 : (this.selectedSeries?.seasons || []).length - 1;
+                  this.selectSeason(this.selectedSeries!.seasons[this.activeSeasonIndex]);
+                  this.scrollSeasonsIntoView();
+                }
                 break;
               case 'vod':
                 break;
@@ -417,16 +435,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
       options = this._pageSelectOptions;
     }
 
-    const dialogRef = this._dialog.open(MultiChoiceDialog, {
-      width: '400px',
-      data: {
-        categoryName,
-        channel,
-        options
-      }
-    });
-
-    const result = await firstValueFrom(dialogRef.afterClosed());
+    const result = await this._dialogService.openMultiChoice(categoryName, channel, options);
     this._canInput$.next(true);
     if (result === null) return;
 
@@ -440,7 +449,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.resetIndexes();
     const categories = await firstValueFrom(this.filteredCategories$);
     if (categories.length) this.selectCategory(categories[0]);
-    this.isShowingSearchBar$.next(false);
   }
 
   selectCategory(category: SeriesCategory, index?: number) {

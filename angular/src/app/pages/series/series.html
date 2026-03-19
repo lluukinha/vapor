@@ -212,11 +212,3 @@
     (close)="closePlayer($event)"
   />
 }
-
-@if (isShowingSearchBar$ | async) {
-  <app-search-input
-    [filter]="filter$ | async"
-    (close)="isShowingSearchBar$.next(false)"
-    (search)="updateFilter($event)"
-  />
-}

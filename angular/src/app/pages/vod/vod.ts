@@ -4,18 +4,14 @@ import { ChannelCategory, IChannel, MediaTypeEnum } from '../../models/channel.m
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { GamepadService } from '../../services/gamepad.service';
-import { FormsModule } from '@angular/forms';
-import { SearchInputComponent } from '../../components/search-input/search-input';
 import { VodPlayerComponent } from '../../components/vod-player/vod-player';
 import { SystemService } from '../../services/system.service';
-import { MatDialog } from '@angular/material/dialog';
-import { MultiChoiceDialog } from '../../components/multi-choice-dialog/multi-choice-dialog';
-import { PinDialog } from '../../components/pin-dialog/pin-dialog';
+import { DialogService } from '../../services/dialog.service';
 
 @Component({
   standalone: true,
   selector: 'app-vod',
-  imports: [CommonModule, FormsModule, SearchInputComponent, VodPlayerComponent],
+  imports: [CommonModule, VodPlayerComponent],
   templateUrl: './vod.html',
   styleUrl: './vod.scss',
 })
@@ -27,7 +23,7 @@ export class VodComponent implements OnInit, OnDestroy {
   private _gamepad = inject(GamepadService);
   private _cdr = inject(ChangeDetectorRef);
   private _system = inject(SystemService);
-  private _dialog = inject(MatDialog);
+  private _dialogService = inject(DialogService);
 
   private _loadData$ = new ReplaySubject<void>(1);
   private readonly _destroy$ = new Subject<void>();
@@ -43,7 +39,6 @@ export class VodComponent implements OnInit, OnDestroy {
     isSessionUnlockedAll: false,
   };
 
-  public isShowingSearchBar$ = new BehaviorSubject<boolean>(false);
   public isShowingPlayer$ = new BehaviorSubject<boolean>(false);
 
   public systemName$ = this._system.systemName$;
@@ -188,10 +183,9 @@ export class VodComponent implements OnInit, OnDestroy {
 
   private async _requirePin(): Promise<boolean> {
     this._canInput$.next(false);
-    const dialogRef = this._dialog.open(PinDialog, { width: '280px' });
-    const result = await firstValueFrom(dialogRef.afterClosed());
+    const result = await this._dialogService.openPin();
     this._canInput$.next(true);
-    return result === true;
+    return result;
   }
 
   private async _blockChannel(channel: IChannel, isBlocked: boolean) {
@@ -208,6 +202,15 @@ export class VodComponent implements OnInit, OnDestroy {
     this._loadData$.next();
   }
 
+  private async _openSearch() {
+    this._canInput$.next(false);
+    const result = await this._dialogService.openSearch(this._filter$.value);
+    this._canInput$.next(true);
+    if (typeof result === 'string') {
+      await this.updateFilter(result);
+    }
+  }
+
   ngOnInit() {
     this.loadData();
 
@@ -221,8 +224,8 @@ export class VodComponent implements OnInit, OnDestroy {
 
     this._gamepad.buttonPressed$
       .pipe(
-        withLatestFrom(this.isShowingSearchBar$, this.isShowingPlayer$),
-        filter(([_, isShowingSearchBar, isShowingPlayer]) => !isShowingSearchBar && !isShowingPlayer),
+        withLatestFrom(this.isShowingPlayer$),
+        filter(([_, isShowingPlayer]) => !isShowingPlayer),
         takeUntil(this._destroy$)
       )
       .subscribe(([button]) => {
@@ -233,7 +236,7 @@ export class VodComponent implements OnInit, OnDestroy {
 
         switch (button) {
           case 'tertiary':
-            this.isShowingSearchBar$.next(true);
+            this._openSearch();
             break;
 
           case 'left':
@@ -329,16 +332,7 @@ export class VodComponent implements OnInit, OnDestroy {
       options = this._pageSelectOptions;
     }
 
-    const dialogRef = this._dialog.open(MultiChoiceDialog, {
-      width: '400px',
-      data: {
-        categoryName,
-        channel,
-        options
-      }
-    });
-
-    const result = await firstValueFrom(dialogRef.afterClosed());
+    const result = await this._dialogService.openMultiChoice(categoryName, channel, options);
     this._canInput$.next(true);
     if (result === null) return;
 
@@ -352,7 +346,6 @@ export class VodComponent implements OnInit, OnDestroy {
     this.resetIndexes();
     const categories = await firstValueFrom(this.filteredCategories$);
     if (categories.length) this.selectCategory(categories[0]);
-    this.isShowingSearchBar$.next(false);
   }
 
   selectCategory(category: ChannelCategory, index?: number) {

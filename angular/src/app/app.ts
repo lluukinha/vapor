@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, ElementRef, Inject, inject, OnDestroy, OnInit, PLATFORM_ID, signal, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, HostListener, Inject, inject, OnDestroy, OnInit, PLATFORM_ID, signal, ViewChild } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { ElectronService } from './services/electron.service';
 import { Observable, Subject, takeUntil } from 'rxjs';
@@ -16,6 +16,11 @@ const IMAGE_EXTS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'];
 })
 export class App implements OnInit, OnDestroy {
   @ViewChild('bgVideo', { static: true }) bgVideoRef!: ElementRef<HTMLVideoElement>;
+
+  @HostListener('document:keydown.tab', ['$event'])
+  preventTabFocus(event: Event) {
+    event.preventDefault();
+  }
 
   private readonly _destroy$ = new Subject<void>();
   private _blobUrl: string | null = null;

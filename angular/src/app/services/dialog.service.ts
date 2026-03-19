@@ -1,0 +1,40 @@
+import { inject, Injectable } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
+import { firstValueFrom } from 'rxjs';
+import { IChannel } from '../models/channel.model';
+import { PinDialog } from '../components/pin-dialog/pin-dialog';
+import { SearchDialog } from '../components/search-input/search-input';
+import { MultiChoiceDialog } from '../components/multi-choice-dialog/multi-choice-dialog';
+
+export interface IDialogOption {
+  name: string;
+  callback: (channel: IChannel | null) => any;
+}
+
+@Injectable({ providedIn: 'root' })
+export class DialogService {
+  private readonly _dialog = inject(MatDialog);
+
+  async openPin(): Promise<boolean> {
+    const ref = this._dialog.open(PinDialog, { width: '280px' });
+    const result = await firstValueFrom(ref.afterClosed());
+    return result === true;
+  }
+
+  async openSearch(filter: string = ''): Promise<string | null> {
+    const ref = this._dialog.open(SearchDialog, {
+      data: { filter },
+      width: '700px',
+    });
+    return firstValueFrom(ref.afterClosed());
+  }
+
+  async openMultiChoice(categoryName: string, channel: IChannel | null, options: IDialogOption[]): Promise<number | null> {
+    const ref = this._dialog.open(MultiChoiceDialog, {
+      width: '400px',
+      data: { categoryName, channel, options },
+    });
+    const result = await firstValueFrom(ref.afterClosed());
+    return result === null ? null : result as number;
+  }
+}

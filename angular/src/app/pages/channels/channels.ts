@@ -6,9 +6,7 @@ import { PlayerComponent } from '../../components/player/player';
 import { Router } from '@angular/router';
 import { GamepadService } from '../../services/gamepad.service';
 import { SystemService } from '../../services/system.service';
-import { MatDialog } from '@angular/material/dialog';
-import { MultiChoiceDialog } from '../../components/multi-choice-dialog/multi-choice-dialog';
-import { PinDialog } from '../../components/pin-dialog/pin-dialog';
+import { DialogService } from '../../services/dialog.service';
 
 @Component({
   standalone: true,
@@ -25,7 +23,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   private _gamepad = inject(GamepadService);
   private _system = inject(SystemService);
   private _cdr = inject(ChangeDetectorRef);
-  private _dialog = inject(MatDialog);
+  private _dialogService = inject(DialogService);
 
   private _loadData$ = new ReplaySubject<void>(1);
 
@@ -176,10 +174,9 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   private async _requirePin(): Promise<boolean> {
     this._canInput$.next(false);
-    const dialogRef = this._dialog.open(PinDialog, { width: '280px' });
-    const result = await firstValueFrom(dialogRef.afterClosed());
+    const result = await this._dialogService.openPin();
     this._canInput$.next(true);
-    return result === true;
+    return result;
   }
 
   private async _blockChannel(channel: IChannel, isBlocked: boolean) {
@@ -315,16 +312,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
       options = this._pageSelectOptions;
     }
 
-    const dialogRef = this._dialog.open(MultiChoiceDialog, {
-      width: '400px',
-      data: {
-        categoryName,
-        channel,
-        options
-      }
-    });
-
-    const result = await firstValueFrom(dialogRef.afterClosed());
+    const result = await this._dialogService.openMultiChoice(categoryName, channel, options);
     this._canInput$.next(true);
     if (result === null) return;
 

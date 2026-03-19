@@ -39,6 +39,13 @@ body {
 @tailwind components;
 @tailwind utilities;
 
+// This is a gamepad/remote-driven app — keyboard focus rings are not useful
+// and cause visual noise + unintended scrolling.
+*:focus,
+*:focus-visible {
+  outline: none !important;
+}
+
 @layer utilities {
   ::-webkit-scrollbar {
     width: 0px;
