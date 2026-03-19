@@ -4,6 +4,7 @@ export interface IChannel {
   tvgId?: string;
   tvgName?: string;
   logo?: string;
+  category: string;
   group: string;
   url: string;
   type: MediaTypeEnum;
@@ -34,12 +35,16 @@ export interface ChannelCategory {
   name: string;
   quantity?: number;
   channels?: IChannel[];
+  isFullyLocked?: boolean;
+  isFullyHidden?: boolean;
 }
 
 export interface SeriesCategory {
   name: string;
   quantity?: number;
   series?: ISeriesShow[];
+  isFullyLocked?: boolean;
+  isFullyHidden?: boolean;
 };
 
 export interface ISeriesSeason {

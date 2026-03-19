@@ -25,7 +25,7 @@ declare global {
       killProcess(): void;
       deletePlaylist(playlistId: number): any;
       getHome(playlistId: number): any[];
-      getCategories(playlistId: number, type: string, filter?: string): Observable<{ name: string, quantity: number }[]>;
+      getCategories(playlistId: number, type: string, filter?: string): Observable<{ name: string, quantity: number, isFullyLocked: number, isFullyHidden: number }[]>;
       getChannels(playlistId: number, type: string, category: string, filter?: string): Observable<IChannel[]>;
       hideCategory(playlistId: number, type: string, category: string, isHidden: boolean): any;
       blockCategory(playlistId: number, type: string, category: string, isBlocked: boolean): any;

@@ -1,5 +1,5 @@
 import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
-import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, of, ReplaySubject, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
+import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, Observable, of, ReplaySubject, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { ChannelCategory, IChannel, MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -31,7 +31,8 @@ export class VodComponent implements OnInit, OnDestroy {
   private readonly _filter$ = new BehaviorSubject<string>('');
 
   private _unlockedChannelIds = new Set<number>();
-  private _latestCategories: Array<{ name: string; quantity: number }> = [];
+  private _unlockedCategoryNames = new Set<string>();
+  private _latestCategories: ChannelCategory[] = [];
   private _latestChannels: IChannel[] = [];
 
   public systemConfig = {
@@ -57,10 +58,14 @@ export class VodComponent implements OnInit, OnDestroy {
 
   public selectedCategory$ = new BehaviorSubject<string | null>(null);
 
-  public filteredCategories$ = combineLatest([this.filter$, this._loadData$])
+  public filteredCategories$: Observable<ChannelCategory[]> = combineLatest([this.filter$, this._loadData$])
     .pipe(
       withLatestFrom(this._system.defaultPlaylistId$),
       switchMap(([[f], defaultPlaylistId]) => window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.VOD, f)),
+      map(cats => cats
+        .filter(c => !c.isFullyHidden || this.systemConfig.isShowingHiddenChannels)
+        .map(c => ({ ...c, isFullyLocked: !!c.isFullyLocked, isFullyHidden: !!c.isFullyHidden }))
+      ),
       shareReplay(1)
     );
 
@@ -79,10 +84,21 @@ export class VodComponent implements OnInit, OnDestroy {
       shareReplay(1)
     );
 
+  public isCategoryLocked(cat: ChannelCategory): boolean {
+    return !!cat.isFullyLocked
+      && !this.systemConfig.isSessionUnlockedAll
+      && !this._unlockedCategoryNames.has(cat.name);
+  }
+
+  public isCategoryUnlocked(cat: ChannelCategory): boolean {
+    return !!cat.isFullyLocked && (this.systemConfig.isSessionUnlockedAll || this._unlockedCategoryNames.has(cat.name));
+  }
+
   public isChannelLocked(channel: IChannel): boolean {
     return !!channel.isBlocked
       && !this.systemConfig.isSessionUnlockedAll
-      && !this._unlockedChannelIds.has(channel.id);
+      && !this._unlockedChannelIds.has(channel.id)
+      && !this._unlockedCategoryNames.has(channel.category);
   }
 
   public isChannelUnlocked(channel: IChannel): boolean {
@@ -348,8 +364,12 @@ export class VodComponent implements OnInit, OnDestroy {
     if (categories.length) this.selectCategory(categories[0]);
   }
 
-  selectCategory(category: ChannelCategory, index?: number) {
+  async selectCategory(category: ChannelCategory, index?: number) {
     if (index !== undefined) this.activeCategoryIndex = index;
+    if (this.isCategoryLocked(category)) {
+      if (!await this._requirePin()) return;
+      this._unlockedCategoryNames.add(category.name);
+    }
     this.selectedCategory$.next(category.name);
     this.activeChannelIndex = 0;
     this.activeSection = 'channels';

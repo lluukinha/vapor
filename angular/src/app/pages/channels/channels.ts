@@ -30,7 +30,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   private readonly _destroy$ = new Subject<void>();
   private readonly _canInput$ = new BehaviorSubject<boolean>(true);
 
-  private _latestCategories: Array<{ name: string; quantity: number }> = [];
+  private _latestCategories: ChannelCategory[] = [];
   private _latestChannels: IChannel[] = [];
 
   public systemConfig = {
@@ -39,20 +39,38 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   }
 
   private _unlockedChannelIds = new Set<number>();
+  private _unlockedCategoryNames = new Set<string>();
+
+  public isCategoryLocked(cat: ChannelCategory): boolean {
+    return !!cat.isFullyLocked
+      && !this.systemConfig.isSessionUnlockedAll
+      && !this._unlockedCategoryNames.has(cat.name);
+  }
+
+  public isCategoryUnlocked(cat: ChannelCategory): boolean {
+    return !!cat.isFullyLocked && (this.systemConfig.isSessionUnlockedAll || this._unlockedCategoryNames.has(cat.name));
+  }
 
   public isChannelLocked(channel: IChannel): boolean {
     return !!channel.isBlocked
       && !this.systemConfig.isSessionUnlockedAll
-      && !this._unlockedChannelIds.has(channel.id);
+      && !this._unlockedChannelIds.has(channel.id)
+      && !this._unlockedCategoryNames.has(channel.category);
   }
 
   public isChannelUnlocked(channel: IChannel): boolean {
-    return !!channel.isBlocked && (this.systemConfig.isSessionUnlockedAll || this._unlockedChannelIds.has(channel.id))
+    const isChannelUnlocked = this.systemConfig.isSessionUnlockedAll || this._unlockedChannelIds.has(channel.id);
+    const isCategoryUnlocked = this.systemConfig.isSessionUnlockedAll || this._unlockedCategoryNames.has(channel.category);
+    return !!channel.isBlocked && (isChannelUnlocked || isCategoryUnlocked);
   }
 
-  public liveCategories$: Observable<Array<{ name: string, quantity: number }>> = combineLatest([this._system.defaultPlaylistId$, this._loadData$])
+  public liveCategories$: Observable<ChannelCategory[]> = combineLatest([this._system.defaultPlaylistId$, this._loadData$])
     .pipe(
       switchMap(([defaultPlaylistId]) => window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.LIVE)),
+      map(cats => cats
+        .filter(c => !c.isFullyHidden || this.systemConfig.isShowingHiddenChannels)
+        .map(c => ({ ...c, isFullyLocked: !!c.isFullyLocked, isFullyHidden: !!c.isFullyHidden }))
+      ),
       shareReplay(1),
     );
 
@@ -320,8 +338,12 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   }
 
-  selectCategory(category: ChannelCategory, index?: number) {
+  async selectCategory(category: ChannelCategory, index?: number) {
     if (index !== undefined) this.activeCategoryIndex = index;
+    if (this.isCategoryLocked(category)) {
+      if (!await this._requirePin()) return;
+      this._unlockedCategoryNames.add(category.name);
+    }
     this.selectedCategory$.next(category.name);
     this.activeChannelIndex = 0;
     this.activeSection = 'channels';

@@ -155,7 +155,11 @@ ipcMain.handle('get-categories', (_, playlistId: number, type: string, filter?: 
   const quantityCount = type === "series" ? "COUNT(DISTINCT show)" : "count(1)";
 
   return db.prepare(`
-    SELECT category as name, ${quantityCount} quantity
+    SELECT
+      category as name,
+      ${quantityCount} quantity,
+      CASE WHEN SUM(isBlocked) = COUNT(*) AND COUNT(*) > 0 THEN 1 ELSE 0 END as isFullyLocked,
+      CASE WHEN SUM(isHidden) = COUNT(*) AND COUNT(*) > 0 THEN 1 ELSE 0 END as isFullyHidden
     FROM channels
     WHERE playlistId = @playlistId
     AND type = @type

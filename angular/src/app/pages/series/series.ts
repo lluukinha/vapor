@@ -1,5 +1,5 @@
 import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
-import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, of, ReplaySubject, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
+import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, Observable, of, ReplaySubject, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { IChannel, ISeriesSeason, ISeriesShow, MediaTypeEnum, SeriesCategory } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -34,6 +34,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
   private readonly _currentTimeMap: Record<string, number> = {};
 
   private _unlockedChannelIds = new Set<number>();
+  private _unlockedCategoryNames = new Set<string>();
   private _latestCategories: SeriesCategory[] = [];
   private _latestSeries: ISeriesShow[] = [];
 
@@ -66,10 +67,14 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   public selectedCategory$ = new BehaviorSubject<string | null>(null);
 
-  public filteredCategories$ = combineLatest([this.filter$, this._loadData$])
+  public filteredCategories$: Observable<SeriesCategory[]> = combineLatest([this.filter$, this._loadData$])
     .pipe(
       withLatestFrom(this._system.defaultPlaylistId$),
       switchMap(([[f], defaultPlaylistId]) => window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.SERIES, f)),
+      map(cats => cats
+        .filter(c => !c.isFullyHidden || this.systemConfig.isShowingHiddenChannels)
+        .map(c => ({ ...c, isFullyLocked: !!c.isFullyLocked, isFullyHidden: !!c.isFullyHidden }))
+      ),
       shareReplay(1)
     );
 
@@ -88,10 +93,21 @@ export class SeriesComponent implements OnInit, OnDestroy {
       shareReplay(1)
     );
 
+  public isCategoryLocked(cat: SeriesCategory): boolean {
+    return !!cat.isFullyLocked
+      && !this.systemConfig.isSessionUnlockedAll
+      && !this._unlockedCategoryNames.has(cat.name);
+  }
+
+  public isCategoryUnlocked(cat: SeriesCategory): boolean {
+    return !!cat.isFullyLocked && (this.systemConfig.isSessionUnlockedAll || this._unlockedCategoryNames.has(cat.name));
+  }
+
   public isChannelLocked(channel: IChannel): boolean {
     return !!channel.isBlocked
       && !this.systemConfig.isSessionUnlockedAll
-      && !this._unlockedChannelIds.has(channel.id);
+      && !this._unlockedChannelIds.has(channel.id)
+      && !this._unlockedCategoryNames.has(channel.category);
   }
 
   public isChannelUnlocked(channel: IChannel): boolean {
@@ -300,14 +316,16 @@ export class SeriesComponent implements OnInit, OnDestroy {
           case 'down': {
             switch (this.activeSection) {
               case 'category':
-                this.activeCategoryIndex = this.activeCategoryIndex < categories.length - 1
-                  ? this.activeCategoryIndex + 1 : 0;
-                this.scrollCategoryIntoView();
+                if (this.activeCategoryIndex < categories.length - 1) {
+                  this.activeCategoryIndex += 1;
+                  this.scrollCategoryIntoView();
+                }
                 break;
               case 'series':
-                this.activeSeriesIndex = this.activeSeriesIndex < (series || []).length - 1
-                  ? this.activeSeriesIndex + 1 : 0;
-                this.scrollSeriesIntoView();
+                if (this.activeSeriesIndex < (series || []).length - 1) {
+                  this.activeSeriesIndex += 1;
+                  this.scrollSeriesIntoView();
+                }
                 break;
               case 'episodes': {
                 const episodes = this.selectedSeason?.episodes || [];
@@ -315,9 +333,8 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 if (this.activeEpisodeIndex < lastRowStart) {
                   this.activeEpisodeIndex = Math.min(this.activeEpisodeIndex + 3, episodes.length - 1);
                   this.scrollEpisodesIntoView();
-                } else {
-                  this.activeSeasonIndex = this.activeSeasonIndex < (this.selectedSeries?.seasons || []).length - 1
-                    ? this.activeSeasonIndex + 1 : 0;
+                } else if (this.activeSeasonIndex < (this.selectedSeries?.seasons || []).length - 1) {
+                  this.activeSeasonIndex += 1;
                   this.selectSeason(this.selectedSeries!.seasons[this.activeSeasonIndex]);
                   this.scrollSeasonsIntoView();
                 }
@@ -333,22 +350,23 @@ export class SeriesComponent implements OnInit, OnDestroy {
           case 'up': {
             switch (this.activeSection) {
               case 'category':
-                this.activeCategoryIndex = this.activeCategoryIndex > 0
-                  ? this.activeCategoryIndex - 1 : categories.length - 1;
-                this.scrollCategoryIntoView();
+                if (this.activeCategoryIndex > 0) {
+                  this.activeCategoryIndex -= 1;
+                  this.scrollCategoryIntoView();
+                }
                 break;
               case 'series':
-                this.activeSeriesIndex = this.activeSeriesIndex > 0
-                  ? this.activeSeriesIndex - 1 : (series || []).length - 1;
-                this.scrollSeriesIntoView();
+                if (this.activeSeriesIndex > 0) {
+                  this.activeSeriesIndex -= 1;
+                  this.scrollSeriesIntoView();
+                }
                 break;
               case 'episodes':
                 if (this.activeEpisodeIndex >= 3) {
                   this.activeEpisodeIndex -= 3;
                   this.scrollEpisodesIntoView();
-                } else {
-                  this.activeSeasonIndex = this.activeSeasonIndex > 0
-                    ? this.activeSeasonIndex - 1 : (this.selectedSeries?.seasons || []).length - 1;
+                } else if (this.activeSeasonIndex > 0) {
+                  this.activeSeasonIndex -= 1;
                   this.selectSeason(this.selectedSeries!.seasons[this.activeSeasonIndex]);
                   this.scrollSeasonsIntoView();
                 }
@@ -451,8 +469,12 @@ export class SeriesComponent implements OnInit, OnDestroy {
     if (categories.length) this.selectCategory(categories[0]);
   }
 
-  selectCategory(category: SeriesCategory, index?: number) {
+  async selectCategory(category: SeriesCategory, index?: number) {
     if (index !== undefined) this.activeCategoryIndex = index;
+    if (this.isCategoryLocked(category)) {
+      if (!await this._requirePin()) return;
+      this._unlockedCategoryNames.add(category.name);
+    }
     this.selectedCategory$.next(category.name);
     this.activeSeriesIndex = 0;
     this.activeSeasonIndex = 0;

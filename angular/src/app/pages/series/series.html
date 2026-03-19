@@ -22,7 +22,19 @@
                 (click)="selectCategory(cat, $index)"
                 (auxclick)="performCategoryRightClick($index)"
               >
-                {{ cat.name }} ({{ cat.quantity }})
+                <span class="flex items-center gap-1">
+                  @if (isCategoryLocked(cat)) {
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3 text-yellow-400 shrink-0">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                    </svg>
+                  }
+                  @if (isCategoryUnlocked(cat)) {
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3 text-yellow-400 shrink-0">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 1 1 9 0v3.75M3.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H3.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                    </svg>
+                  }
+                  {{ cat.name }} ({{ cat.quantity }})
+                </span>
               </div>
             }
           </div>
@@ -152,14 +164,14 @@
                 <!-- Episodes -->
                  @if (selectedSeason?.season === season.season) {
                   <div
-                    class="border-r border-white/10 w-100 justify-normal flex gap-4 overflow-auto"
+                    class="grid grid-cols-3 gap-3 p-3"
                     [class.opacity-50]="activeSection !== 'episodes'"
                   >
                     @for (episode of season?.episodes; track episode.name) {
                       <div
                         #episodesItem
                         role="button"
-                        class="min-h-14 flex items-center gap-4 border-b border-gray-700 select-none hover:bg-gray-700"
+                        class="flex flex-col items-center gap-2 p-2 rounded border border-gray-700 select-none hover:bg-gray-700 cursor-pointer"
                         [ngClass]="{
                           'font-semibold': selectedChannel?.name === episode.name,
                           'text-white/60': selectedChannel?.name !== episode.name,
@@ -170,27 +182,23 @@
                         (click)="selectChannel(episode, $index)"
                         (auxclick)="performEpisodeRightClick(episode)"
                       >
-                        <div class="flex items-center w-80 border-gray-700 h-full justify-between px-4">
-                          <div class="p-2 flex flex-col justify-center items-center w-full h-full gap-4">
-                            <img
-                              [src]="episode.logo"
-                              class="w-56 h-32 object-cover rounded"
-                              (error)="episode.logo = notFoundImage"
-                            />
-                            <div class="flex items-center gap-2 py-2">
-                              @if (isChannelLocked(episode)) {
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 text-yellow-400 shrink-0">
-                                  <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
-                                </svg>
-                              }
-                              @if (isChannelUnlocked(episode)) {
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 text-yellow-400 shrink-0">
-                                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 1 1 9 0v3.75M3.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H3.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
-                                </svg>
-                              }
-                              <span>T{{ season.season }} - Episódio {{ episode.episode }}</span>
-                            </div>
-                          </div>
+                        <img
+                          [src]="episode.logo"
+                          class="w-full aspect-video object-cover rounded"
+                          (error)="episode.logo = notFoundImage"
+                        />
+                        <div class="flex items-center gap-2 py-1 text-xs">
+                          @if (isChannelLocked(episode)) {
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 text-yellow-400 shrink-0">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                            </svg>
+                          }
+                          @if (isChannelUnlocked(episode)) {
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 text-yellow-400 shrink-0">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 1 1 9 0v3.75M3.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H3.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                            </svg>
+                          }
+                          <span>T{{ season.season }} - Ep {{ episode.episode }}</span>
                         </div>
                       </div>
                     }
