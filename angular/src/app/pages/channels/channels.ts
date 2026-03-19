@@ -8,6 +8,7 @@ import { GamepadService } from '../../services/gamepad.service';
 import { SystemService } from '../../services/system.service';
 import { MatDialog } from '@angular/material/dialog';
 import { MultiChoiceDialog } from '../../components/multi-choice-dialog/multi-choice-dialog';
+import { PinDialog } from '../../components/pin-dialog/pin-dialog';
 
 @Component({
   standalone: true,
@@ -33,6 +34,15 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   public systemConfig = {
     isShowingHiddenChannels: false,
+    isSessionUnlockedAll: false,
+  }
+
+  private _unlockedChannelIds = new Set<number>();
+
+  public isChannelLocked(channel: IChannel): boolean {
+    return !!channel.isBlocked
+      && !this.systemConfig.isSessionUnlockedAll
+      && !this._unlockedChannelIds.has(channel.id);
   }
 
   public liveCategories$: Observable<Array<{ name: string, quantity: number }>> = combineLatest([this._system.defaultPlaylistId$, this._loadData$])
@@ -65,25 +75,105 @@ export class ChannelsComponent implements OnInit, OnDestroy {
       shareReplay(1)
     );
 
+  // Session-only toggles — no DB changes
   private _pageSelectOptions = [
-    { name: 'Show all invisible channels', callback: (_channel: IChannel) => { this.systemConfig.isShowingHiddenChannels = true; this.loadData(); } },
-    { name: 'Hide all invisible channels', callback: (_channel: IChannel) => { this.systemConfig.isShowingHiddenChannels = false; this.loadData(); } },
-    { name: 'Show locked channels', callback: (channel: IChannel) => { console.log({ channel }) } },
-    { name: 'Unlock all locked channels', callback: (channel: IChannel) => { console.log({ channel }) } },
+    {
+      name: 'Show all invisible channels',
+      callback: async (_channel: IChannel | null) => {
+        if (!await this._requirePin()) return;
+        this.systemConfig.isShowingHiddenChannels = true;
+        this.loadData();
+      }
+    },
+    {
+      name: 'Hide all invisible channels',
+      callback: (_channel: IChannel | null) => {
+        this.systemConfig.isShowingHiddenChannels = false;
+        this.loadData();
+      }
+    },
+    {
+      name: 'Unlock all locked channels',
+      callback: async (_channel: IChannel | null) => {
+        if (!await this._requirePin()) return;
+        this.systemConfig.isSessionUnlockedAll = true;
+        this._cdr.markForCheck();
+      }
+    },
   ];
 
+  // Category-level DB operations
   private _categoryStartOptions = [
-    { name: 'Lock all', callback: (channel: IChannel) => { console.log({ channel }) } },
-    { name: 'Unlock all', callback: (channel: IChannel) => { console.log({ channel }) } },
-    { name: 'Make all invisible', callback: (channel: IChannel) => { console.log({ channel }) } },
+    {
+      name: 'Lock all',
+      callback: async (_channel: IChannel | null) => {
+        const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+        const categories = await firstValueFrom(this.liveCategories$);
+        await window.electronAPI.blockCategory(playlistId, MediaTypeEnum.LIVE, categories[this.activeCategoryIndex].name, true);
+        this.loadData();
+      }
+    },
+    {
+      name: 'Unlock all',
+      callback: async (_channel: IChannel | null) => {
+        if (!await this._requirePin()) return;
+        const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+        await window.electronAPI.blockCategory(playlistId, MediaTypeEnum.LIVE, this.selectedCategory$.value!, false);
+        this.loadData();
+      }
+    },
+    {
+      name: 'Make all invisible',
+      callback: async (_channel: IChannel | null) => {
+        const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+        await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.LIVE, this.selectedCategory$.value!, true);
+        this.loadData();
+      }
+    },
+    {
+      name: 'Make all visible',
+      callback: async (_channel: IChannel | null) => {
+        if (!await this._requirePin()) return;
+        const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+        await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.LIVE, this.selectedCategory$.value!, false);
+        this.loadData();
+      }
+    },
   ];
 
+  // Per-channel DB operations
   private _channelStartOptions = [
-    { name: 'Lock', callback: (channel: IChannel) => { this._blockChannel(channel, true) } },
-    { name: 'Unlock', callback: (channel: IChannel) => { this._blockChannel(channel, false) } },
-    { name: 'Make invisible', callback: (channel: IChannel) => { this._hideChannel(channel, true) } },
-    { name: 'Make visible', callback: (channel: IChannel) => { this._hideChannel(channel, false) } },
+    {
+      name: 'Lock',
+      callback: (channel: IChannel | null) => { this._blockChannel(channel!, true); }
+    },
+    {
+      name: 'Unlock',
+      callback: async (channel: IChannel | null) => {
+        if (!await this._requirePin()) return;
+        this._blockChannel(channel!, false);
+      }
+    },
+    {
+      name: 'Make invisible',
+      callback: (channel: IChannel | null) => { this._hideChannel(channel!, true); }
+    },
+    {
+      name: 'Make visible',
+      callback: async (channel: IChannel | null) => {
+        if (!await this._requirePin()) return;
+        this._hideChannel(channel!, false);
+      }
+    },
   ];
+
+  private async _requirePin(): Promise<boolean> {
+    this._canInput$.next(false);
+    const dialogRef = this._dialog.open(PinDialog, { width: '280px' });
+    const result = await firstValueFrom(dialogRef.afterClosed());
+    this._canInput$.next(true);
+    return result === true;
+  }
 
   private async _blockChannel(channel: IChannel, isBlocked: boolean) {
     await window.electronAPI.blockChannel(channel.id, isBlocked);
@@ -91,8 +181,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   }
 
   private async _hideChannel(channel: IChannel, isHidden: boolean) {
-    console.log({ channel });
-    const r = await window.electronAPI.hideChannel(channel.id, isHidden);
+    await window.electronAPI.hideChannel(channel.id, isHidden);
     this.loadData();
   }
 
@@ -235,9 +324,8 @@ export class ChannelsComponent implements OnInit, OnDestroy {
     this._canInput$.next(true);
     if (result === null) return;
 
-    await options[result].callback(channel!);
+    await Promise.resolve(options[result].callback(channel));
 
-    console.log('Dialog result:', result);
   }
 
   selectCategory(category: ChannelCategory, index?: number) {
@@ -248,8 +336,13 @@ export class ChannelsComponent implements OnInit, OnDestroy {
     this.scrollChannelIntoView();
   }
 
-  selectChannel(channel: IChannel, index? : number) {
+  async selectChannel(channel: IChannel, index?: number) {
     if (index !== undefined) this.activeChannelIndex = index;
+
+    if (this.isChannelLocked(channel)) {
+      if (!await this._requirePin()) return;
+      this._unlockedChannelIds.add(channel.id);
+    }
 
     if (channel.id === this.selectedChannel?.id) {
       this.isPlayerFullscreen = true;

@@ -1,0 +1,28 @@
+<div
+  #container
+  tabindex="0"
+  class="outline-none flex flex-col items-center gap-6 p-8 bg-slate-900 text-white select-none"
+  (keydown)="onKeyDown($event)"
+>
+  <h3 class="text-lg font-semibold tracking-wide text-gray-200">Enter PIN</h3>
+
+  <div class="flex gap-4">
+    @for (i of dots; track i) {
+      <div
+        class="w-4 h-4 rounded-full border-2 transition-all duration-150"
+        [ngClass]="pin.length > i ? 'bg-white border-white' : 'bg-transparent border-gray-500'"
+      ></div>
+    }
+  </div>
+
+  @if (error) {
+    <p class="text-red-400 text-sm -mt-2">Incorrect PIN</p>
+  }
+
+  <button
+    (click)="cancel()"
+    class="w-full py-2 rounded border border-gray-600 hover:border-white text-gray-300 hover:text-white transition-colors"
+  >
+    Cancel
+  </button>
+</div>
