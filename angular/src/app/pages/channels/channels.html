@@ -21,6 +21,7 @@
                 'bg-white/20': activeCategoryIndex === $index && activeSection === 'category',
               }"
               (click)="selectCategory(cat, $index)"
+              (auxclick)="performCategoryRightClick($index)"
             >
               {{ cat.name }} ({{ cat.quantity }})
             </div>
@@ -100,6 +101,7 @@
                   'line-through': channel.isHidden && systemConfig.isShowingHiddenChannels
                 }"
                 (click)="selectChannel(channel, $index)"
+                (auxclick)="performChannelRightClick(channel)"
               >
                 <div class="flex items-center w-96 border-r border-gray-700 h-full justify-between px-4">
                   <div class="px-4 flex items-center h-full gap-4">

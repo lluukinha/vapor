@@ -304,6 +304,16 @@ export class ChannelsComponent implements OnInit, OnDestroy {
       });
   }
 
+  performChannelRightClick(channel: IChannel) {
+    return this.showMultiChoiceDialog(channel.group, channel, false);
+  }
+
+  async performCategoryRightClick(categoryIndex: number) {
+    this.activeSection = 'category';
+    this.activeCategoryIndex = categoryIndex;
+    return this.showMultiChoiceDialog('test', null, false);
+  }
+
   async showMultiChoiceDialog(categoryName: string, channel: IChannel | null = null, isGlobalOptions: boolean = false) {
     this._canInput$.next(false);
     let options = this.activeSection === 'channels' ? this._channelStartOptions : this._categoryStartOptions;
