@@ -32,6 +32,9 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   private readonly _destroy$ = new Subject<void>();
   private readonly _canInput$ = new BehaviorSubject<boolean>(true);
 
+  private _latestCategories: Array<{ name: string; quantity: number }> = [];
+  private _latestChannels: IChannel[] = [];
+
   public systemConfig = {
     isShowingHiddenChannels: false,
     isSessionUnlockedAll: false,
@@ -201,103 +204,90 @@ export class ChannelsComponent implements OnInit, OnDestroy {
       hour12: false
     }).format(new Date());
 
+    this.liveCategories$
+      .pipe(takeUntil(this._destroy$))
+      .subscribe(cats => this._latestCategories = cats);
+
+    this.visibleChannels$
+      .pipe(takeUntil(this._destroy$))
+      .subscribe(channels => this._latestChannels = channels);
+
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
-      .subscribe(async button => {
-        const canInput = this._canInput$.value;
-        if (!canInput || button === null) return;
-        const categories = await firstValueFrom(this.liveCategories$);
-        const channels = await firstValueFrom(this.visibleChannels$);
+      .subscribe(button => {
+        if (!this._canInput$.value || button === null) return;
+
+        const categories = this._latestCategories;
+        const channels = this._latestChannels;
 
         switch (button) {
           case 'left':
-            if (this.isPlayerFullscreen) break;
-            if (this.activeSection === 'channels') {
+            if (!this.isPlayerFullscreen && this.activeSection === 'channels') {
               this.activeSection = 'category';
             }
-          break;
+            break;
+
           case 'right':
-            if (this.isPlayerFullscreen) break;
-            if (this.activeSection === 'category' && !!this.selectedCategory$.value) {
+            if (!this.isPlayerFullscreen && this.activeSection === 'category' && !!this.selectedCategory$.value) {
               this.activeSection = 'channels';
             }
-          break;
-          case 'down': {
+            break;
+
+          case 'down':
             if (this.isPlayerFullscreen) {
-              this.updateChannelIndex(true);
-              const selectedChannelFromIndex = channels[this.activeChannelIndex];
-              this.selectChannel(selectedChannelFromIndex!);
-              break;
-            }
-            else if (this.activeSection === 'category') {
-              if (this.activeCategoryIndex < (categories.length - 1)) {
-                this.activeCategoryIndex += 1;
-              } else {
-                this.activeCategoryIndex = 0;
-              }
+              this._updateChannelIndex(true, channels);
+              this.selectChannel(channels[this.activeChannelIndex]);
+            } else if (this.activeSection === 'category') {
+              this.activeCategoryIndex = this.activeCategoryIndex < categories.length - 1
+                ? this.activeCategoryIndex + 1 : 0;
               this.scrollCategoryIntoView();
+            } else if (this.activeSection === 'channels') {
+              this._updateChannelIndex(true, channels);
             }
+            break;
 
-            else if (this.activeSection === 'channels') {
-              this.updateChannelIndex(true);
-            }
-          }
-          break;
-          case 'up': {
+          case 'up':
             if (this.isPlayerFullscreen) {
-              this.updateChannelIndex(false);
-              const selectedChannelFromIndex = channels[this.activeChannelIndex];
-              this.selectChannel(selectedChannelFromIndex!);
-
-              break;
-            }
-            else if (this.activeSection === 'category') {
-              if (this.activeCategoryIndex > 0) {
-                this.activeCategoryIndex -= 1;
-              } else {
-                this.activeCategoryIndex = categories.length - 1;
-              }
+              this._updateChannelIndex(false, channels);
+              this.selectChannel(channels[this.activeChannelIndex]);
+            } else if (this.activeSection === 'category') {
+              this.activeCategoryIndex = this.activeCategoryIndex > 0
+                ? this.activeCategoryIndex - 1 : categories.length - 1;
               this.scrollCategoryIntoView();
+            } else if (this.activeSection === 'channels') {
+              this._updateChannelIndex(false, channels);
             }
+            break;
 
-            else if (this.activeSection === 'channels') {
-              this.updateChannelIndex(false);
-              this.scrollChannelIntoView();
-            }
-          }
-          break;
-          case 'confirm': {
+          case 'confirm':
             if (this.isPlayerFullscreen) break;
-            if (this.activeSection === 'category' && this.activeCategoryIndex !== null) {
+            if (this.activeSection === 'category') {
               this.selectCategory(categories[this.activeCategoryIndex]);
+            } else if (this.activeSection === 'channels') {
+              this.selectChannel(channels[this.activeChannelIndex]);
             }
-            else if (this.activeSection === 'channels' && this.activeChannelIndex !== null) {
-              const selectedChannelFromIndex = channels[this.activeChannelIndex];
-              this.selectChannel(selectedChannelFromIndex!);
-            }
-          }
-          break;
-          case 'cancel': {
+            break;
+
+          case 'cancel':
             if (this.isPlayerFullscreen) {
               this.isPlayerFullscreen = false;
-            }
-            else if (this.activeSection === 'channels') {
+            } else if (this.activeSection === 'channels') {
               this.activeSection = 'category';
-            }
-            else if (this.activeSection === 'category') {
+            } else {
               this.goHome();
             }
-          }
-          break;
-          case 'start': {
-            const selectedCategoryName = this.selectedCategory$.value;
-            const selectedChannelFromIndex = this.activeSection === 'channels' ? channels[this.activeChannelIndex] : null;
-            this.showMultiChoiceDialog(selectedCategoryName!, selectedChannelFromIndex);
-          }
-          break;
+            break;
+
+          case 'start':
+            this.showMultiChoiceDialog(
+              this.selectedCategory$.value!,
+              this.activeSection === 'channels' ? channels[this.activeChannelIndex] : null
+            );
+            break;
+
           case 'select':
-            this.showMultiChoiceDialog("global actions", null, true);
-          break;
+            this.showMultiChoiceDialog('global actions', null, true);
+            break;
         }
 
         this._cdr.markForCheck();
@@ -311,7 +301,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   async performCategoryRightClick(categoryIndex: number) {
     this.activeSection = 'category';
     this.activeCategoryIndex = categoryIndex;
-    return this.showMultiChoiceDialog('test', null, false);
+    return this.showMultiChoiceDialog(this._latestCategories[categoryIndex]?.name ?? '', null, false);
   }
 
   async showMultiChoiceDialog(categoryName: string, channel: IChannel | null = null, isGlobalOptions: boolean = false) {
@@ -364,7 +354,6 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   }
 
   goHome() {
-    console.log('going home ');
     this._router.navigateByUrl('/home');
   }
 
@@ -382,20 +371,13 @@ export class ChannelsComponent implements OnInit, OnDestroy {
     el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
-  private async updateChannelIndex(isPositive: boolean) {
-    const channels = await firstValueFrom(this.channels$);
+  private _updateChannelIndex(isPositive: boolean, channels: IChannel[]) {
     if (!isPositive) {
-      if (this.activeChannelIndex > 0) {
-        this.activeChannelIndex -= 1;
-      } else {
-        this.activeChannelIndex = channels.length - 1;
-      }
+      this.activeChannelIndex = this.activeChannelIndex > 0
+        ? this.activeChannelIndex - 1 : channels.length - 1;
     } else {
-      if (this.activeChannelIndex < (channels!.length - 1)) {
-        this.activeChannelIndex += 1;
-      } else {
-        this.activeChannelIndex = 0;
-      }
+      this.activeChannelIndex = this.activeChannelIndex < channels.length - 1
+        ? this.activeChannelIndex + 1 : 0;
     }
     this.scrollChannelIntoView();
   }
