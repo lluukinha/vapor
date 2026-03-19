@@ -1,6 +1,5 @@
 import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
-import { ElectronService } from '../../services/electron.service';
-import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, of, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
+import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, of, ReplaySubject, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { ChannelCategory, IChannel, MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -9,6 +8,9 @@ import { FormsModule } from '@angular/forms';
 import { SearchInputComponent } from '../../components/search-input/search-input';
 import { VodPlayerComponent } from '../../components/vod-player/vod-player';
 import { SystemService } from '../../services/system.service';
+import { MatDialog } from '@angular/material/dialog';
+import { MultiChoiceDialog } from '../../components/multi-choice-dialog/multi-choice-dialog';
+import { PinDialog } from '../../components/pin-dialog/pin-dialog';
 
 @Component({
   standalone: true,
@@ -21,14 +23,25 @@ export class VodComponent implements OnInit, OnDestroy {
   @ViewChildren('categoryItem') categoryItems!: QueryList<ElementRef<HTMLElement>>;
   @ViewChildren('channelItem') channelItems!: QueryList<ElementRef<HTMLElement>>;
 
-  private _electron = inject(ElectronService);
   private _router = inject(Router);
   private _gamepad = inject(GamepadService);
   private _cdr = inject(ChangeDetectorRef);
   private _system = inject(SystemService);
+  private _dialog = inject(MatDialog);
 
+  private _loadData$ = new ReplaySubject<void>(1);
   private readonly _destroy$ = new Subject<void>();
+  private readonly _canInput$ = new BehaviorSubject<boolean>(true);
   private readonly _filter$ = new BehaviorSubject<string>('');
+
+  private _unlockedChannelIds = new Set<number>();
+  private _latestCategories: Array<{ name: string; quantity: number }> = [];
+  private _latestChannels: IChannel[] = [];
+
+  public systemConfig = {
+    isShowingHiddenChannels: false,
+    isSessionUnlockedAll: false,
+  };
 
   public isShowingSearchBar$ = new BehaviorSubject<boolean>(false);
   public isShowingPlayer$ = new BehaviorSubject<boolean>(false);
@@ -38,6 +51,7 @@ export class VodComponent implements OnInit, OnDestroy {
   public activeChannelIndex: number = 0;
   public activeSection: 'category' | 'channels' | 'vod' = 'category';
   public selectedChannel: IChannel | null = null;
+
   public filter$ = this._filter$
     .asObservable()
     .pipe(
@@ -48,14 +62,14 @@ export class VodComponent implements OnInit, OnDestroy {
 
   public selectedCategory$ = new BehaviorSubject<string | null>(null);
 
-  public filteredCategories$ = this.filter$
+  public filteredCategories$ = combineLatest([this.filter$, this._loadData$])
     .pipe(
       withLatestFrom(this._system.defaultPlaylistId$),
-      switchMap(([f, defaultPlaylistId]) => window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.VOD, f)),
+      switchMap(([[f], defaultPlaylistId]) => window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.VOD, f)),
       shareReplay(1)
     );
 
-  public channels$ = combineLatest([this.filter$, this.selectedCategory$])
+  public channels$ = combineLatest([this.filter$, this.selectedCategory$, this._loadData$])
     .pipe(
       distinctUntilChanged(),
       withLatestFrom(this._system.defaultPlaylistId$),
@@ -64,98 +78,271 @@ export class VodComponent implements OnInit, OnDestroy {
       shareReplay(1)
     );
 
+  public visibleChannels$ = this.channels$
+    .pipe(
+      map(channels => channels.filter(c => !c.isHidden || this.systemConfig.isShowingHiddenChannels)),
+      shareReplay(1)
+    );
+
+  public isChannelLocked(channel: IChannel): boolean {
+    return !!channel.isBlocked
+      && !this.systemConfig.isSessionUnlockedAll
+      && !this._unlockedChannelIds.has(channel.id);
+  }
+
+  public isChannelUnlocked(channel: IChannel): boolean {
+    return !!channel.isBlocked && (this.systemConfig.isSessionUnlockedAll || this._unlockedChannelIds.has(channel.id));
+  }
+
+  // Session-only toggles — no DB changes
+  private _pageSelectOptions = [
+    {
+      name: 'Show all invisible channels',
+      callback: async (_channel: IChannel | null) => {
+        if (!await this._requirePin()) return;
+        this.systemConfig.isShowingHiddenChannels = true;
+        this.loadData();
+      }
+    },
+    {
+      name: 'Hide all invisible channels',
+      callback: (_channel: IChannel | null) => {
+        this.systemConfig.isShowingHiddenChannels = false;
+        this.loadData();
+      }
+    },
+    {
+      name: 'Unlock all locked channels',
+      callback: async (_channel: IChannel | null) => {
+        if (!await this._requirePin()) return;
+        this.systemConfig.isSessionUnlockedAll = true;
+        this._cdr.markForCheck();
+      }
+    },
+  ];
+
+  // Category-level DB operations
+  private _categoryStartOptions = [
+    {
+      name: 'Lock all',
+      callback: async (_channel: IChannel | null) => {
+        const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+        const categories = await firstValueFrom(this.filteredCategories$);
+        await window.electronAPI.blockCategory(playlistId, MediaTypeEnum.VOD, categories[this.activeCategoryIndex].name, true);
+        this.loadData();
+      }
+    },
+    {
+      name: 'Unlock all',
+      callback: async (_channel: IChannel | null) => {
+        if (!await this._requirePin()) return;
+        const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+        await window.electronAPI.blockCategory(playlistId, MediaTypeEnum.VOD, this.selectedCategory$.value!, false);
+        this.loadData();
+      }
+    },
+    {
+      name: 'Make all invisible',
+      callback: async (_channel: IChannel | null) => {
+        const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+        await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.VOD, this.selectedCategory$.value!, true);
+        this.loadData();
+      }
+    },
+    {
+      name: 'Make all visible',
+      callback: async (_channel: IChannel | null) => {
+        if (!await this._requirePin()) return;
+        const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+        await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.VOD, this.selectedCategory$.value!, false);
+        this.loadData();
+      }
+    },
+  ];
+
+  // Per-channel DB operations
+  private _channelStartOptions = [
+    {
+      name: 'Lock',
+      callback: (channel: IChannel | null) => { this._blockChannel(channel!, true); }
+    },
+    {
+      name: 'Unlock',
+      callback: async (channel: IChannel | null) => {
+        if (!await this._requirePin()) return;
+        this._blockChannel(channel!, false);
+      }
+    },
+    {
+      name: 'Make invisible',
+      callback: (channel: IChannel | null) => { this._hideChannel(channel!, true); }
+    },
+    {
+      name: 'Make visible',
+      callback: async (channel: IChannel | null) => {
+        if (!await this._requirePin()) return;
+        this._hideChannel(channel!, false);
+      }
+    },
+  ];
+
+  private async _requirePin(): Promise<boolean> {
+    this._canInput$.next(false);
+    const dialogRef = this._dialog.open(PinDialog, { width: '280px' });
+    const result = await firstValueFrom(dialogRef.afterClosed());
+    this._canInput$.next(true);
+    return result === true;
+  }
+
+  private async _blockChannel(channel: IChannel, isBlocked: boolean) {
+    await window.electronAPI.blockChannel(channel.id, isBlocked);
+    this.loadData();
+  }
+
+  private async _hideChannel(channel: IChannel, isHidden: boolean) {
+    await window.electronAPI.hideChannel(channel.id, isHidden);
+    this.loadData();
+  }
+
+  private loadData() {
+    this._loadData$.next();
+  }
+
   ngOnInit() {
+    this.loadData();
+
+    this.filteredCategories$
+      .pipe(takeUntil(this._destroy$))
+      .subscribe(cats => this._latestCategories = cats);
+
+    this.visibleChannels$
+      .pipe(takeUntil(this._destroy$))
+      .subscribe(channels => this._latestChannels = channels);
+
     this._gamepad.buttonPressed$
       .pipe(
         withLatestFrom(this.isShowingSearchBar$, this.isShowingPlayer$),
         filter(([_, isShowingSearchBar, isShowingPlayer]) => !isShowingSearchBar && !isShowingPlayer),
         takeUntil(this._destroy$)
       )
-      .subscribe(async ([button]) => {
-        if (button === null) return;
-        const categories = await firstValueFrom(this.filteredCategories$);
-        const channels = await firstValueFrom(this.channels$);
+      .subscribe(([button]) => {
+        if (!this._canInput$.value || button === null) return;
+
+        const categories = this._latestCategories;
+        const channels = this._latestChannels;
 
         switch (button) {
           case 'tertiary':
             this.isShowingSearchBar$.next(true);
-          break;
+            break;
+
           case 'left':
             if (this.activeSection === 'channels') {
               this.activeSection = 'category';
-            }
-            else if (this.activeSection === 'vod') {
+            } else if (this.activeSection === 'vod') {
               this.activeSection = 'channels';
             }
-          break;
+            break;
+
           case 'right':
             if (this.activeSection === 'category' && !!this.selectedCategory$.value) {
               this.activeSection = 'channels';
-            }
-            else if (this.activeSection === 'channels' && !!this.selectedChannel) {
+            } else if (this.activeSection === 'channels' && !!this.selectedChannel) {
               this.activeSection = 'vod';
             }
-          break;
-          case 'down': {
-            if (this.activeSection === 'category') {
-              if (this.activeCategoryIndex < (categories.length - 1)) {
-                this.activeCategoryIndex += 1;
-              } else {
-                this.activeCategoryIndex = 0;
-              }
-              this.scrollCategoryIntoView();
-            }
+            break;
 
-            else if (this.activeSection === 'channels') {
-              this.updateChannelIndex(true);
-            }
-          }
-          break;
-          case 'up': {
+          case 'down':
             if (this.activeSection === 'category') {
-              if (this.activeCategoryIndex > 0) {
-                this.activeCategoryIndex -= 1;
-              } else {
-                this.activeCategoryIndex = categories.length - 1;
-              }
+              this.activeCategoryIndex = this.activeCategoryIndex < categories.length - 1
+                ? this.activeCategoryIndex + 1 : 0;
               this.scrollCategoryIntoView();
+            } else if (this.activeSection === 'channels') {
+              this._updateChannelIndex(true, channels);
             }
+            break;
 
-            else if (this.activeSection === 'channels') {
-              this.updateChannelIndex(false);
-              this.scrollChannelIntoView();
+          case 'up':
+            if (this.activeSection === 'category') {
+              this.activeCategoryIndex = this.activeCategoryIndex > 0
+                ? this.activeCategoryIndex - 1 : categories.length - 1;
+              this.scrollCategoryIntoView();
+            } else if (this.activeSection === 'channels') {
+              this._updateChannelIndex(false, channels);
             }
-          }
-          break;
-          case 'confirm': {
-            if (this.activeSection === 'category' && this.activeCategoryIndex !== null) {
+            break;
+
+          case 'confirm':
+            if (this.activeSection === 'category') {
               this.selectCategory(categories[this.activeCategoryIndex]);
-            }
-            else if (this.activeSection === 'channels' && this.activeChannelIndex !== null) {
-              const selectedChannelFromIndex = channels![this.activeChannelIndex];
-              this.selectChannel(selectedChannelFromIndex!);
-            }
-            else if (this.activeSection === 'vod' && this.selectedChannel) {
+            } else if (this.activeSection === 'channels') {
+              this.selectChannel(channels[this.activeChannelIndex]);
+            } else if (this.activeSection === 'vod' && this.selectedChannel) {
               this.isShowingPlayer$.next(true);
             }
-          }
-          break;
-          case 'cancel': {
+            break;
+
+          case 'cancel':
             if (this.activeSection === 'vod') {
               this.activeSection = 'channels';
-            }
-            else if (this.activeSection === 'channels') {
+            } else if (this.activeSection === 'channels') {
               this.activeSection = 'category';
-            }
-            else if (this.activeSection === 'category') {
+            } else {
               this.goHome();
             }
-          }
-          break;
+            break;
+
+          case 'start':
+            this.showMultiChoiceDialog(
+              this.selectedCategory$.value ?? '',
+              (this.activeSection === 'channels' || this.activeSection === 'vod')
+                ? channels[this.activeChannelIndex] ?? this.selectedChannel
+                : null
+            );
+            break;
+
+          case 'select':
+            this.showMultiChoiceDialog('global actions', null, true);
+            break;
         }
 
         this._cdr.markForCheck();
       });
+  }
+
+  performChannelRightClick(channel: IChannel) {
+    return this.showMultiChoiceDialog(channel.group, channel, false);
+  }
+
+  async performCategoryRightClick(categoryIndex: number) {
+    this.activeSection = 'category';
+    this.activeCategoryIndex = categoryIndex;
+    return this.showMultiChoiceDialog(this._latestCategories[categoryIndex]?.name ?? '', null, false);
+  }
+
+  async showMultiChoiceDialog(categoryName: string, channel: IChannel | null = null, isGlobalOptions: boolean = false) {
+    this._canInput$.next(false);
+    let options = (this.activeSection === 'channels' || this.activeSection === 'vod')
+      ? this._channelStartOptions
+      : this._categoryStartOptions;
+    if (isGlobalOptions) {
+      options = this._pageSelectOptions;
+    }
+
+    const dialogRef = this._dialog.open(MultiChoiceDialog, {
+      width: '400px',
+      data: {
+        categoryName,
+        channel,
+        options
+      }
+    });
+
+    const result = await firstValueFrom(dialogRef.afterClosed());
+    this._canInput$.next(true);
+    if (result === null) return;
+
+    await Promise.resolve(options[result].callback(channel));
   }
 
   async updateFilter(newFilter: string | Event) {
@@ -176,10 +363,17 @@ export class VodComponent implements OnInit, OnDestroy {
     this.scrollChannelIntoView();
   }
 
-  selectChannel(channel: IChannel, index?: number) {
+  async selectChannel(channel: IChannel, index?: number) {
     if (index !== undefined) this.activeChannelIndex = index;
+
+    if (this.isChannelLocked(channel)) {
+      if (!await this._requirePin()) return;
+      this._unlockedChannelIds.add(channel.id);
+    }
+
     this.selectedChannel = channel;
     this.activeSection = 'vod';
+    this._cdr.markForCheck();
   }
 
   goHome() {
@@ -215,20 +409,13 @@ export class VodComponent implements OnInit, OnDestroy {
     el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
-  private async updateChannelIndex(isPositive: boolean) {
-    const channels = await firstValueFrom(this.channels$);
+  private _updateChannelIndex(isPositive: boolean, channels: IChannel[]) {
     if (!isPositive) {
-      if (this.activeChannelIndex > 0) {
-        this.activeChannelIndex -= 1;
-      } else {
-        this.activeChannelIndex = channels.length - 1;
-      }
+      this.activeChannelIndex = this.activeChannelIndex > 0
+        ? this.activeChannelIndex - 1 : channels.length - 1;
     } else {
-      if (this.activeChannelIndex < (channels.length - 1)) {
-        this.activeChannelIndex += 1;
-      } else {
-        this.activeChannelIndex = 0;
-      }
+      this.activeChannelIndex = this.activeChannelIndex < channels.length - 1
+        ? this.activeChannelIndex + 1 : 0;
     }
     this.scrollChannelIntoView();
   }

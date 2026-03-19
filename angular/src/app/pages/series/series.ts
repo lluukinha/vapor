@@ -1,6 +1,5 @@
 import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
-import { ElectronService } from '../../services/electron.service';
-import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, of, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
+import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, of, ReplaySubject, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { IChannel, ISeriesSeason, ISeriesShow, MediaTypeEnum, SeriesCategory } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -9,6 +8,9 @@ import { FormsModule } from '@angular/forms';
 import { SearchInputComponent } from '../../components/search-input/search-input';
 import { VodPlayerComponent } from '../../components/vod-player/vod-player';
 import { SystemService } from '../../services/system.service';
+import { MatDialog } from '@angular/material/dialog';
+import { MultiChoiceDialog } from '../../components/multi-choice-dialog/multi-choice-dialog';
+import { PinDialog } from '../../components/pin-dialog/pin-dialog';
 
 @Component({
   standalone: true,
@@ -23,15 +25,26 @@ export class SeriesComponent implements OnInit, OnDestroy {
   @ViewChildren('seasonsItem') seasonItems!: QueryList<ElementRef<HTMLElement>>;
   @ViewChildren('episodesItem') episodeItems!: QueryList<ElementRef<HTMLElement>>;
 
-  private _electron = inject(ElectronService);
   private _router = inject(Router);
   private _gamepad = inject(GamepadService);
   private _cdr = inject(ChangeDetectorRef);
   private _system = inject(SystemService);
+  private _dialog = inject(MatDialog);
 
+  private _loadData$ = new ReplaySubject<void>(1);
   private readonly _destroy$ = new Subject<void>();
+  private readonly _canInput$ = new BehaviorSubject<boolean>(true);
   private readonly _filter$ = new BehaviorSubject<string>('');
   private readonly _currentTimeMap: Record<string, number> = {};
+
+  private _unlockedChannelIds = new Set<number>();
+  private _latestCategories: SeriesCategory[] = [];
+  private _latestSeries: ISeriesShow[] = [];
+
+  public systemConfig = {
+    isShowingHiddenChannels: false,
+    isSessionUnlockedAll: false,
+  };
 
   public isShowingSearchBar$ = new BehaviorSubject<boolean>(false);
   public isShowingPlayer$ = new BehaviorSubject<boolean>(false);
@@ -47,6 +60,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
   public selectedSeries: ISeriesShow | null = null;
   public selectedSeason: ISeriesSeason | null = null;
   public selectedChannel: IChannel | null = null;
+
   public filter$ = this._filter$
     .asObservable()
     .pipe(
@@ -57,14 +71,14 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   public selectedCategory$ = new BehaviorSubject<string | null>(null);
 
-  public filteredCategories$ = this.filter$
+  public filteredCategories$ = combineLatest([this.filter$, this._loadData$])
     .pipe(
       withLatestFrom(this._system.defaultPlaylistId$),
-      switchMap(([f, defaultPlaylistId]) => window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.SERIES, f)),
+      switchMap(([[f], defaultPlaylistId]) => window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.SERIES, f)),
       shareReplay(1)
     );
 
-  private _channels$ = combineLatest([this.filter$, this.selectedCategory$])
+  private _channels$ = combineLatest([this.filter$, this.selectedCategory$, this._loadData$])
     .pipe(
       distinctUntilChanged(),
       withLatestFrom(this._system.defaultPlaylistId$),
@@ -79,28 +93,162 @@ export class SeriesComponent implements OnInit, OnDestroy {
       shareReplay(1)
     );
 
+  public isChannelLocked(channel: IChannel): boolean {
+    return !!channel.isBlocked
+      && !this.systemConfig.isSessionUnlockedAll
+      && !this._unlockedChannelIds.has(channel.id);
+  }
+
+  public isChannelUnlocked(channel: IChannel): boolean {
+    return !!channel.isBlocked && (this.systemConfig.isSessionUnlockedAll || this._unlockedChannelIds.has(channel.id))
+  }
+
+  // Session-only toggles — no DB changes
+  private _pageSelectOptions = [
+    {
+      name: 'Show all invisible episodes',
+      callback: async (_channel: IChannel | null) => {
+        if (!await this._requirePin()) return;
+        this.systemConfig.isShowingHiddenChannels = true;
+        this.loadData();
+      }
+    },
+    {
+      name: 'Hide all invisible episodes',
+      callback: (_channel: IChannel | null) => {
+        this.systemConfig.isShowingHiddenChannels = false;
+        this.loadData();
+      }
+    },
+    {
+      name: 'Unlock all locked episodes',
+      callback: async (_channel: IChannel | null) => {
+        if (!await this._requirePin()) return;
+        this.systemConfig.isSessionUnlockedAll = true;
+        this._cdr.markForCheck();
+      }
+    },
+  ];
+
+  // Category-level DB operations
+  private _categoryStartOptions = [
+    {
+      name: 'Lock all',
+      callback: async (_channel: IChannel | null) => {
+        const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+        const categories = await firstValueFrom(this.filteredCategories$);
+        await window.electronAPI.blockCategory(playlistId, MediaTypeEnum.SERIES, categories[this.activeCategoryIndex].name, true);
+        this.loadData();
+      }
+    },
+    {
+      name: 'Unlock all',
+      callback: async (_channel: IChannel | null) => {
+        if (!await this._requirePin()) return;
+        const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+        await window.electronAPI.blockCategory(playlistId, MediaTypeEnum.SERIES, this.selectedCategory$.value!, false);
+        this.loadData();
+      }
+    },
+    {
+      name: 'Make all invisible',
+      callback: async (_channel: IChannel | null) => {
+        const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+        await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.SERIES, this.selectedCategory$.value!, true);
+        this.loadData();
+      }
+    },
+    {
+      name: 'Make all visible',
+      callback: async (_channel: IChannel | null) => {
+        if (!await this._requirePin()) return;
+        const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+        await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.SERIES, this.selectedCategory$.value!, false);
+        this.loadData();
+      }
+    },
+  ];
+
+  // Per-episode DB operations
+  private _channelStartOptions = [
+    {
+      name: 'Lock',
+      callback: (channel: IChannel | null) => { this._blockChannel(channel!, true); }
+    },
+    {
+      name: 'Unlock',
+      callback: async (channel: IChannel | null) => {
+        if (!await this._requirePin()) return;
+        this._blockChannel(channel!, false);
+      }
+    },
+    {
+      name: 'Make invisible',
+      callback: (channel: IChannel | null) => { this._hideChannel(channel!, true); }
+    },
+    {
+      name: 'Make visible',
+      callback: async (channel: IChannel | null) => {
+        if (!await this._requirePin()) return;
+        this._hideChannel(channel!, false);
+      }
+    },
+  ];
+
+  private async _requirePin(): Promise<boolean> {
+    this._canInput$.next(false);
+    const dialogRef = this._dialog.open(PinDialog, { width: '280px' });
+    const result = await firstValueFrom(dialogRef.afterClosed());
+    this._canInput$.next(true);
+    return result === true;
+  }
+
+  private async _blockChannel(channel: IChannel, isBlocked: boolean) {
+    await window.electronAPI.blockChannel(channel.id, isBlocked);
+    this.loadData();
+  }
+
+  private async _hideChannel(channel: IChannel, isHidden: boolean) {
+    await window.electronAPI.hideChannel(channel.id, isHidden);
+    this.loadData();
+  }
+
+  private loadData() {
+    this._loadData$.next();
+  }
+
   ngOnInit() {
+    this.loadData();
+
+    this.filteredCategories$
+      .pipe(takeUntil(this._destroy$))
+      .subscribe(cats => this._latestCategories = cats);
+
+    this.series$
+      .pipe(takeUntil(this._destroy$))
+      .subscribe(series => this._latestSeries = series);
+
     this._gamepad.buttonPressed$
       .pipe(
         withLatestFrom(this.isShowingSearchBar$, this.isShowingPlayer$),
         filter(([_, isShowingSearchBar, isShowingPlayer]) => !isShowingSearchBar && !isShowingPlayer),
         takeUntil(this._destroy$)
       )
-      .subscribe(async ([button]) => {
-        if (button === null) return;
+      .subscribe(([button]) => {
+        if (!this._canInput$.value || button === null) return;
 
-        const categories = await firstValueFrom(this.filteredCategories$);
-        const series = await firstValueFrom(this.series$);
-        const selectedCategory = await firstValueFrom(this.selectedCategory$);
+        const categories = this._latestCategories;
+        const series = this._latestSeries;
 
         switch (button) {
           case 'tertiary':
             this.isShowingSearchBar$.next(true);
-          break;
+            break;
+
           case 'left': {
             switch (this.activeSection) {
               case 'category':
-              break;
+                break;
               case 'series':
                 this.activeSection = 'category';
                 break;
@@ -108,19 +256,20 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 if (this.activeEpisodeIndex > 0) {
                   this.activeEpisodeIndex -= 1;
                 } else {
-                  this.activeEpisodeIndex = ((this.selectedSeason?.episodes || []).length - 1);
+                  this.activeEpisodeIndex = (this.selectedSeason?.episodes || []).length - 1;
                 }
                 this.scrollEpisodesIntoView();
                 break;
               case 'vod':
                 break;
             }
+            break;
           }
-          break;
-          case 'right':
+
+          case 'right': {
             switch (this.activeSection) {
               case 'category':
-                if (!!selectedCategory && !!series?.length) {
+                if (!!this.selectedCategory$.value && !!series?.length) {
                   this.activeSection = 'series';
                 }
                 break;
@@ -130,112 +279,94 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 }
                 break;
               case 'episodes':
-                if (this.activeEpisodeIndex < ((this.selectedSeason?.episodes || []).length - 1)) {
+                if (this.activeEpisodeIndex < (this.selectedSeason?.episodes || []).length - 1) {
                   this.activeEpisodeIndex += 1;
                 } else {
                   this.activeEpisodeIndex = 0;
                 }
                 this.scrollEpisodesIntoView();
-              break;
+                break;
               case 'vod':
-              break;
+                break;
             }
-          break;
+            break;
+          }
+
           case 'down': {
             switch (this.activeSection) {
               case 'category':
-                if (this.activeCategoryIndex < (categories.length - 1)) {
-                  this.activeCategoryIndex += 1;
-                } else {
-                  this.activeCategoryIndex = 0;
-                }
+                this.activeCategoryIndex = this.activeCategoryIndex < categories.length - 1
+                  ? this.activeCategoryIndex + 1 : 0;
                 this.scrollCategoryIntoView();
                 break;
               case 'series':
-                if (this.activeSeriesIndex < ((series || []).length - 1)) {
-                  this.activeSeriesIndex += 1;
-                } else {
-                  this.activeSeriesIndex = 0;
-                }
+                this.activeSeriesIndex = this.activeSeriesIndex < (series || []).length - 1
+                  ? this.activeSeriesIndex + 1 : 0;
                 this.scrollSeriesIntoView();
                 break;
-              case 'episodes': {
-                if (this.activeSeasonIndex < ((this.selectedSeries?.seasons || []).length - 1)) {
-                  this.activeSeasonIndex += 1;
-                } else {
-                  this.activeSeasonIndex = 0;
-                }
-                const selectedSeasonFromIndex = this.selectedSeries!.seasons[this.activeSeasonIndex];
-                this.selectSeason(selectedSeasonFromIndex);
+              case 'episodes':
+                this.activeSeasonIndex = this.activeSeasonIndex < (this.selectedSeries?.seasons || []).length - 1
+                  ? this.activeSeasonIndex + 1 : 0;
+                this.selectSeason(this.selectedSeries!.seasons[this.activeSeasonIndex]);
                 this.scrollSeasonsIntoView();
-              }
-              break;
+                break;
               case 'vod':
                 this.activeSection = 'episodes';
                 break;
             }
+            break;
           }
-          break;
+
           case 'up': {
             switch (this.activeSection) {
               case 'category':
-                if (this.activeCategoryIndex > 0) {
-                  this.activeCategoryIndex -= 1;
-                } else {
-                  this.activeCategoryIndex = categories.length - 1;
-                }
+                this.activeCategoryIndex = this.activeCategoryIndex > 0
+                  ? this.activeCategoryIndex - 1 : categories.length - 1;
                 this.scrollCategoryIntoView();
                 break;
               case 'series':
-                if (this.activeSeriesIndex > 0) {
-                  this.activeSeriesIndex -= 1;
-                } else {
-                  this.activeSeriesIndex = (series || []).length - 1;
-                }
+                this.activeSeriesIndex = this.activeSeriesIndex > 0
+                  ? this.activeSeriesIndex - 1 : (series || []).length - 1;
                 this.scrollSeriesIntoView();
                 break;
-              case 'episodes': {
-                if (this.activeSeasonIndex > 0) {
-                  this.activeSeasonIndex -= 1;
-                } else {
-                  this.activeSeasonIndex = ((this.selectedSeries?.seasons || []).length - 1);
-                }
-                const selectedSeasonFromIndex = this.selectedSeries!.seasons[this.activeSeasonIndex];
-                this.selectSeason(selectedSeasonFromIndex);
+              case 'episodes':
+                this.activeSeasonIndex = this.activeSeasonIndex > 0
+                  ? this.activeSeasonIndex - 1 : (this.selectedSeries?.seasons || []).length - 1;
+                this.selectSeason(this.selectedSeries!.seasons[this.activeSeasonIndex]);
                 this.scrollSeasonsIntoView();
-              }
-              break;
+                break;
               case 'vod':
                 break;
             }
+            break;
           }
-          break;
+
           case 'confirm': {
             switch (this.activeSection) {
               case 'category':
-                const categories = await firstValueFrom(this.filteredCategories$);
                 this.selectCategory(categories[this.activeCategoryIndex]);
-              break;
+                break;
               case 'series':
-                const selectedSeriesFromIndex = series[this.activeSeriesIndex];
-                this.selectSeries(selectedSeriesFromIndex!);
+                this.selectSeries(series[this.activeSeriesIndex]);
                 break;
-              case 'episodes':
-                const selectedEpisodeFromIndex = this.selectedSeason!.episodes[this.activeEpisodeIndex];
-                this.selectChannel(selectedEpisodeFromIndex);
+              case 'episodes': {
+                const episode = this.selectedSeason!.episodes[this.activeEpisodeIndex];
+                this.selectChannel(episode);
                 break;
+              }
               case 'vod':
                 this.currentPlayerTime$.next(this._currentTimeMap[this.getSelectedChannelId()] || 0);
                 this.isShowingPlayer$.next(true);
                 break;
             }
+            break;
           }
-          break;
+
           case 'cancel': {
             switch (this.activeSection) {
               case 'category':
                 this.goHome();
-              break;
+                break;
               case 'series':
                 this.activeSection = 'category';
                 break;
@@ -247,12 +378,59 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 this.selectedChannel = null;
                 break;
             }
+            break;
           }
-          break;
+
+          case 'start': {
+            const episode = this.activeSection === 'episodes'
+              ? this.selectedSeason?.episodes[this.activeEpisodeIndex] ?? null
+              : this.activeSection === 'vod' ? this.selectedChannel : null;
+            this.showMultiChoiceDialog(this.selectedCategory$.value ?? '', episode);
+            break;
+          }
+
+          case 'select':
+            this.showMultiChoiceDialog('global actions', null, true);
+            break;
         }
 
         this._cdr.markForCheck();
       });
+  }
+
+  performEpisodeRightClick(episode: IChannel) {
+    return this.showMultiChoiceDialog(episode.group, episode, false);
+  }
+
+  async performCategoryRightClick(categoryIndex: number) {
+    this.activeSection = 'category';
+    this.activeCategoryIndex = categoryIndex;
+    return this.showMultiChoiceDialog(this._latestCategories[categoryIndex]?.name ?? '', null, false);
+  }
+
+  async showMultiChoiceDialog(categoryName: string, channel: IChannel | null = null, isGlobalOptions: boolean = false) {
+    this._canInput$.next(false);
+    let options = (this.activeSection === 'episodes' || this.activeSection === 'vod')
+      ? this._channelStartOptions
+      : this._categoryStartOptions;
+    if (isGlobalOptions) {
+      options = this._pageSelectOptions;
+    }
+
+    const dialogRef = this._dialog.open(MultiChoiceDialog, {
+      width: '400px',
+      data: {
+        categoryName,
+        channel,
+        options
+      }
+    });
+
+    const result = await firstValueFrom(dialogRef.afterClosed());
+    this._canInput$.next(true);
+    if (result === null) return;
+
+    await Promise.resolve(options[result].callback(channel));
   }
 
   async updateFilter(newFilter: string | Event) {
@@ -265,7 +443,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.isShowingSearchBar$.next(false);
   }
 
-  selectCategory(category: SeriesCategory, index? : number) {
+  selectCategory(category: SeriesCategory, index?: number) {
     if (index !== undefined) this.activeCategoryIndex = index;
     this.selectedCategory$.next(category.name);
     this.activeSeriesIndex = 0;
@@ -297,10 +475,17 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.scrollEpisodesIntoView();
   }
 
-  selectChannel(episode: IChannel, index?: number) {
+  async selectChannel(episode: IChannel, index?: number) {
     if (index !== undefined) this.activeEpisodeIndex = index;
+
+    if (this.isChannelLocked(episode)) {
+      if (!await this._requirePin()) return;
+      this._unlockedChannelIds.add(episode.id);
+    }
+
     this.selectedChannel = episode;
     this.activeSection = 'vod';
+    this._cdr.markForCheck();
   }
 
   goHome() {
@@ -352,23 +537,20 @@ export class SeriesComponent implements OnInit, OnDestroy {
     el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }
 
-  private setSeasonsFromSeries(channels: IChannel[]) : ISeriesShow[] {
+  private setSeasonsFromSeries(channels: IChannel[]): ISeriesShow[] {
+    const visible = channels.filter(c => !c.isHidden || this.systemConfig.isShowingHiddenChannels);
     const seriesList: ISeriesShow[] = [];
 
-    channels.forEach(c => {
+    visible.forEach(c => {
       let series = seriesList?.find(s => s.name === c.show);
 
-      // if there is series but without logo and current line has logo, change to current one
       if (!!series && series.logo.length === 0 && c.logo!.length > 0) {
         series.logo = c.logo!;
-      }
-      // 🔎 find or create series
-      else if (!series) {
+      } else if (!series) {
         series = { name: c.show!, seasons: [], logo: c.logo! };
         seriesList.push(series);
       }
 
-      // 🔎 find or create season
       let seasonObj = series.seasons.find(s => s.season === c.season);
       if (!seasonObj) {
         seasonObj = { season: c.season!, episodes: [] };
@@ -380,7 +562,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
     });
 
     return seriesList;
-  };
+  }
 
   ngOnDestroy(): void {
     this._destroy$.next();

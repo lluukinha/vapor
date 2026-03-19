@@ -20,6 +20,7 @@
                   'bg-white/20': activeCategoryIndex === $index && activeSection === 'category',
                 }"
                 (click)="selectCategory(cat, $index)"
+                (auxclick)="performCategoryRightClick($index)"
               >
                 {{ cat.name }} ({{ cat.quantity }})
               </div>
@@ -162,9 +163,12 @@
                         [ngClass]="{
                           'font-semibold': selectedChannel?.name === episode.name,
                           'text-white/60': selectedChannel?.name !== episode.name,
-                          'bg-gray-700': activeEpisodeIndex === $index
+                          'bg-gray-700': activeEpisodeIndex === $index,
+                          'opacity-50': episode.isHidden && systemConfig.isShowingHiddenChannels,
+                          'line-through': episode.isHidden && systemConfig.isShowingHiddenChannels
                         }"
                         (click)="selectChannel(episode, $index)"
+                        (auxclick)="performEpisodeRightClick(episode)"
                       >
                         <div class="flex items-center w-80 border-gray-700 h-full justify-between px-4">
                           <div class="p-2 flex flex-col justify-center items-center w-full h-full gap-4">
@@ -173,9 +177,19 @@
                               class="w-56 h-32 object-cover rounded"
                               (error)="episode.logo = notFoundImage"
                             />
-                            <span class="py-2">
-                              T{{ season.season }} - Episódio {{ episode.episode }}
-                            </span>
+                            <div class="flex items-center gap-2 py-2">
+                              @if (isChannelLocked(episode)) {
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 text-yellow-400 shrink-0">
+                                  <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                                </svg>
+                              }
+                              @if (isChannelUnlocked(episode)) {
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 text-yellow-400 shrink-0">
+                                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 1 1 9 0v3.75M3.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H3.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                                </svg>
+                              }
+                              <span>T{{ season.season }} - Episódio {{ episode.episode }}</span>
+                            </div>
                           </div>
                         </div>
                       </div>

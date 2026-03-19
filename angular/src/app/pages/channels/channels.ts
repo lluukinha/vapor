@@ -48,6 +48,10 @@ export class ChannelsComponent implements OnInit, OnDestroy {
       && !this._unlockedChannelIds.has(channel.id);
   }
 
+  public isChannelUnlocked(channel: IChannel): boolean {
+    return !!channel.isBlocked && (this.systemConfig.isSessionUnlockedAll || this._unlockedChannelIds.has(channel.id))
+  }
+
   public liveCategories$: Observable<Array<{ name: string, quantity: number }>> = combineLatest([this._system.defaultPlaylistId$, this._loadData$])
     .pipe(
       switchMap(([defaultPlaylistId]) => window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.LIVE)),
