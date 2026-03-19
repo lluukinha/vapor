@@ -70,6 +70,10 @@ ipcMain.handle('remove-session', async () => {
   return true;
 });
 
+ipcMain.handle('update-settings', (_, name: string, pin: string) => {
+  return db.prepare(`UPDATE settings SET name = @name, pin = @pin`).run({ name, pin });
+});
+
 ipcMain.handle('set-default-playlist', (_, playlistId: number) => {
   return db.prepare(`UPDATE settings SET defaultPlaylistId = @playlistId`).run({ playlistId });
 });

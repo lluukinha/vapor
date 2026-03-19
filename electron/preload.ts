@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   killProcess: () => ipcRenderer.invoke('kill-process'),
 
   /* DB RELATED */
+  updateSettings: (name: string, pin: string) => ipcRenderer.invoke('update-settings', name, pin),
   setDefaultPlaylist: (playlistId: number) => ipcRenderer.invoke('set-default-playlist', playlistId),
   getPlaylists: () => ipcRenderer.invoke('get-playlists'),
   getSettings: () => ipcRenderer.invoke('get-settings'),

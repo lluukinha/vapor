@@ -68,6 +68,7 @@ export class HomeComponent implements OnDestroy {
         }
 
         sections.push({ name: "Playlists", id: "playlists", method: () => { this.goToPlaylists() } });
+        sections.push({ name: "Settings", id: "settings", method: () => { this.goToSettings() } });
         sections.push({ name: "Exit", id: 'exit', method: () => { this.quit() } });
 
         return sections;
@@ -125,6 +126,10 @@ export class HomeComponent implements OnDestroy {
 
   goToPlaylists() {
     this._router.navigateByUrl('/playlists');
+  }
+
+  goToSettings() {
+    this._router.navigateByUrl('/settings');
   }
 
   logout() {

@@ -1,5 +1,5 @@
 import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
-import { firstValueFrom, Observable, shareReplay, Subject, switchMap, takeUntil } from 'rxjs';
+import { combineLatest, firstValueFrom, map, Observable, shareReplay, Subject, switchMap, takeUntil } from 'rxjs';
 import { MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -31,7 +31,9 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
     );
 
   public systemName$ = this._system.systemName$;
-  public playlists$ = this._system.playlists$;
+  public viewData$ = combineLatest([this._system.playlists$, this._system.defaultPlaylistId$]).pipe(
+    map(([playlists, defaultId]) => ({ playlists, defaultId }))
+  );
 
   ngOnInit() {
     this._gamepad.buttonPressed$

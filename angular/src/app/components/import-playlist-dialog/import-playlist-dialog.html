@@ -67,7 +67,19 @@
   }
 </div>
 
-<div class="p-3 flex justify-end gap-4" mat-dialog-actions>
-  <button mat-button mat-dialog-close="cancel" (click)="closeDialog()" [disabled]="isLoading">Cancel</button>
-  <button mat-button color="primary" (click)="import()" [disabled]="isLoading">Import</button>
+<div class="p-3 flex justify-end gap-3" mat-dialog-actions>
+  <button
+    (click)="closeDialog()"
+    [disabled]="isLoading"
+    class="px-4 py-2 rounded border border-gray-500 text-gray-300 hover:border-white hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+  >
+    Cancel
+  </button>
+  <button
+    (click)="import()"
+    [disabled]="isLoading"
+    class="px-4 py-2 rounded bg-yellow-500 text-black font-semibold hover:bg-yellow-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+  >
+    Import
+  </button>
 </div>

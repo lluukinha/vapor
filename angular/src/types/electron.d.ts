@@ -14,6 +14,7 @@ declare global {
       savePlaylist(playlistInfo: any, data: any): any;
 
       /* DB RELATED */
+      updateSettings(name: string, pin: string): any;
       setDefaultPlaylist(playlistId: number): any;
       getPlaylists(): any[];
       getSettings(): any;

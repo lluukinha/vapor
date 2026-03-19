@@ -128,4 +128,9 @@ export class SystemService {
     this.loadPlaylists();
     this.loadSettings();
   }
+
+  async updateSettings(name: string, pin: string) {
+    await window.electronAPI.updateSettings(name, pin);
+    this.loadSettings();
+  }
 }

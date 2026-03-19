@@ -1,0 +1,52 @@
+<div class="flex h-full flex-col w-full p-8 gap-8">
+
+  <div class="flex w-full items-center justify-between">
+    <button
+      (click)="goHome()"
+      class="text-gray-400 hover:text-white transition-colors flex items-center gap-2"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+      </svg>
+      Back
+    </button>
+    <span class="text-4xl font-semibold">Settings</span>
+    <div class="text-yellow-400 text-lg">{{ systemName$ | async }}</div>
+  </div>
+
+  <div class="flex flex-col items-center justify-center flex-1">
+    <div class="flex flex-col gap-6 w-full max-w-sm">
+
+      <div class="flex flex-col gap-2">
+        <label class="text-gray-400 text-sm uppercase tracking-wider">App Name</label>
+        <input
+          type="text"
+          [(ngModel)]="name"
+          placeholder="My TV"
+          class="bg-slate-800 border border-gray-600 rounded px-4 py-3 text-white text-lg focus:outline-none focus:border-yellow-400 transition-colors"
+        />
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <label class="text-gray-400 text-sm uppercase tracking-wider">PIN</label>
+        <input
+          type="password"
+          [(ngModel)]="pin"
+          placeholder="0000"
+          maxlength="10"
+          class="bg-slate-800 border border-gray-600 rounded px-4 py-3 text-white text-lg focus:outline-none focus:border-yellow-400 transition-colors"
+        />
+      </div>
+
+      <button
+        (click)="save()"
+        [disabled]="isSaving || !name.trim()"
+        class="bg-yellow-500 text-black font-bold py-3 rounded hover:bg-yellow-400 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-lg mt-2"
+      >
+        @if (saved) { Saved! } @else if (isSaving) { Saving... } @else { Save }
+      </button>
+
+    </div>
+  </div>
+
+</div>
