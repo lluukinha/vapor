@@ -65,6 +65,10 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
     this._router.navigateByUrl('/home');
   }
 
+  goToSettings() {
+    this._router.navigateByUrl('/settings');
+  }
+
   async importPlaylist() {
     console.log('opening');
     const ref = this._dialog.open(ImportPlaylistDialog, {

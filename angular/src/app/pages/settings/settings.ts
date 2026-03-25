@@ -98,6 +98,10 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this._router.navigateByUrl('/home');
   }
 
+  goToPlaylists() {
+    this._router.navigateByUrl('/playlists');
+  }
+
   ngOnDestroy() {
     this._destroy$.next();
     this._destroy$.complete();
