@@ -1,15 +1,17 @@
 import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { firstValueFrom, Subject, takeUntil } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { GamepadService } from '../../services/gamepad.service';
 import { SystemService } from '../../services/system.service';
+import { DialogService } from '../../services/dialog.service';
+
+type NavItem = 'name' | 'pin' | 'playlists' | 'removeBg' | 'openFolder';
 
 @Component({
   standalone: true,
   selector: 'app-settings',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule],
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
 })
@@ -20,16 +22,22 @@ export class SettingsComponent implements OnInit, OnDestroy {
   private _gamepad = inject(GamepadService);
   private _system = inject(SystemService);
   private _cdr = inject(ChangeDetectorRef);
+  private _dialogService = inject(DialogService);
 
   private readonly _destroy$ = new Subject<void>();
+  private readonly _canInput$ = new BehaviorSubject<boolean>(true);
+  private _navItems: NavItem[] = ['name', 'pin', 'playlists'];
 
+  public activeSettingIndex = 0;
   public systemName$ = this._system.systemName$;
   public backgroundFile$ = this._system.backgroundFile$;
   public name = '';
   public pin = '';
-  public isSaving = false;
-  public saved = false;
   public isUploadingBg = false;
+
+  isActiveItem(id: NavItem): boolean {
+    return this._navItems[this.activeSettingIndex] === id;
+  }
 
   async ngOnInit() {
     const settings = await firstValueFrom(this._system.settings$);
@@ -40,32 +48,63 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
       .subscribe(button => {
+        if (!this._canInput$.value) return;
         switch (button) {
           case 'cancel':
             this.goHome();
             break;
+          case 'up':
+            if (this.activeSettingIndex > 0) {
+              this.activeSettingIndex--;
+              this._cdr.markForCheck();
+            }
+            break;
+          case 'down':
+            if (this.activeSettingIndex < this._navItems.length - 1) {
+              this.activeSettingIndex++;
+              this._cdr.markForCheck();
+            }
+            break;
           case 'confirm':
-            this.save();
+            this._activate();
             break;
         }
       });
   }
 
-  async save() {
-    if (this.isSaving || !this.name.trim()) return;
-    this.isSaving = true;
+  private _activate() {
+    switch (this._navItems[this.activeSettingIndex]) {
+      case 'name':       this.editName(); break;
+      case 'pin':        this.editPin(); break;
+      case 'playlists':  this.goToPlaylists(); break;
+      case 'removeBg':   this.removeBg(); break;
+      case 'openFolder': this.openFolder(); break;
+    }
+  }
+
+  async editName() {
+    this._canInput$.next(false);
+    const result = await this._dialogService.openSearch(this.name);
+    this._canInput$.next(true);
+    if (typeof result !== 'string') return;
+    this.name = result.trim();
+    await this._system.updateSettings(this.name, this.pin);
     this._cdr.markForCheck();
+  }
 
-    await this._system.updateSettings(this.name.trim(), this.pin);
-
-    this.isSaving = false;
-    this.saved = true;
+  async editPin() {
+    this._canInput$.next(false);
+    const verified = await this._dialogService.openPin();
+    if (!verified) {
+      this._canInput$.next(true);
+      return;
+    }
+    const newPin = await this._dialogService.openPinEntry();
+    this._canInput$.next(true);
+    if (newPin === null) return;
+    this.pin = newPin;
+    await this._system.updateSettings(this.name, this.pin);
     this._cdr.markForCheck();
-
-    setTimeout(() => {
-      this.saved = false;
-      this._cdr.markForCheck();
-    }, 2000);
   }
 
   async onBgFileSelected(event: Event) {

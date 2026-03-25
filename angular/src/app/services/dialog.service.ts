@@ -21,6 +21,12 @@ export class DialogService {
     return result === true;
   }
 
+  async openPinEntry(): Promise<string | null> {
+    const ref = this._dialog.open(PinDialog, { width: '280px', data: { mode: 'enter' } });
+    const result = await firstValueFrom(ref.afterClosed());
+    return typeof result === 'string' ? result : null;
+  }
+
   async openSearch(filter: string = ''): Promise<string | null> {
     const ref = this._dialog.open(SearchDialog, {
       data: { filter },

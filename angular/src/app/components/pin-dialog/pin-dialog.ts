@@ -1,6 +1,6 @@
-import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, AfterViewInit, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, inject, Inject, OnDestroy, AfterViewInit, Optional, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { GamepadService } from '../../services/gamepad.service';
 import { SystemService } from '../../services/system.service';
@@ -23,11 +23,16 @@ export class PinDialog implements AfterViewInit, OnDestroy {
   public error = false;
   public readonly dots = [0, 1, 2, 3];
 
+  get isEnterMode() { return this._data?.mode === 'enter'; }
+
   // 3×4 grid: rows 0-2 are digits 1-9, row 3 is [⌫, 0, ✓]
   public readonly keypad = ['1','2','3','4','5','6','7','8','9','⌫','0','✓'];
   public activeKeyIndex = 0;
 
-  constructor(public dialogRef: MatDialogRef<PinDialog>) {
+  constructor(
+    public dialogRef: MatDialogRef<PinDialog>,
+    @Optional() @Inject(MAT_DIALOG_DATA) private _data: { mode?: 'verify' | 'enter' } | null,
+  ) {
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
       .subscribe(button => {
@@ -62,12 +67,16 @@ export class PinDialog implements AfterViewInit, OnDestroy {
       this.pin = this.pin.slice(0, -1);
       this.error = false;
     } else if (key === '✓') {
-      if (this.pin.length > 0) this.verify();
+      if (this.pin.length > 0) {
+        this.isEnterMode ? this.dialogRef.close(this.pin) : this.verify();
+      }
     } else {
       if (this.pin.length < 4) {
         this.pin += key;
         this.error = false;
-        if (this.pin.length === 4) this.verify();
+        if (this.pin.length === 4) {
+          this.isEnterMode ? this.dialogRef.close(this.pin) : this.verify();
+        }
       }
     }
     this._cdr.markForCheck();
