@@ -37,12 +37,13 @@ export class PinDialog implements AfterViewInit, OnDestroy {
       .pipe(takeUntil(this._destroy$))
       .subscribe(button => {
         switch (button) {
-          case 'up':      this._moveKey(0, -1); break;
-          case 'down':    this._moveKey(0,  1); break;
-          case 'left':    this._moveKey(-1, 0); break;
-          case 'right':   this._moveKey( 1, 0); break;
-          case 'confirm': this.pressKey(this.keypad[this.activeKeyIndex]); break;
-          case 'cancel':  this.cancel(); break;
+          case 'up':        this._moveKey(0, -1); break;
+          case 'down':      this._moveKey(0,  1); break;
+          case 'left':      this._moveKey(-1, 0); break;
+          case 'right':     this._moveKey( 1, 0); break;
+          case 'confirm':   this.pressKey(this.keypad[this.activeKeyIndex]); break;
+          case 'secondary': this.pressKey('⌫'); break;
+          case 'cancel':    this.cancel(); break;
         }
         this._cdr.markForCheck();
       });

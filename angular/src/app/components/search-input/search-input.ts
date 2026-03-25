@@ -50,6 +50,7 @@ export class SearchDialog implements AfterViewInit, OnDestroy {
             this.activeCol = (this.activeCol + 1) % len;
             break;
           }
+          case 'secondary': this.pressKey('⌫'); break;
           case 'confirm': this.pressKey(this.rows[this.activeRow][this.activeCol]); break;
           case 'cancel':  this.cancel(); break;
           case 'start':   this.submit(); break;
