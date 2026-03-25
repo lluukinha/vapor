@@ -5,6 +5,7 @@ import { IChannel } from '../models/channel.model';
 import { PinDialog } from '../components/pin-dialog/pin-dialog';
 import { SearchDialog } from '../components/search-input/search-input';
 import { MultiChoiceDialog } from '../components/multi-choice-dialog/multi-choice-dialog';
+import { ConfirmDialog } from '../components/confirm-dialog/confirm-dialog';
 
 export interface IDialogOption {
   name: string;
@@ -42,5 +43,14 @@ export class DialogService {
     });
     const result = await firstValueFrom(ref.afterClosed());
     return result === null ? null : result as number;
+  }
+
+  async openConfirm(message: string): Promise<boolean> {
+    const ref = this._dialog.open(ConfirmDialog, {
+      width: '360px',
+      data: { message },
+    });
+    const result = await firstValueFrom(ref.afterClosed());
+    return result === true;
   }
 }

@@ -26,7 +26,11 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   private readonly _destroy$ = new Subject<void>();
   private readonly _canInput$ = new BehaviorSubject<boolean>(true);
-  private _navItems: NavItem[] = ['name', 'pin', 'playlists'];
+  private _hasBgFile = false;
+
+  private get _navItems(): NavItem[] {
+    return ['name', 'pin', 'playlists', ...(this._hasBgFile ? ['removeBg' as NavItem] : []), 'openFolder'];
+  }
 
   public activeSettingIndex = 0;
   public systemName$ = this._system.systemName$;
@@ -44,6 +48,19 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this.name = settings?.name ?? '';
     this.pin = settings?.pin ?? '';
     this._cdr.markForCheck();
+
+    this._system.backgroundFile$
+      .pipe(takeUntil(this._destroy$))
+      .subscribe(file => {
+        const hasBg = !!file;
+        if (hasBg !== this._hasBgFile) {
+          this._hasBgFile = hasBg;
+          if (this.activeSettingIndex >= this._navItems.length) {
+            this.activeSettingIndex = this._navItems.length - 1;
+          }
+          this._cdr.markForCheck();
+        }
+      });
 
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))

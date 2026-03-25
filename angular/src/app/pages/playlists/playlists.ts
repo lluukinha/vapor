@@ -1,12 +1,12 @@
 import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
-import { combineLatest, firstValueFrom, map, Observable, shareReplay, Subject, switchMap, takeUntil } from 'rxjs';
-import { MediaTypeEnum } from '../../models/channel.model';
+import { BehaviorSubject, combineLatest, firstValueFrom, map, Subject, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { GamepadService } from '../../services/gamepad.service';
 import { SystemService } from '../../services/system.service';
 import { MatDialog } from '@angular/material/dialog';
 import { ImportPlaylistDialog } from '../../components/import-playlist-dialog/import-playlist-dialog';
+import { DialogService } from '../../services/dialog.service';
 
 @Component({
   standalone: true,
@@ -21,43 +21,73 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
   private _system = inject(SystemService);
   private _cdr = inject(ChangeDetectorRef);
   private _dialog = inject(MatDialog);
+  private _dialogService = inject(DialogService);
 
   private readonly _destroy$ = new Subject<void>();
+  private readonly _canInput$ = new BehaviorSubject<boolean>(true);
+  private _latestPlaylists: any[] = [];
 
-  public liveCategories$: Observable<Array<{ name: string, quantity: number }>> = this._system.defaultPlaylistId$
-    .pipe(
-      switchMap(defaultPlaylistId => window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.LIVE)),
-      shareReplay(1),
-    );
-
+  public activeIndex = 0;
   public systemName$ = this._system.systemName$;
   public viewData$ = combineLatest([this._system.playlists$, this._system.defaultPlaylistId$]).pipe(
     map(([playlists, defaultId]) => ({ playlists, defaultId }))
   );
 
   ngOnInit() {
+    this.viewData$
+      .pipe(takeUntil(this._destroy$))
+      .subscribe(data => {
+        this._latestPlaylists = data.playlists;
+        this._cdr.markForCheck();
+      });
+
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
-      .subscribe(async button => {
-        if (button === null) return;
+      .subscribe(button => {
+        if (!this._canInput$.value || button === null) return;
+
+        const maxIndex = this._latestPlaylists.length; // last item = import card
 
         switch (button) {
-          case 'left':
-          break;
           case 'right':
-          break;
-          case 'down':
-          break;
-          case 'up':
-          break;
+            if (this.activeIndex < maxIndex) {
+              this.activeIndex++;
+              this._cdr.markForCheck();
+            }
+            break;
+          case 'left':
+            if (this.activeIndex > 0) {
+              this.activeIndex--;
+              this._cdr.markForCheck();
+            }
+            break;
+          case 'down': {
+            const next = this.activeIndex + 4;
+            if (next <= maxIndex) {
+              this.activeIndex = next;
+              this._cdr.markForCheck();
+            }
+            break;
+          }
+          case 'up': {
+            const prev = this.activeIndex - 4;
+            if (prev >= 0) {
+              this.activeIndex = prev;
+              this._cdr.markForCheck();
+            }
+            break;
+          }
           case 'confirm':
-          break;
+            if (this.activeIndex === this._latestPlaylists.length) {
+              this.importPlaylist();
+            } else {
+              this.setDefaultPlaylist(this._latestPlaylists[this.activeIndex].id);
+            }
+            break;
           case 'cancel':
             this.goToSettings();
-          break;
+            break;
         }
-
-        this._cdr.markForCheck();
       });
   }
 
@@ -70,17 +100,17 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
   }
 
   async importPlaylist() {
-    console.log('opening');
-    const ref = this._dialog.open(ImportPlaylistDialog, {
-      width: '600px',
-      data: { foo: 'bar' } // opcional
-    });
-
-    const result = await firstValueFrom(ref.afterClosed());
-    console.log('Dialog result:', result);
+    this._canInput$.next(false);
+    const ref = this._dialog.open(ImportPlaylistDialog, { width: '560px', maxWidth: 'none' });
+    await firstValueFrom(ref.afterClosed());
+    this._canInput$.next(true);
   }
 
   async deletePlaylist(playlistId: number) {
+    this._canInput$.next(false);
+    const confirmed = await this._dialogService.openConfirm('Delete this playlist?');
+    this._canInput$.next(true);
+    if (!confirmed) return;
     await this._system.deletePlaylist(playlistId);
   }
 

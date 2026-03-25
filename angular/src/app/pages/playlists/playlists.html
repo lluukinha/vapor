@@ -1,13 +1,12 @@
-
 <div class="flex h-full flex-col w-full p-8 gap-16">
   <div class="flex w-full items-center justify-between">
-      <button (click)="goToSettings()" class="text-gray-400 hover:text-white transition-colors flex items-center gap-2">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
-        </svg>
-        Back
-      </button>
-      <span class="text-4xl font-semibold">Playlists</span>
+    <button (click)="goToSettings()" class="text-gray-400 hover:text-white transition-colors flex items-center gap-2">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+      </svg>
+      Back
+    </button>
+    <span class="text-4xl font-semibold">Playlists</span>
     <div class="text-yellow-400 text-lg cursor-pointer" (click)="goHome()">
       {{ systemName$ | async }}
     </div>
@@ -17,9 +16,10 @@
   <div class="flex flex-wrap">
     @for (playlist of data.playlists; track playlist.id) {
     <div class="w-1/4 p-4">
-      <div class="border rounded p-4 flex flex-col justify-between h-36 transition-colors"
-        [class.border-yellow-400]="playlist.id === data.defaultId"
-        [class.border-gray-600]="playlist.id !== data.defaultId"
+      <div
+        class="border rounded p-4 flex flex-col justify-between h-36 transition-colors"
+        [class.border-yellow-400]="activeIndex === $index"
+        [class.border-gray-600]="activeIndex !== $index"
         [class.bg-slate-700]="playlist.id === data.defaultId"
         [class.bg-slate-800]="playlist.id !== data.defaultId"
       >
@@ -36,14 +36,7 @@
             <span>{{ playlist.seriesCount }} series episodes</span>
           </div>
         </div>
-        <div class="flex justify-end gap-2">
-          <button
-            (click)="setDefaultPlaylist(playlist.id)"
-            [disabled]="playlist.id === data.defaultId"
-            class="text-sm px-3 py-1 rounded border border-gray-500 hover:border-yellow-400 hover:text-yellow-400 transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:border-gray-500 disabled:hover:text-white"
-          >
-            Set default
-          </button>
+        <div class="flex justify-end">
           <button
             (click)="deletePlaylist(playlist.id)"
             class="text-sm px-3 py-1 rounded border border-gray-500 hover:border-red-400 hover:text-red-400 transition-colors"
@@ -54,12 +47,20 @@
       </div>
     </div>
     }
-    <div class="w-1/4 p-4 h-full cursor-pointer" (click)="importPlaylist()">
-      <div class="border border-dashed border-gray-600 rounded hover:border-gray-400 p-4 flex flex-col justify-center items-center h-36 transition-colors text-gray-400 hover:text-white">
+    <div class="w-1/4 p-4 cursor-pointer" (click)="importPlaylist()">
+      <div
+        class="border border-dashed rounded p-4 flex flex-col justify-center items-center h-36 transition-colors"
+        [class.border-yellow-400]="activeIndex === data.playlists.length"
+        [class.text-white]="activeIndex === data.playlists.length"
+        [class.border-gray-600]="activeIndex !== data.playlists.length"
+        [class.text-gray-400]="activeIndex !== data.playlists.length"
+      >
         <span class="text-2xl mb-1">+</span>
         <span class="text-sm uppercase tracking-wider">Import playlist</span>
       </div>
     </div>
   </div>
   }
+
+  <p class="text-xs text-white/20 text-center">← → Navigate · A Set as default · B Back</p>
 </div>

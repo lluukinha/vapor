@@ -1,99 +1,201 @@
+import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, ViewChild } from "@angular/core";
 import { CommonModule } from "@angular/common";
-import { ChangeDetectorRef, Component, inject } from "@angular/core";
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from "@angular/forms";
 import { MatDialogRef } from "@angular/material/dialog";
+import { BehaviorSubject, Subject, takeUntil } from "rxjs";
+import { GamepadService } from "../../services/gamepad.service";
 import { SystemService } from "../../services/system.service";
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { DialogService } from "../../services/dialog.service";
 
-enum LoginTypeEnum {
-  URL,
-  USERNAME,
-  FILE
+enum LoginTypeEnum { URL, USERNAME, FILE }
+
+type FieldId = 'name' | 'url' | 'host' | 'username' | 'password' | 'import';
+
+const TABS = [LoginTypeEnum.USERNAME, LoginTypeEnum.URL, LoginTypeEnum.FILE] as const;
+
+const FIELDS_BY_TAB: Record<LoginTypeEnum, FieldId[]> = {
+  [LoginTypeEnum.USERNAME]: ['name', 'host', 'username', 'password', 'import'],
+  [LoginTypeEnum.URL]:      ['name', 'url', 'import'],
+  [LoginTypeEnum.FILE]:     ['name', 'import'],
 };
 
 @Component({
   standalone: true,
   selector: 'app-import-playlist-dialog',
-  imports: [CommonModule, ReactiveFormsModule, MatProgressSpinnerModule],
+  imports: [CommonModule, MatProgressSpinnerModule],
   templateUrl: './import-playlist-dialog.html',
-  styleUrl: './import-playlist-dialog.scss',
 })
-export class ImportPlaylistDialog {
-  constructor(public dialogRef: MatDialogRef<ImportPlaylistDialog>) { }
+export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
+  @ViewChild('container', { static: true }) containerRef!: ElementRef<HTMLDivElement>;
 
-  private _system = inject(SystemService);
-  private _cdr = inject(ChangeDetectorRef);
+  private readonly _gamepad = inject(GamepadService);
+  private readonly _system = inject(SystemService);
+  private readonly _cdr = inject(ChangeDetectorRef);
+  private readonly _dialogService = inject(DialogService);
+  private readonly _destroy$ = new Subject<void>();
+  private readonly _canInput$ = new BehaviorSubject<boolean>(true);
 
   public loginType = LoginTypeEnum.USERNAME;
   public loginTypeEnum = LoginTypeEnum;
   public isLoading = false;
-  public outputMessage = "";
+  public outputMessage = '';
+  public activeFieldIndex = 0;
 
-  private type = 'm3u_plus';
-  private output = 'ts';
+  public values: Record<'name' | 'url' | 'host' | 'username' | 'password', string> = {
+    name: '', url: '', host: '', username: '', password: '',
+  };
+
+  private readonly _type = 'm3u_plus';
+  private readonly _output = 'ts';
   private _selectedFile: File | null = null;
+  public selectedFileName = '';
 
-  public form = new FormGroup({
-    name:     new FormControl('', Validators.required),
-    url:      new FormControl(''),
-    host:     new FormControl(''),
-    username: new FormControl(''),
-    password: new FormControl(''),
-  });
+  constructor(public dialogRef: MatDialogRef<ImportPlaylistDialog>) {
+    this._gamepad.buttonPressed$
+      .pipe(takeUntil(this._destroy$))
+      .subscribe(button => {
+        if (!this._canInput$.value) return;
 
-  get isFormValid(): boolean {
-    const { name, url, host, username, password } = this.form.controls;
-    if (!name.value?.trim()) return false;
+        const items = FIELDS_BY_TAB[this.loginType];
 
-    switch (this.loginType) {
-      case LoginTypeEnum.URL:
-        return !!url.value?.trim();
-      case LoginTypeEnum.USERNAME:
-        return !!host.value?.trim() && !!username.value?.trim() && !!password.value?.trim();
-      case LoginTypeEnum.FILE:
-        return !!this._selectedFile;
+        switch (button) {
+          case 'up':
+            if (this.activeFieldIndex > 0) {
+              this.activeFieldIndex--;
+              this._cdr.markForCheck();
+            }
+            break;
+          case 'down':
+            if (this.activeFieldIndex < items.length - 1) {
+              this.activeFieldIndex++;
+              this._cdr.markForCheck();
+            }
+            break;
+          case 'left': {
+            const idx = TABS.indexOf(this.loginType);
+            if (idx > 0) {
+              this.loginType = TABS[idx - 1];
+              this.activeFieldIndex = 0;
+              this._cdr.markForCheck();
+            }
+            break;
+          }
+          case 'right': {
+            const idx = TABS.indexOf(this.loginType);
+            if (idx < TABS.length - 1) {
+              this.loginType = TABS[idx + 1];
+              this.activeFieldIndex = 0;
+              this._cdr.markForCheck();
+            }
+            break;
+          }
+          case 'confirm':
+            this._activate();
+            break;
+          case 'start':
+            this.import();
+            break;
+          case 'cancel':
+            this.closeDialog();
+            break;
+        }
+      });
+  }
+
+  ngAfterViewInit() {
+    this.containerRef.nativeElement.focus();
+  }
+
+  isActiveField(id: FieldId): boolean {
+    return FIELDS_BY_TAB[this.loginType][this.activeFieldIndex] === id;
+  }
+
+  private _activate() {
+    const field = FIELDS_BY_TAB[this.loginType][this.activeFieldIndex];
+    if (field === 'import') {
+      this.import();
+    } else {
+      this._editField(field);
+    }
+  }
+
+  async _editField(field: 'name' | 'url' | 'host' | 'username' | 'password') {
+    this._canInput$.next(false);
+    const result = await this._dialogService.openSearch(this.values[field]);
+    this._canInput$.next(true);
+    if (typeof result === 'string') {
+      this.values[field] = result;
+      this._cdr.markForCheck();
+    }
+  }
+
+  switchTab(tab: LoginTypeEnum) {
+    this.loginType = tab;
+    this.activeFieldIndex = 0;
+  }
+
+  onKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      this.closeDialog();
+    } else if (event.key === 'Enter') {
+      event.stopPropagation();
+      this.import();
     }
   }
 
   onFileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
     this._selectedFile = input.files?.[0] ?? null;
+    this.selectedFileName = this._selectedFile?.name ?? '';
     this._cdr.markForCheck();
   }
 
+  get isFormValid(): boolean {
+    const { name, url, host, username, password } = this.values;
+    if (!name.trim()) return false;
+    switch (this.loginType) {
+      case LoginTypeEnum.URL:      return !!url.trim();
+      case LoginTypeEnum.USERNAME: return !!host.trim() && !!username.trim() && !!password.trim();
+      case LoginTypeEnum.FILE:     return !!this._selectedFile;
+    }
+  }
+
   async import() {
-    if (!this.isFormValid) return;
+    if (!this.isFormValid || this.isLoading) return;
+    this._canInput$.next(false);
     this.isLoading = true;
+    this.outputMessage = '';
+    this._cdr.markForCheck();
 
-    const { name, url, host, username, password } = this.form.value;
-
+    const { name, url, host, username, password } = this.values;
     const realUrl = this.loginType === LoginTypeEnum.URL
-      ? url!
-      : `${host}/get.php?username=${username}&password=${password}&type=${this.type}&output=${this.output}`;
+      ? url
+      : `${host}/get.php?username=${username}&password=${password}&type=${this._type}&output=${this._output}`;
 
-    const playlistInfo = {
-      name: name!,
-      url: realUrl,
-      host: host!,
-      login: username!,
-      password: password!,
-      isFile: this.loginType === LoginTypeEnum.FILE
-    };
+    const importResponse = await this._system.importPlaylist(
+      { name, url: realUrl, host, login: username, password, isFile: this.loginType === LoginTypeEnum.FILE },
+      this._selectedFile ? await this._selectedFile.text() : null
+    );
 
-    const importResponse = await this._system.importPlaylist(playlistInfo, this._selectedFile ? await this._selectedFile.text() : null);
     this.isLoading = false;
+    this._canInput$.next(true);
 
-    if (importResponse === null) {
+    if (!importResponse) {
       this.outputMessage = 'Error importing playlist. Try again.';
       this._cdr.markForCheck();
+      return;
     }
 
-    if (importResponse) {
-      this.closeDialog();
-    }
+    this.closeDialog();
   }
 
   closeDialog() {
     this.dialogRef.close(null);
+  }
+
+  ngOnDestroy() {
+    this._destroy$.next();
+    this._destroy$.complete();
   }
 }

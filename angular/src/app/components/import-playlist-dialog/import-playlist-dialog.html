@@ -1,85 +1,165 @@
-<div class="flex w-full justify-center text-2xl p-2 border-b border-slate-700" mat-dialog-title>
-  Import new playlist
-</div>
+<div
+  #container
+  tabindex="0"
+  class="outline-none flex flex-col bg-slate-900 text-white select-none"
+  (keydown)="onKeyDown($event)"
+>
 
-<div class="flex flex-col justify-around h-full items-center p-4 border-b border-slate-700 gap-4" mat-dialog-content>
-  @if (outputMessage.length) {
-    <div class="flex justify-center text-yellow-900" >
-      {{ outputMessage }}
-    </div>
-  }
+  <!-- Header -->
+  <div class="px-5 pt-5 pb-4 border-b border-white/10 flex items-center justify-between">
+    <h2 class="text-lg font-semibold">Import Playlist</h2>
+    @if (outputMessage) {
+      <p class="text-sm text-red-400">{{ outputMessage }}</p>
+    }
+  </div>
 
   @if (isLoading) {
-    <mat-spinner></mat-spinner>
+    <div class="flex items-center justify-center p-16">
+      <mat-spinner [diameter]="40"></mat-spinner>
+    </div>
   } @else {
 
-    <div class="inline-flex rounded-md shadow-sm" role="group">
+    <!-- Tabs -->
+    <div class="flex px-4 pt-3 border-b border-white/10">
       <button
-        type="button"
-        class="rounded-l-md bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 ring-1 ring-inset ring-gray-300 hover:bg-gray-50"
-        [class.opacity-50]="loginType !== loginTypeEnum.USERNAME"
-        (click)="loginType = loginTypeEnum.USERNAME"
-        [disabled]="isLoading"
-      >
-        USE LOGIN AND PASSSWORD
-      </button>
+        class="px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px"
+        [class.border-yellow-400]="loginType === loginTypeEnum.USERNAME"
+        [class.text-white]="loginType === loginTypeEnum.USERNAME"
+        [class.border-transparent]="loginType !== loginTypeEnum.USERNAME"
+        [class.text-white/40]="loginType !== loginTypeEnum.USERNAME"
+        (click)="switchTab(loginTypeEnum.USERNAME)"
+      >Login</button>
       <button
-        type="button"
-        class="px-4 py-2 bg-gray-100 text-sm font-medium text-gray-700 ring-1 ring-inset ring-gray-300 hover:bg-gray-50"
-        [class.opacity-50]="loginType !== loginTypeEnum.URL"
-        (click)="loginType = loginTypeEnum.URL"
-        [disabled]="isLoading"
-      >
-        USE URL
-      </button>
+        class="px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px"
+        [class.border-yellow-400]="loginType === loginTypeEnum.URL"
+        [class.text-white]="loginType === loginTypeEnum.URL"
+        [class.border-transparent]="loginType !== loginTypeEnum.URL"
+        [class.text-white/40]="loginType !== loginTypeEnum.URL"
+        (click)="switchTab(loginTypeEnum.URL)"
+      >URL</button>
       <button
-        type="button"
-        class="rounded-r-md bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 ring-1 ring-inset ring-gray-300 hover:bg-gray-50"
-        [class.opacity-50]="loginType !== loginTypeEnum.FILE"
-        (click)="loginType = loginTypeEnum.FILE"
-        [disabled]="isLoading"
-      >
-        USE FILE
-      </button>
+        class="px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px"
+        [class.border-yellow-400]="loginType === loginTypeEnum.FILE"
+        [class.text-white]="loginType === loginTypeEnum.FILE"
+        [class.border-transparent]="loginType !== loginTypeEnum.FILE"
+        [class.text-white/40]="loginType !== loginTypeEnum.FILE"
+        (click)="switchTab(loginTypeEnum.FILE)"
+      >File</button>
     </div>
 
-    <div class="w-full flex flex-col gap-2 justify-center items-center">
-      <div class="w-2/3 flex flex-col text-black">
-        <input [formControl]="form.controls.name" placeholder="Playlist name" class="p-2 rounded" />
+    <!-- Fields -->
+    <div class="flex flex-col gap-4 p-5">
+
+      <!-- Name (always visible) -->
+      <div class="flex flex-col gap-1">
+        <label class="text-xs text-white/40 uppercase tracking-widest">Name</label>
+        <div
+          class="flex items-center justify-between bg-slate-800 border rounded px-4 py-3 transition-colors hover:border-yellow-400"
+          [class.border-yellow-400]="isActiveField('name')"
+          [class.border-white/10]="!isActiveField('name')"
+          (click)="_editField('name')"
+        >
+          <span class="text-white truncate">{{ values.name || 'Not set' }}</span>
+          <button class="ml-3 text-white/40 hover:text-white text-sm shrink-0 transition-colors">Edit</button>
+        </div>
       </div>
 
-      @if (loginType == loginTypeEnum.URL) {
-        <div class="w-2/3 flex flex-col text-black">
-          <input [formControl]="form.controls.url" placeholder="http://example.com/get.php?..." class="p-2 rounded" />
+      @if (loginType === loginTypeEnum.URL) {
+        <div class="flex flex-col gap-1">
+          <label class="text-xs text-white/40 uppercase tracking-widest">URL</label>
+          <div
+            class="flex items-center justify-between bg-slate-800 border rounded px-4 py-3 transition-colors hover:border-yellow-400"
+            [class.border-yellow-400]="isActiveField('url')"
+            [class.border-white/10]="!isActiveField('url')"
+            (click)="_editField('url')"
+          >
+            <span class="text-white text-sm truncate">{{ values.url || 'Not set' }}</span>
+            <button class="ml-3 text-white/40 hover:text-white text-sm shrink-0 transition-colors">Edit</button>
+          </div>
         </div>
       }
-      @else if (loginType == loginTypeEnum.USERNAME) {
-        <div class="w-2/3 flex flex-col gap-2 text-black">
-          <input [formControl]="form.controls.host" placeholder="http://example.com" class="p-2 rounded" />
-          <input [formControl]="form.controls.username" placeholder="User" class="p-2 rounded" />
-          <input [formControl]="form.controls.password" type="password" placeholder="Password" class="p-2 rounded" />
-        </div>
-      }
-      @else if (loginType === loginTypeEnum.FILE) {
-        <input type="file" (change)="onFileSelected($event)" [disabled]="isLoading" />
-      }
-    </div>
-  }
-</div>
 
-<div class="p-3 flex justify-end gap-3" mat-dialog-actions>
-  <button
-    (click)="closeDialog()"
-    [disabled]="isLoading"
-    class="px-4 py-2 rounded border border-gray-500 text-gray-300 hover:border-white hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-  >
-    Cancel
-  </button>
-  <button
-    (click)="import()"
-    [disabled]="isLoading || !isFormValid"
-    class="px-4 py-2 rounded bg-yellow-500 text-black font-semibold hover:bg-yellow-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-  >
-    Import
-  </button>
+      @else if (loginType === loginTypeEnum.USERNAME) {
+        <div class="flex flex-col gap-1">
+          <label class="text-xs text-white/40 uppercase tracking-widest">Host</label>
+          <div
+            class="flex items-center justify-between bg-slate-800 border rounded px-4 py-3 transition-colors hover:border-yellow-400"
+            [class.border-yellow-400]="isActiveField('host')"
+            [class.border-white/10]="!isActiveField('host')"
+            (click)="_editField('host')"
+          >
+            <span class="text-white text-sm truncate">{{ values.host || 'Not set' }}</span>
+            <button class="ml-3 text-white/40 hover:text-white text-sm shrink-0 transition-colors">Edit</button>
+          </div>
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs text-white/40 uppercase tracking-widest">Username</label>
+          <div
+            class="flex items-center justify-between bg-slate-800 border rounded px-4 py-3 transition-colors hover:border-yellow-400"
+            [class.border-yellow-400]="isActiveField('username')"
+            [class.border-white/10]="!isActiveField('username')"
+            (click)="_editField('username')"
+          >
+            <span class="text-white text-sm truncate">{{ values.username || 'Not set' }}</span>
+            <button class="ml-3 text-white/40 hover:text-white text-sm shrink-0 transition-colors">Edit</button>
+          </div>
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs text-white/40 uppercase tracking-widest">Password</label>
+          <div
+            class="flex items-center justify-between bg-slate-800 border rounded px-4 py-3 transition-colors hover:border-yellow-400"
+            [class.border-yellow-400]="isActiveField('password')"
+            [class.border-white/10]="!isActiveField('password')"
+            (click)="_editField('password')"
+          >
+            <span class="text-white text-sm tracking-widest">{{ values.password ? '••••' : 'Not set' }}</span>
+            <button class="ml-3 text-white/40 hover:text-white text-sm shrink-0 transition-colors">Edit</button>
+          </div>
+        </div>
+      }
+
+      @else if (loginType === loginTypeEnum.FILE) {
+        <div class="flex flex-col gap-2">
+          <label class="text-xs text-white/40 uppercase tracking-widest">
+            File <span class="normal-case text-white/20">(mouse only)</span>
+          </label>
+          <div class="flex items-center gap-3">
+            <input #fileInput type="file" accept=".m3u,.m3u8" class="hidden" (change)="onFileSelected($event)" />
+            <button
+              (click)="fileInput.click()"
+              class="px-4 py-2 rounded border border-white/10 hover:border-white/40 text-white/60 hover:text-white text-sm transition-colors"
+            >Choose file</button>
+            @if (selectedFileName) {
+              <span class="text-sm text-white/60 truncate">{{ selectedFileName }}</span>
+            }
+          </div>
+        </div>
+      }
+
+    </div>
+
+    <!-- Footer -->
+    <div class="flex items-center justify-between px-5 pb-5 pt-3 border-t border-white/10">
+      <p class="text-xs text-white/20">← → Tab · ↑↓ Navigate · A Edit · Start Import</p>
+      <div class="flex gap-3">
+        <button
+          (click)="closeDialog()"
+          class="px-4 py-2 rounded border border-white/10 hover:border-white/40 text-white/60 hover:text-white text-sm transition-colors"
+        >Cancel</button>
+        <button
+          (click)="import()"
+          [disabled]="!isFormValid"
+          class="px-4 py-2 rounded text-sm font-semibold transition-colors border"
+          [ngClass]="{
+            'bg-yellow-500 text-black hover:bg-yellow-400 border-transparent': isFormValid && !isActiveField('import'),
+            'bg-yellow-500 text-black border-white ring-2 ring-white': isFormValid && isActiveField('import'),
+            'bg-slate-700 text-white/30 cursor-not-allowed border-transparent': !isFormValid && !isActiveField('import'),
+            'bg-slate-700 text-white/30 cursor-not-allowed border-yellow-400': !isFormValid && isActiveField('import')
+          }"
+        >Import</button>
+      </div>
+    </div>
+
+  }
+
 </div>
