@@ -53,7 +53,7 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
           case 'confirm':
           break;
           case 'cancel':
-            this.goHome();
+            this.goToSettings();
           break;
         }
 

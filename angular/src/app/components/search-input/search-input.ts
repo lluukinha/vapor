@@ -83,12 +83,16 @@ export class SearchDialog implements AfterViewInit, OnDestroy {
 
   onKeyDown(event: KeyboardEvent) {
     if (event.key === 'Backspace') {
+      event.stopPropagation();
       this.text = this.text.slice(0, -1);
     } else if (event.key === 'Enter') {
+      event.stopPropagation();
       this.submit();
     } else if (event.key === 'Escape') {
+      event.stopPropagation();
       this.cancel();
     } else if (event.key.length === 1) {
+      event.stopPropagation(); // prevents Space → gamepad 'confirm'
       this.text += event.key;
     }
     this._cdr.markForCheck();

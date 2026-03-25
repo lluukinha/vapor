@@ -98,6 +98,7 @@ export class HomeComponent implements OnDestroy {
             this._system.triggerLoaded();
           break;
           case 'confirm':
+          case 'start':
             return sections[this.selectedSectionIndex].method();
         }
       });

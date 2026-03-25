@@ -86,7 +86,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this._canInput$.next(false);
     const result = await this._dialogService.openSearch(this.name);
     this._canInput$.next(true);
-    if (typeof result !== 'string') return;
+    if (typeof result !== 'string' || result.trim().length === 0) return;
+
     this.name = result.trim();
     await this._system.updateSettings(this.name, this.pin);
     this._cdr.markForCheck();
