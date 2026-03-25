@@ -30,6 +30,14 @@ export class MultiChoiceDialog {
     return this._data.options;
   }
 
+  get categoryName() {
+    return (this._data as any).categoryName as string | undefined;
+  }
+
+  get channel() {
+    return (this._data as any).channel;
+  }
+
   constructor(public dialogRef: MatDialogRef<MultiChoiceDialog>) {
     const lastIndex = this._data.options.length - 1;
 
@@ -49,8 +57,6 @@ export class MultiChoiceDialog {
             this.closeDialog(this.activeChoiceIndex);
           break;
           case 'cancel':
-          case 'start':
-          case 'select':
             this.closeDialog();
           break;
         }

@@ -1,15 +1,32 @@
-<div class="flex flex-col justify-around h-full items-center p-4 gap-4" mat-dialog-content>
-  <div class="w-full text-sm font-medium text-heading bg-neutral-primary-soft border border-default rounded-base">
-    @for (option of options; track option.name) {
-    <button
-      aria-current="true"
-      type="button"
-      class="w-full px-4 py-2 font-medium text-center text-uppercase bg-neutral-secondary-medium border-b border-default rounded-t-base cursor-pointer focus:outline-none hover:bg-gray-600"
-      [class.bg-gray-500]="activeChoiceIndex === $index"
-      (click)="closeDialog($index)"
-    >
-      {{ option.name }}
-    </button>
+<div class="flex flex-col min-w-72" mat-dialog-content>
+
+  @if (categoryName || channel) {
+    <div class="px-5 pt-4 pb-3 border-b border-white/10">
+      @if (channel) {
+        <div class="text-sm font-semibold text-white truncate">{{ channel.name }}</div>
+      }
+      @if (categoryName) {
+        <div class="text-xs text-white/40 uppercase tracking-widest mt-0.5">{{ categoryName }}</div>
+      }
+    </div>
   }
+
+  <div class="flex flex-col py-1">
+    @for (option of options; track option.name; let last = $last) {
+      <button
+        type="button"
+        class="flex items-center gap-3 w-full px-5 py-3 text-sm text-left transition-colors hover:bg-white/10 cursor-pointer"
+        [class.bg-white/10]="activeChoiceIndex === $index"
+        (click)="closeDialog($index)"
+      >
+        <span
+          class="w-0.5 h-4 rounded-full shrink-0 transition-colors"
+          [class.bg-yellow-400]="activeChoiceIndex === $index"
+          [class.bg-transparent]="activeChoiceIndex !== $index"
+        ></span>
+        {{ option.name }}
+      </button>
+    }
   </div>
+
 </div>
