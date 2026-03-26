@@ -95,6 +95,12 @@ export class InputDialog implements AfterViewInit, OnDestroy {
     } else if (event.key === 'Escape') {
       event.stopPropagation();
       this.cancel();
+    } else if ((event.ctrlKey || event.metaKey) && event.key === 'v') {
+      event.stopPropagation();
+      navigator.clipboard.readText().then(text => {
+        this.text += text;
+        this._cdr.markForCheck();
+      });
     } else if (event.key.length === 1) {
       event.stopPropagation(); // prevents Space → gamepad 'confirm'
       this.text += event.key;
