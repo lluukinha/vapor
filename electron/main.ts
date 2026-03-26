@@ -186,6 +186,20 @@ ipcMain.handle('update-channel-duration', (_, channelId: number, duration: numbe
     .run({ channelId, duration });
 });
 
+ipcMain.handle('get-resume-channels', (_, playlistId: number, type: string) => {
+  return db.prepare(`
+    SELECT * FROM channels
+    WHERE playlistId = @playlistId
+    AND type = @type
+    AND show IN (
+      SELECT DISTINCT show FROM channels
+      WHERE playlistId = @playlistId
+      AND type = @type
+      AND currentTime > 0
+    )
+  `).all({ playlistId, type });
+});
+
 ipcMain.handle('update-channel-current-time', (_, channelId: number, currentTime: number) => {
   return db
     .prepare(`UPDATE channels SET currentTime = @currentTime WHERE id = @channelId`)

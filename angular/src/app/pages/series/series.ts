@@ -1,5 +1,5 @@
 import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
-import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, Observable, of, ReplaySubject, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
+import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, from, map, Observable, of, ReplaySubject, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { IChannel, ISeriesSeason, ISeriesShow, MediaTypeEnum, SeriesCategory } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -67,14 +67,25 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   public selectedCategory$ = new BehaviorSubject<string | null>(null);
 
+  private readonly CONTINUE_WATCHING = 'Continue watching';
+
   public filteredCategories$: Observable<SeriesCategory[]> = combineLatest([this.filter$, this._loadData$])
     .pipe(
       withLatestFrom(this._system.defaultPlaylistId$),
-      switchMap(([[f], defaultPlaylistId]) => window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.SERIES, f)),
-      map(cats => cats
-        .filter(c => !c.isFullyHidden || this.systemConfig.isShowingHiddenChannels)
-        .map(c => ({ ...c, isFullyLocked: !!c.isFullyLocked, isFullyHidden: !!c.isFullyHidden }))
-      ),
+      switchMap(([[f], defaultPlaylistId]) => from(Promise.all([
+        window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.SERIES, f) as unknown as Promise<any[]>,
+        window.electronAPI.getResumeChannels(defaultPlaylistId, MediaTypeEnum.SERIES) as unknown as Promise<IChannel[]>,
+      ]))),
+      map(([cats, resumeChannels]) => {
+        const filtered = cats
+          .filter((c: any) => !c.isFullyHidden || this.systemConfig.isShowingHiddenChannels)
+          .map((c: any) => ({ ...c, isFullyLocked: !!c.isFullyLocked, isFullyHidden: !!c.isFullyHidden }));
+        const uniqueShows = new Set(resumeChannels.map(c => c.show).filter(Boolean));
+        if (uniqueShows.size > 0) {
+          return [{ name: this.CONTINUE_WATCHING, quantity: uniqueShows.size }, ...filtered] as SeriesCategory[];
+        }
+        return filtered as SeriesCategory[];
+      }),
       shareReplay(1)
     );
 
@@ -83,7 +94,13 @@ export class SeriesComponent implements OnInit, OnDestroy {
       distinctUntilChanged(),
       withLatestFrom(this._system.defaultPlaylistId$),
       filter(([_, defaultPlaylistId]) => !!defaultPlaylistId),
-      switchMap(([[filter, category], defaultPlaylistId]) => !category ? of([]) : window.electronAPI.getChannels(defaultPlaylistId, MediaTypeEnum.SERIES, category!, filter)),
+      switchMap(([[filter, category], defaultPlaylistId]) => {
+        if (!category) return of([]);
+        if (category === this.CONTINUE_WATCHING) {
+          return window.electronAPI.getResumeChannels(defaultPlaylistId, MediaTypeEnum.SERIES) as unknown as Observable<IChannel[]>;
+        }
+        return window.electronAPI.getChannels(defaultPlaylistId, MediaTypeEnum.SERIES, category!, filter);
+      }),
       shareReplay(1)
     );
 

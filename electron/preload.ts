@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getHome: (playlistId: number) => ipcRenderer.invoke('get-home', playlistId),
   getCategories: (playlistId: number, type: string, filter?: string) => ipcRenderer.invoke('get-categories', playlistId, type, filter),
   getChannels: (playlistId: number, type: string, category: string, filter?: string) => ipcRenderer.invoke('get-channels', playlistId, type, category, filter),
+  getResumeChannels: (playlistId: number, type: string) => ipcRenderer.invoke('get-resume-channels', playlistId, type),
   hideCategory: (playlistId: number, type: string, category: string, isHidden: boolean) => ipcRenderer.invoke('hide-category', playlistId, type, category, isHidden),
   blockCategory: (playlistId: number, type: string, category: string, isBlocked: boolean) => ipcRenderer.invoke('block-category', playlistId, type, category, isBlocked),
   hideChannel: (channelId: number, isHidden: boolean) => ipcRenderer.invoke('hide-channel', channelId, isHidden),
