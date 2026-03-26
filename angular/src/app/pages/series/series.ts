@@ -52,7 +52,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
   public activeSeriesIndex: number = 0;
   public activeSeasonIndex: number = 0;
   public activeEpisodeIndex: number = 0;
-  public activeSection: 'category' | 'series' | 'episodes' | 'vod' = 'category';
+  public activeSection: 'category' | 'series' | 'seasons' | 'episodes' = 'category';
   public selectedSeries: ISeriesShow | null = null;
   public selectedSeason: ISeriesSeason | null = null;
   public selectedChannel: IChannel | null = null;
@@ -271,15 +271,16 @@ export class SeriesComponent implements OnInit, OnDestroy {
               case 'series':
                 this.activeSection = 'category';
                 break;
-              case 'episodes':
-                if (this.activeEpisodeIndex > 0) {
-                  this.activeEpisodeIndex -= 1;
-                } else {
-                  this.activeEpisodeIndex = (this.selectedSeason?.episodes || []).length - 1;
-                }
-                this.scrollEpisodesIntoView();
+              case 'seasons':
+                this.activeSection = 'series';
                 break;
-              case 'vod':
+              case 'episodes':
+                if (this.activeEpisodeIndex % 3 === 0) {
+                  this.activeSection = 'series';
+                } else {
+                  this.activeEpisodeIndex -= 1;
+                  this.scrollEpisodesIntoView();
+                }
                 break;
             }
             break;
@@ -294,21 +295,24 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 break;
               case 'series':
                 if (!!this.selectedSeries && !!this.selectedSeries.seasons?.length) {
+                  this.activeSection = 'seasons';
+                }
+                break;
+              case 'seasons':
+                if (!!this.selectedSeason) {
                   this.activeSection = 'episodes';
                 }
                 break;
               case 'episodes': {
                 const episodeCount = (this.selectedSeason?.episodes || []).length;
-                if (this.activeEpisodeIndex < episodeCount - 1) {
+                const notLastInRow = (this.activeEpisodeIndex + 1) % 3 !== 0;
+                const notLast = this.activeEpisodeIndex < episodeCount - 1;
+                if (notLastInRow && notLast) {
                   this.activeEpisodeIndex += 1;
-                } else {
-                  this.activeEpisodeIndex = 0;
+                  this.scrollEpisodesIntoView();
                 }
-                this.scrollEpisodesIntoView();
                 break;
               }
-              case 'vod':
-                break;
             }
             break;
           }
@@ -327,22 +331,29 @@ export class SeriesComponent implements OnInit, OnDestroy {
                   this.scrollSeriesIntoView();
                 }
                 break;
+              case 'seasons': {
+                const seasonCount = (this.selectedSeries?.seasons || []).length;
+                if (this.activeSeasonIndex < seasonCount - 1) {
+                  this.activeSeasonIndex += 1;
+                  this.scrollSeasonsIntoView();
+                }
+                break;
+              }
               case 'episodes': {
                 const episodes = this.selectedSeason?.episodes || [];
                 const lastRowStart = Math.floor((episodes.length - 1) / 3) * 3;
                 if (this.activeEpisodeIndex < lastRowStart) {
                   this.activeEpisodeIndex = Math.min(this.activeEpisodeIndex + 3, episodes.length - 1);
                   this.scrollEpisodesIntoView();
-                } else if (this.activeSeasonIndex < (this.selectedSeries?.seasons || []).length - 1) {
-                  this.activeSeasonIndex += 1;
-                  this.selectSeason(this.selectedSeries!.seasons[this.activeSeasonIndex]);
-                  this.scrollSeasonsIntoView();
+                } else {
+                  this.activeSection = 'seasons';
+                  if (this.activeSeasonIndex < (this.selectedSeries?.seasons || []).length - 1) {
+                    this.activeSeasonIndex += 1;
+                    this.scrollSeasonsIntoView();
+                  }
                 }
                 break;
               }
-              case 'vod':
-                this.activeSection = 'episodes';
-                break;
             }
             break;
           }
@@ -361,17 +372,20 @@ export class SeriesComponent implements OnInit, OnDestroy {
                   this.scrollSeriesIntoView();
                 }
                 break;
+              case 'seasons':
+                if (this.activeSeasonIndex > 0) {
+                  this.activeSeasonIndex -= 1;
+                  this.scrollSeasonsIntoView();
+                }
+                break;
               case 'episodes':
                 if (this.activeEpisodeIndex >= 3) {
                   this.activeEpisodeIndex -= 3;
                   this.scrollEpisodesIntoView();
-                } else if (this.activeSeasonIndex > 0) {
-                  this.activeSeasonIndex -= 1;
-                  this.selectSeason(this.selectedSeries!.seasons[this.activeSeasonIndex]);
+                } else {
+                  this.activeSection = 'seasons';
                   this.scrollSeasonsIntoView();
                 }
-                break;
-              case 'vod':
                 break;
             }
             break;
@@ -385,15 +399,21 @@ export class SeriesComponent implements OnInit, OnDestroy {
               case 'series':
                 this.selectSeries(series[this.activeSeriesIndex]);
                 break;
-              case 'episodes': {
-                const episode = this.selectedSeason!.episodes[this.activeEpisodeIndex];
-                this.selectChannel(episode);
+              case 'seasons': {
+                const season = this.selectedSeries!.seasons[this.activeSeasonIndex];
+                if (this.selectedSeason?.season === season.season) {
+                  this.selectedSeason = null; // collapse
+                } else {
+                  this.selectSeason(season);
+                  this.activeSection = 'episodes'; // expand and enter
+                }
                 break;
               }
-              case 'vod':
-                this.currentPlayerTime$.next(this._currentTimeMap[this.getSelectedChannelId()] || 0);
-                this.isShowingPlayer$.next(true);
+              case 'episodes': {
+                const episode = this.selectedSeason!.episodes[this.activeEpisodeIndex];
+                this._confirmAndPlay(episode);
                 break;
+              }
             }
             break;
           }
@@ -406,12 +426,12 @@ export class SeriesComponent implements OnInit, OnDestroy {
               case 'series':
                 this.activeSection = 'category';
                 break;
-              case 'episodes':
+              case 'seasons':
                 this.activeSection = 'series';
                 break;
-              case 'vod':
-                this.activeSection = 'episodes';
-                this.selectedChannel = null;
+              case 'episodes':
+                this.selectedSeason = null;
+                this.activeSection = 'seasons';
                 break;
             }
             break;
@@ -420,7 +440,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
           case 'start': {
             const episode = this.activeSection === 'episodes'
               ? this.selectedSeason?.episodes[this.activeEpisodeIndex] ?? null
-              : this.activeSection === 'vod' ? this.selectedChannel : null;
+              : null;
             this.showMultiChoiceDialog(this.selectedCategory$.value ?? '', episode);
             break;
           }
@@ -446,7 +466,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   async showMultiChoiceDialog(categoryName: string, channel: IChannel | null = null, isGlobalOptions: boolean = false) {
     this._canInput$.next(false);
-    let options = (this.activeSection === 'episodes' || this.activeSection === 'vod')
+    let options = (this.activeSection === 'episodes' || this.activeSection === 'seasons')
       ? this._channelStartOptions
       : this._categoryStartOptions;
     if (isGlobalOptions) {
@@ -492,8 +512,9 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.activeSeasonIndex = 0;
     this.activeEpisodeIndex = 0;
     this.selectedSeason = series.seasons[0];
+    this.selectedSeason = null;
     this.selectedChannel = null;
-    this.activeSection = 'episodes';
+    this.activeSection = 'seasons';
     this.scrollSeasonsIntoView();
   }
 
@@ -507,14 +528,25 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   async selectChannel(episode: IChannel, index?: number) {
     if (index !== undefined) this.activeEpisodeIndex = index;
+    this._confirmAndPlay(episode);
+  }
+
+  private async _confirmAndPlay(episode: IChannel) {
+    if (!episode) return;
 
     if (this.isChannelLocked(episode)) {
       if (!await this._requirePin()) return;
       this._unlockedChannelIds.add(episode.id);
     }
 
+    this._canInput$.next(false);
+    const confirmed = await this._dialogService.openConfirm(`Play "${episode.name}"?`);
+    this._canInput$.next(true);
+    if (!confirmed) return;
+
     this.selectedChannel = episode;
-    this.activeSection = 'vod';
+    this.currentPlayerTime$.next(this._currentTimeMap[this.getSelectedChannelId()] || 0);
+    this.isShowingPlayer$.next(true);
     this._cdr.markForCheck();
   }
 
@@ -523,7 +555,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
   }
 
   closePlayer(currentTime: number) {
-    this.activeSection = 'vod';
+    this.activeSection = 'episodes';
     this.isShowingPlayer$.next(false);
 
     const id = this.getSelectedChannelId();

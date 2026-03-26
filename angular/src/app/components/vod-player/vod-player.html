@@ -44,11 +44,11 @@
     >
       <div
         class="h-full bg-white rounded-full"
-        [style.width.%]="player.progressPercent"
+        [style.width.%]="displayProgressPercent"
       ></div>
       <div
         class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 bg-white rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
-        [style.left.%]="player.progressPercent"
+        [style.left.%]="displayProgressPercent"
       ></div>
     </div>
 

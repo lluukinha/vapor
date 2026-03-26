@@ -31,11 +31,18 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
 
   private _hideTimeout: ReturnType<typeof setTimeout> | undefined;
   private _tickInterval: ReturnType<typeof setInterval> | undefined;
+  private _seekDebounce: ReturnType<typeof setTimeout> | undefined;
+  private _pendingSeekTime: number | null = null;
 
   public isShowingDetails = false;
   public isPaused = false;
   public videoDuration$ = new BehaviorSubject<number>(0);
   public currentTime = 0;
+
+  get displayProgressPercent(): number {
+    const duration = this.videoDuration$.value;
+    return duration ? (this.currentTime / duration) * 100 : 0;
+  }
 
   ngOnInit() {
     this._showDetails();
@@ -99,7 +106,9 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
   private _startTick() {
     clearInterval(this._tickInterval);
     this._tickInterval = setInterval(() => {
-      this.currentTime = this.playerRef.getLogicalCurrentTime();
+      if (this._pendingSeekTime === null) {
+        this.currentTime = this.playerRef.getLogicalCurrentTime();
+      }
       this._cdr.detectChanges();
     }, 500);
   }
@@ -111,8 +120,16 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
 
   private _seekBy(delta: number) {
     const duration = this.playerRef.videoDuration$.value;
-    const newTime = Math.max(0, Math.min(duration, this.playerRef.getLogicalCurrentTime() + delta));
-    this.playerRef.seekTo(newTime);
+    const base = this._pendingSeekTime ?? this.playerRef.getLogicalCurrentTime();
+    const newTime = Math.max(0, Math.min(duration, base + delta));
+    this._pendingSeekTime = newTime;
+    this.currentTime = newTime; // update progress bar immediately
+
+    clearTimeout(this._seekDebounce);
+    this._seekDebounce = setTimeout(() => {
+      this.playerRef.seekTo(this._pendingSeekTime!);
+      this._pendingSeekTime = null;
+    }, 500);
   }
 
   onProgressBarClick(event: MouseEvent) {
@@ -138,6 +155,7 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     clearTimeout(this._hideTimeout);
+    clearTimeout(this._seekDebounce);
     this._stopTick();
     this._destroy$.next();
     this._destroy$.complete();

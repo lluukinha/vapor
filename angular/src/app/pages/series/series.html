@@ -93,49 +93,8 @@
         </div>
 
         <div class="flex flex-col w-9/12">
-          <div class="chosen-channel p-4">
-              <div class="channel-header flex flex-col text-center items-center gap-4">
-                <span class="text-2xl">
-                  {{ selectedSeries?.name }}
-                </span>
-
-                <div
-                  class="w-full flex flex-col gap-4 transition-all ease-in duration-500 justify-center items-center"
-                  [ngClass]="{
-                    'h-0': !selectedChannel,
-                    'h-auto': !!selectedChannel
-                  }"
-                >
-                  @if (!!selectedChannel) {
-                    <div class="relative w-2/3 h-72 overflow-hidden rounded-lg">
-                      <!-- Background image -->
-                      <img
-                        [src]="selectedChannel.logo"
-                        (error)="selectedChannel.logo = notFoundImage"
-                        class="absolute inset-0 w-full h-full object-cover z-0"
-                      />
-
-                      <!-- Overlay escuro opcional -->
-                      <div class="absolute inset-0 bg-black/50 z-10"></div>
-
-                      <!-- Botão centralizado -->
-                      <button
-                        type="button"
-                        class="absolute z-20 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-sm px-6 py-3 rounded-full font-semibold bg-green-600 text-white hover:bg-green-700 focus:outline-none shadow-lg"
-                        [class.opacity-50]="activeSection !== 'vod'"
-                        [class.ring-4]="activeSection === 'vod'"
-                        (click)="isShowingPlayer$.next(true)"
-                      >
-                        ▶ PLAY
-                      </button>
-                    </div>
-
-                    <span class="py-2">
-                      Temporada {{ selectedSeason?.season }} - Episódio {{ selectedChannel.episode }}
-                    </span>
-                  }
-                </div>
-              </div>
+          <div class="chosen-channel px-4 pt-4">
+            <span class="text-2xl">{{ selectedSeries?.name }}</span>
           </div>
 
           <div class="w-full h-auto overflow-auto">
@@ -148,7 +107,7 @@
                   [ngClass]="{
                     'font-semibold': selectedSeason?.season === season.season,
                     'text-white/60': selectedSeason?.season !== season.season,
-                    'bg-gray-700': activeSeasonIndex === $index
+                    'bg-gray-700': activeSeasonIndex === $index && activeSection === 'seasons',
                   }"
                   (click)="selectSeason(season, $index)"
                 >
@@ -165,7 +124,7 @@
                  @if (selectedSeason?.season === season.season) {
                   <div
                     class="grid grid-cols-3 gap-3 p-3"
-                    [class.opacity-50]="activeSection !== 'episodes'"
+                    [class.opacity-50]="activeSection !== 'episodes' && activeSection !== 'seasons'"
                   >
                     @for (episode of season?.episodes; track episode.name) {
                       <div
@@ -175,7 +134,7 @@
                         [ngClass]="{
                           'font-semibold': selectedChannel?.name === episode.name,
                           'text-white/60': selectedChannel?.name !== episode.name,
-                          'bg-gray-700': activeEpisodeIndex === $index,
+                          'bg-gray-700': activeEpisodeIndex === $index && activeSection === 'episodes',
                           'opacity-50': episode.isHidden && systemConfig.isShowingHiddenChannels,
                           'line-through': episode.isHidden && systemConfig.isShowingHiddenChannels
                         }"
