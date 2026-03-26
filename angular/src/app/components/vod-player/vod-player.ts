@@ -1,4 +1,4 @@
-import { inject, Component, ElementRef, EventEmitter, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectorRef } from '@angular/core';
+import { inject, Component, EventEmitter, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectorRef } from '@angular/core';
 import { IChannel } from '../../models/channel.model';
 import { BehaviorSubject, firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
@@ -29,44 +29,46 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
   private readonly _destroy$ = new Subject<void>();
   private readonly _canInput$ = new BehaviorSubject<boolean>(true);
 
-  public isShowingDetails$ = new BehaviorSubject<boolean>(false);
-  public isPaused$ = new BehaviorSubject<boolean>(false);
+  private _hideTimeout: ReturnType<typeof setTimeout> | undefined;
+  private _tickInterval: ReturnType<typeof setInterval> | undefined;
+
+  public isShowingDetails = false;
+  public isPaused = false;
   public videoDuration$ = new BehaviorSubject<number>(0);
-
-  public showDetailsTimeout: NodeJS.Timeout | undefined = undefined;
-
-  private showDetails() {
-    this.isShowingDetails$.next(true);
-    this.showDetailsTimeout = setTimeout(() => {
-      this.isShowingDetails$.next(false);
-    }, 5000);
-  }
+  public currentTime = 0;
 
   ngOnInit() {
-    this.showDetails();
+    this._showDetails();
 
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
       .subscribe(async button => {
         if (button === null || !this._canInput$.value) return;
 
-        const isShowingDetails = await firstValueFrom(this.isShowingDetails$);
-        if (!isShowingDetails) {
-          this.showDetails();
+        if (!this.isShowingDetails) {
+          this._showDetails();
           this._cdr.detectChanges();
           return;
         }
 
+        this._resetHideTimer();
+
         switch (button) {
+          case 'left':
+            this._seekBy(-30);
+            break;
+          case 'right':
+            this._seekBy(30);
+            break;
           case 'confirm': {
             const video = this.playerRef.videoRef.nativeElement;
             const isPaused = video.paused || video.ended || video.currentTime === 0;
             if (isPaused) {
               await video.play();
-              this.isPaused$.next(false);
+              this.isPaused = false;
             } else {
               video.pause();
-              this.isPaused$.next(true);
+              this.isPaused = true;
             }
             break;
           }
@@ -79,16 +81,64 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
       });
   }
 
-  private async _openCloseConfirm() {
+  _showDetails() {
+    this.isShowingDetails = true;
+    this._resetHideTimer();
+    this._startTick();
+  }
+
+  private _resetHideTimer() {
+    clearTimeout(this._hideTimeout);
+    this._hideTimeout = setTimeout(() => {
+      this.isShowingDetails = false;
+      this._stopTick();
+      this._cdr.detectChanges();
+    }, 5000);
+  }
+
+  private _startTick() {
+    clearInterval(this._tickInterval);
+    this._tickInterval = setInterval(() => {
+      this.currentTime = this.playerRef.getLogicalCurrentTime();
+      this._cdr.detectChanges();
+    }, 500);
+  }
+
+  private _stopTick() {
+    clearInterval(this._tickInterval);
+    this._tickInterval = undefined;
+  }
+
+  private _seekBy(delta: number) {
+    const duration = this.playerRef.videoDuration$.value;
+    const newTime = Math.max(0, Math.min(duration, this.playerRef.getLogicalCurrentTime() + delta));
+    this.playerRef.seekTo(newTime);
+  }
+
+  onProgressBarClick(event: MouseEvent) {
+    const el = event.currentTarget as HTMLElement;
+    const rect = el.getBoundingClientRect();
+    const percent = (event.clientX - rect.left) / rect.width;
+    const targetTime = Math.floor(percent * this.playerRef.videoDuration$.value);
+    this.playerRef.seekTo(targetTime);
+    this._resetHideTimer();
+  }
+
+  async _openCloseConfirm() {
     this._canInput$.next(false);
+    clearTimeout(this._hideTimeout);
     const confirmed = await this._dialogService.openConfirm('Close the player?');
     this._canInput$.next(true);
     if (confirmed) {
       this.close.emit(this.playerRef.videoRef.nativeElement.currentTime);
+    } else {
+      this._resetHideTimer();
     }
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this._hideTimeout);
+    this._stopTick();
     this._destroy$.next();
     this._destroy$.complete();
   }

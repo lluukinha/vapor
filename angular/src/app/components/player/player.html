@@ -32,20 +32,8 @@
   }
 
   @if (isShowingDetails && !isVod && (isFullscreen$ | async)) {
-    <div class="w-full h-56 bg-gradient-to-t from-black via-black/80 to-transparent absolute bottom-0 left-0 text-white text-7xl flex items-center px-8">
-      {{ channelInfo!.name }}
-    </div>
-  }
-
-  @if (isVod) {
-    <div
-      class="w-full h-10 bg-white/30 rounded cursor-pointer absolute bottom-0 left-0"
-      (click)="onProgressClick($event)"
-    >
-      <div
-        class="h-full bg-red-500 rounded pointer-events-none"
-        [style.width.%]="progressPercent"
-      ></div>
+    <div class="absolute inset-x-0 top-0 bg-gradient-to-b from-black/80 to-transparent px-8 py-6 flex items-center gap-4" (click)="playerClicked.emit()">
+      <h1 class="text-2xl font-bold text-white drop-shadow-lg truncate">{{ channelInfo!.name }}</h1>
     </div>
   }
 </div>

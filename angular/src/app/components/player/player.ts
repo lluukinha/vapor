@@ -119,7 +119,7 @@ export class PlayerComponent implements OnDestroy {
       });
   }
 
-  private getLogicalCurrentTime(): number {
+  public getLogicalCurrentTime(): number {
     const video = this.videoRef.nativeElement;
     return this.seekOffset + video.currentTime;
   }

@@ -59,6 +59,7 @@ export class ConfirmDialog implements AfterViewInit, OnDestroy {
       event.stopPropagation();
       this.dialogRef.close(this.activeIndex === 1);
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.stopPropagation();
       this.activeIndex = this.activeIndex === 0 ? 1 : 0;
       this._cdr.markForCheck();
     }
