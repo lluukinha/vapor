@@ -121,7 +121,8 @@ export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
 
   async _editField(field: 'name' | 'url' | 'host' | 'username' | 'password') {
     this._canInput$.next(false);
-    const result = await this._dialogService.openSearch(this.values[field]);
+    const heading = field.charAt(0).toUpperCase() + field.slice(1);
+    const result = await this._dialogService.openInput(this.values[field], heading);
     this._canInput$.next(true);
     if (typeof result === 'string') {
       this.values[field] = result;

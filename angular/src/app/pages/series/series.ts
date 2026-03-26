@@ -229,7 +229,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   private async _openSearch() {
     this._canInput$.next(false);
-    const result = await this._dialogService.openSearch(this._filter$.value);
+    const result = await this._dialogService.openInput(this._filter$.value, 'Search');
     this._canInput$.next(true);
     if (typeof result === 'string') {
       await this.updateFilter(result);

@@ -6,11 +6,11 @@ import { GamepadService } from '../../services/gamepad.service';
 
 @Component({
   standalone: true,
-  selector: 'app-search-dialog',
+  selector: 'app-input-dialog',
   imports: [CommonModule],
-  templateUrl: './search-input.html',
+  templateUrl: './input-dialog.html',
 })
-export class SearchDialog implements AfterViewInit, OnDestroy {
+export class InputDialog implements AfterViewInit, OnDestroy {
   @ViewChild('container', { static: true }) containerRef!: ElementRef<HTMLDivElement>;
 
   private readonly _gamepad = inject(GamepadService);
@@ -18,6 +18,7 @@ export class SearchDialog implements AfterViewInit, OnDestroy {
   private readonly _destroy$ = new Subject<void>();
 
   public text = '';
+  public heading = '';
   public activeRow = 0;
   public activeCol = 0;
 
@@ -29,10 +30,11 @@ export class SearchDialog implements AfterViewInit, OnDestroy {
   ];
 
   constructor(
-    public dialogRef: MatDialogRef<SearchDialog>,
-    @Inject(MAT_DIALOG_DATA) data: { filter: string },
+    public dialogRef: MatDialogRef<InputDialog>,
+    @Inject(MAT_DIALOG_DATA) data: { filter: string; heading?: string },
   ) {
     this.text = data?.filter ?? '';
+    this.heading = data?.heading ?? 'Search';
 
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
@@ -51,10 +53,10 @@ export class SearchDialog implements AfterViewInit, OnDestroy {
             break;
           }
           case 'secondary': this.pressKey('⌫'); break;
-          case 'tertiary': this.pressKey('⎵'); break;
-          case 'confirm': this.pressKey(this.rows[this.activeRow][this.activeCol]); break;
-          case 'cancel':  this.cancel(); break;
-          case 'start':   this.submit(); break;
+          case 'tertiary':  this.pressKey('⎵'); break;
+          case 'confirm':   this.pressKey(this.rows[this.activeRow][this.activeCol]); break;
+          case 'cancel':    this.cancel(); break;
+          case 'start':     this.submit(); break;
         }
         this._cdr.markForCheck();
       });

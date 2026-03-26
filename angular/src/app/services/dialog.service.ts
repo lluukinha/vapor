@@ -3,7 +3,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import { IChannel } from '../models/channel.model';
 import { PinDialog } from '../components/pin-dialog/pin-dialog';
-import { SearchDialog } from '../components/search-input/search-input';
+import { InputDialog } from '../components/input-dialog/input-dialog';
 import { MultiChoiceDialog } from '../components/multi-choice-dialog/multi-choice-dialog';
 import { ConfirmDialog } from '../components/confirm-dialog/confirm-dialog';
 
@@ -28,9 +28,9 @@ export class DialogService {
     return typeof result === 'string' ? result : null;
   }
 
-  async openSearch(filter: string = ''): Promise<string | null> {
-    const ref = this._dialog.open(SearchDialog, {
-      data: { filter },
+  async openInput(filter: string = '', heading?: string): Promise<string | null> {
+    const ref = this._dialog.open(InputDialog, {
+      data: { filter, heading },
       width: '700px',
     });
     return firstValueFrom(ref.afterClosed());

@@ -101,7 +101,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   async editName() {
     this._canInput$.next(false);
-    const result = await this._dialogService.openSearch(this.name);
+    const result = await this._dialogService.openInput(this.name, 'App Name');
     this._canInput$.next(true);
     if (typeof result !== 'string' || result.trim().length === 0) return;
 

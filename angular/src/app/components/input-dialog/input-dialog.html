@@ -4,7 +4,7 @@
   class="outline-none flex flex-col gap-4 p-6 bg-slate-900 text-white select-none w-full"
   (keydown)="onKeyDown($event)"
 >
-  <h3 class="text-sm font-semibold tracking-widest text-gray-400 uppercase">Search</h3>
+  <h3 class="text-sm font-semibold tracking-widest text-gray-400 uppercase">{{ heading }}</h3>
 
   <!-- Text display -->
   <div class="bg-slate-800 px-4 py-3 rounded-lg text-lg font-mono flex items-center min-h-12 gap-1">
@@ -38,6 +38,6 @@
   </div>
 
   <p class="text-xs text-gray-500 text-center">
-    Navigate with d-pad · Confirm to type · Start to search · B to cancel
+    Navigate with d-pad · Confirm to type · Start to submit · B to cancel
   </p>
 </div>
