@@ -186,6 +186,12 @@ ipcMain.handle('update-channel-duration', (_, channelId: number, duration: numbe
     .run({ channelId, duration });
 });
 
+ipcMain.handle('update-channel-current-time', (_, channelId: number, currentTime: number) => {
+  return db
+    .prepare(`UPDATE channels SET currentTime = @currentTime WHERE id = @channelId`)
+    .run({ channelId, currentTime: Math.floor(currentTime) });
+});
+
 ipcMain.handle('hide-category', (_, playlistId: number, type: string, category: string, isHidden: boolean) => {
   return db
     .prepare(`UPDATE channels SET isHidden = @isHidden WHERE playlistId = @playlistId AND type = @type AND category = @category`)
@@ -322,12 +328,14 @@ app.whenReady().then(() => {
       season INTEGER,
       episode INTEGER,
       duration INTEGER,
+      currentTime INTEGER NOT NULL DEFAULT 0,
       isBlocked INTEGER DEFAULT 0,
       isHidden INTEGER DEFAULT 0,
       playlistId INTEGER,
       FOREIGN KEY(playlistId) REFERENCES playlists(id)
     )
   `).run();
+  try { db.prepare(`ALTER TABLE channels ADD COLUMN currentTime INTEGER NOT NULL DEFAULT 0`).run(); } catch {}
   db.prepare(`
     CREATE TABLE IF NOT EXISTS settings
     (

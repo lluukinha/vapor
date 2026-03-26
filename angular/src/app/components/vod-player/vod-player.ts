@@ -1,6 +1,6 @@
 import { inject, Component, EventEmitter, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectorRef } from '@angular/core';
 import { IChannel } from '../../models/channel.model';
-import { BehaviorSubject, firstValueFrom, Subject, takeUntil } from 'rxjs';
+import { BehaviorSubject, Subject, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { PlayerComponent } from '../player/player';
 import { GamepadService } from '../../services/gamepad.service';
@@ -45,6 +45,7 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    this.currentTime = this.currentPlayerTime;
     this._showDetails();
 
     this._gamepad.buttonPressed$
@@ -147,7 +148,7 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
     const confirmed = await this._dialogService.openConfirm('Close the player?');
     this._canInput$.next(true);
     if (confirmed) {
-      this.close.emit(this.playerRef.videoRef.nativeElement.currentTime);
+      this.close.emit(this.playerRef.getLogicalCurrentTime());
     } else {
       this._resetHideTimer();
     }

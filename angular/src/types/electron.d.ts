@@ -31,7 +31,8 @@ declare global {
       blockCategory(playlistId: number, type: string, category: string, isBlocked: boolean): any;
       hideChannel(channelId: number, isHidden: boolean): any;
       blockChannel(channelId: number, isBlocked: boolean): any;
-      updateChannelDuration(channelId: number, duration: number) : any;
+      updateChannelDuration(channelId: number, duration: number): any;
+      updateChannelCurrentTime(channelId: number, currentTime: number): any;
       /* DB RELATED */
 
       quit(): void;

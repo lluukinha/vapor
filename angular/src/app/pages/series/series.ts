@@ -31,7 +31,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
   private readonly _destroy$ = new Subject<void>();
   private readonly _canInput$ = new BehaviorSubject<boolean>(true);
   private readonly _filter$ = new BehaviorSubject<string>('');
-  private readonly _currentTimeMap: Record<string, number> = {};
+
 
   private _unlockedChannelIds = new Set<number>();
   private _unlockedCategoryNames = new Set<string>();
@@ -202,6 +202,15 @@ export class SeriesComponent implements OnInit, OnDestroy {
       callback: async (channel: IChannel | null) => {
         if (!await this._requirePin()) return;
         this._hideChannel(channel!, false);
+      }
+    },
+    {
+      name: 'Clear progress',
+      callback: (channel: IChannel | null) => {
+        if (!channel) return;
+        channel.currentTime = 0;
+        window.electronAPI.updateChannelCurrentTime(channel.id, 0);
+        this._cdr.markForCheck();
       }
     },
   ];
@@ -540,12 +549,24 @@ export class SeriesComponent implements OnInit, OnDestroy {
     }
 
     this._canInput$.next(false);
-    const confirmed = await this._dialogService.openConfirm(`Play "${episode.name}"?`);
-    this._canInput$.next(true);
-    if (!confirmed) return;
+    const savedTime = episode.currentTime ?? 0;
+    let startTime = 0;
 
+    if (savedTime > 0) {
+      const choice = await this._dialogService.openMultiChoice(episode.name, null, [
+        { name: `Resume from ${this._formatTime(savedTime)}`, callback: () => {} },
+        { name: 'Start from beginning', callback: () => {} },
+      ]);
+      if (choice === null) { this._canInput$.next(true); return; }
+      startTime = choice === 0 ? savedTime : 0;
+    } else {
+      const confirmed = await this._dialogService.openConfirm(`Play "${episode.name}"?`);
+      if (!confirmed) { this._canInput$.next(true); return; }
+    }
+
+    this._canInput$.next(true);
     this.selectedChannel = episode;
-    this.currentPlayerTime$.next(this._currentTimeMap[this.getSelectedChannelId()] || 0);
+    this.currentPlayerTime$.next(startTime);
     this.isShowingPlayer$.next(true);
     this._cdr.markForCheck();
   }
@@ -557,16 +578,21 @@ export class SeriesComponent implements OnInit, OnDestroy {
   closePlayer(currentTime: number) {
     this.activeSection = 'episodes';
     this.isShowingPlayer$.next(false);
-
-    const id = this.getSelectedChannelId();
-    this._currentTimeMap[id] = currentTime;
+    if (this.selectedChannel) {
+      this.selectedChannel.currentTime = Math.floor(currentTime);
+      window.electronAPI.updateChannelCurrentTime(this.selectedChannel.id, currentTime);
+    }
   }
 
-  private getSelectedChannelId() {
-    return [this.selectedSeries?.name, this.selectedSeason?.season, this.selectedChannel?.episode].join("_");
+  private _formatTime(seconds: number): string {
+    const hrs = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
+    const secs = Math.floor(seconds % 60);
+    if (hrs > 0) return `${hrs}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   }
 
-  private resetIndexes() {
+private resetIndexes() {
     this.activeCategoryIndex = 0;
     this.activeSeriesIndex = 0;
     this.activeSeasonIndex = 0;

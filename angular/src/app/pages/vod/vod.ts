@@ -41,6 +41,7 @@ export class VodComponent implements OnInit, OnDestroy {
   };
 
   public isShowingPlayer$ = new BehaviorSubject<boolean>(false);
+  public currentPlayerTime = 0;
 
   public systemName$ = this._system.systemName$;
   public activeCategoryIndex: number = 0;
@@ -193,6 +194,15 @@ export class VodComponent implements OnInit, OnDestroy {
       callback: async (channel: IChannel | null) => {
         if (!await this._requirePin()) return;
         this._hideChannel(channel!, false);
+      }
+    },
+    {
+      name: 'Clear progress',
+      callback: (channel: IChannel | null) => {
+        if (!channel) return;
+        channel.currentTime = 0;
+        window.electronAPI.updateChannelCurrentTime(channel.id, 0);
+        this._cdr.markForCheck();
       }
     },
   ];
@@ -398,13 +408,42 @@ export class VodComponent implements OnInit, OnDestroy {
     }
 
     this._canInput$.next(false);
-    const confirmed = await this._dialogService.openConfirm(`Play "${channel.name}"?`);
-    this._canInput$.next(true);
-    if (!confirmed) return;
+    const savedTime = channel.currentTime ?? 0;
+    let startTime = 0;
 
+    if (savedTime > 0) {
+      const choice = await this._dialogService.openMultiChoice(channel.name, null, [
+        { name: `Resume from ${this._formatTime(savedTime)}`, callback: () => {} },
+        { name: 'Start from beginning', callback: () => {} },
+      ]);
+      if (choice === null) { this._canInput$.next(true); return; }
+      startTime = choice === 0 ? savedTime : 0;
+    } else {
+      const confirmed = await this._dialogService.openConfirm(`Play "${channel.name}"?`);
+      if (!confirmed) { this._canInput$.next(true); return; }
+    }
+
+    this._canInput$.next(true);
     this.selectedChannel = channel;
+    this.currentPlayerTime = startTime;
     this.isShowingPlayer$.next(true);
     this._cdr.markForCheck();
+  }
+
+  closePlayer(currentTime: number) {
+    this.isShowingPlayer$.next(false);
+    if (this.selectedChannel) {
+      this.selectedChannel.currentTime = Math.floor(currentTime);
+      window.electronAPI.updateChannelCurrentTime(this.selectedChannel.id, currentTime);
+    }
+  }
+
+  private _formatTime(seconds: number): string {
+    const hrs = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
+    const secs = Math.floor(seconds % 60);
+    if (hrs > 0) return `${hrs}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   }
 
   goHome() {

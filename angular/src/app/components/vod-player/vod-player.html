@@ -2,9 +2,9 @@
   #player
   class="w-full h-full"
   [isVod]="true"
+  [currentPlayerTime]="currentPlayerTime"
   [channel]="vod"
   [isFullscreen]="true"
-  [currentPlayerTime]="currentPlayerTime"
   (playerClicked)="_showDetails()"
   (videoDuration)="videoDuration$.next($event)"
 />

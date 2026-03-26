@@ -12,6 +12,7 @@ export interface IChannel {
   show?: string;
   season?: number;
   duration: number;
+  currentTime?: number;
   isHidden: boolean;
   isBlocked: boolean;
 }

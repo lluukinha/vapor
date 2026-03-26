@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   hideChannel: (channelId: number, isHidden: boolean) => ipcRenderer.invoke('hide-channel', channelId, isHidden),
   blockChannel: (channelId: number, isBlocked: boolean) => ipcRenderer.invoke('block-channel', channelId, isBlocked),
   updateChannelDuration: (channelId: number, duration: number) => ipcRenderer.invoke('update-channel-duration', channelId, duration),
+  updateChannelCurrentTime: (channelId: number, currentTime: number) => ipcRenderer.invoke('update-channel-current-time', channelId, currentTime),
   /* DB RELATED */
 
   quit: () => ipcRenderer.invoke('quit')

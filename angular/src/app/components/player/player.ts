@@ -86,7 +86,7 @@ export class PlayerComponent implements OnDestroy {
 
     this.showDetails();
     this.startProgressWatcher();
-    this.play(v.url);
+    this.play(v.url, this.currentPlayerTime);
   };
 
   @Input() set isFullscreen(v: boolean) {
@@ -150,6 +150,7 @@ export class PlayerComponent implements OnDestroy {
   }
 
   async play(url: string, seconds: number = 0) {
+    this.seekOffset = seconds;
     const myPlayId = ++this.playId;
     this.remainingAttempts = this.attempts;
     const video = this.videoRef.nativeElement;

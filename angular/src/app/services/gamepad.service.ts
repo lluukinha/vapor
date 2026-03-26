@@ -104,6 +104,7 @@ export class GamepadService {
       }
 
       if (buttonPressed !== null) {
+        event.preventDefault();
         this.setButtonPressed(buttonPressed);
       }
     });
