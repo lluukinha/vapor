@@ -1,5 +1,5 @@
 import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
-import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, Observable, of, ReplaySubject, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
+import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, Observable, of, ReplaySubject, shareReplay, skip, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { ChannelCategory, IChannel, MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -368,7 +368,7 @@ export class VodComponent implements OnInit, OnDestroy {
 
     this._filter$.next(newFilter);
     this.resetIndexes();
-    const categories = await firstValueFrom(this.filteredCategories$);
+    const categories = await firstValueFrom(this.filteredCategories$.pipe(skip(1)));
     if (categories.length) this.selectCategory(categories[0]);
   }
 
