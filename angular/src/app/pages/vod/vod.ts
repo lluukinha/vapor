@@ -45,7 +45,7 @@ export class VodComponent implements OnInit, OnDestroy {
   public systemName$ = this._system.systemName$;
   public activeCategoryIndex: number = 0;
   public activeChannelIndex: number = 0;
-  public activeSection: 'category' | 'channels' | 'vod' = 'category';
+  public activeSection: 'category' | 'channels' = 'category';
   public selectedChannel: IChannel | null = null;
 
   public filter$ = this._filter$
@@ -257,17 +257,25 @@ export class VodComponent implements OnInit, OnDestroy {
 
           case 'left':
             if (this.activeSection === 'channels') {
-              this.activeSection = 'category';
-            } else if (this.activeSection === 'vod') {
-              this.activeSection = 'channels';
+              if (this.activeChannelIndex % 4 === 0) {
+                this.activeSection = 'category';
+              } else {
+                this.activeChannelIndex--;
+                this.scrollChannelIntoView();
+              }
             }
             break;
 
           case 'right':
             if (this.activeSection === 'category' && !!this.selectedCategory$.value) {
               this.activeSection = 'channels';
-            } else if (this.activeSection === 'channels' && !!this.selectedChannel) {
-              this.activeSection = 'vod';
+            } else if (this.activeSection === 'channels') {
+              const notLastInRow = (this.activeChannelIndex + 1) % 4 !== 0;
+              const notLast = this.activeChannelIndex < channels.length - 1;
+              if (notLastInRow && notLast) {
+                this.activeChannelIndex++;
+                this.scrollChannelIntoView();
+              }
             }
             break;
 
@@ -277,7 +285,10 @@ export class VodComponent implements OnInit, OnDestroy {
                 ? this.activeCategoryIndex + 1 : 0;
               this.scrollCategoryIntoView();
             } else if (this.activeSection === 'channels') {
-              this._updateChannelIndex(true, channels);
+              if (this.activeChannelIndex + 4 < channels.length) {
+                this.activeChannelIndex += 4;
+                this.scrollChannelIntoView();
+              }
             }
             break;
 
@@ -287,7 +298,10 @@ export class VodComponent implements OnInit, OnDestroy {
                 ? this.activeCategoryIndex - 1 : categories.length - 1;
               this.scrollCategoryIntoView();
             } else if (this.activeSection === 'channels') {
-              this._updateChannelIndex(false, channels);
+              if (this.activeChannelIndex >= 4) {
+                this.activeChannelIndex -= 4;
+                this.scrollChannelIntoView();
+              }
             }
             break;
 
@@ -295,16 +309,12 @@ export class VodComponent implements OnInit, OnDestroy {
             if (this.activeSection === 'category') {
               this.selectCategory(categories[this.activeCategoryIndex]);
             } else if (this.activeSection === 'channels') {
-              this.selectChannel(channels[this.activeChannelIndex]);
-            } else if (this.activeSection === 'vod' && this.selectedChannel) {
-              this.isShowingPlayer$.next(true);
+              this._confirmAndPlay(channels[this.activeChannelIndex]);
             }
             break;
 
           case 'cancel':
-            if (this.activeSection === 'vod') {
-              this.activeSection = 'channels';
-            } else if (this.activeSection === 'channels') {
+            if (this.activeSection === 'channels') {
               this.activeSection = 'category';
             } else {
               this.goHome();
@@ -314,9 +324,7 @@ export class VodComponent implements OnInit, OnDestroy {
           case 'start':
             this.showMultiChoiceDialog(
               this.selectedCategory$.value ?? '',
-              (this.activeSection === 'channels' || this.activeSection === 'vod')
-                ? channels[this.activeChannelIndex] ?? this.selectedChannel
-                : null
+              this.activeSection === 'channels' ? channels[this.activeChannelIndex] : null
             );
             break;
 
@@ -341,7 +349,7 @@ export class VodComponent implements OnInit, OnDestroy {
 
   async showMultiChoiceDialog(categoryName: string, channel: IChannel | null = null, isGlobalOptions: boolean = false) {
     this._canInput$.next(false);
-    let options = (this.activeSection === 'channels' || this.activeSection === 'vod')
+    let options = this.activeSection === 'channels'
       ? this._channelStartOptions
       : this._categoryStartOptions;
     if (isGlobalOptions) {
@@ -376,16 +384,26 @@ export class VodComponent implements OnInit, OnDestroy {
     this.scrollChannelIntoView();
   }
 
-  async selectChannel(channel: IChannel, index?: number) {
+  selectChannel(channel: IChannel, index?: number) {
     if (index !== undefined) this.activeChannelIndex = index;
+    this._confirmAndPlay(channel);
+  }
+
+  private async _confirmAndPlay(channel: IChannel) {
+    if (!channel) return;
 
     if (this.isChannelLocked(channel)) {
       if (!await this._requirePin()) return;
       this._unlockedChannelIds.add(channel.id);
     }
 
+    this._canInput$.next(false);
+    const confirmed = await this._dialogService.openConfirm(`Play "${channel.name}"?`);
+    this._canInput$.next(true);
+    if (!confirmed) return;
+
     this.selectedChannel = channel;
-    this.activeSection = 'vod';
+    this.isShowingPlayer$.next(true);
     this._cdr.markForCheck();
   }
 
