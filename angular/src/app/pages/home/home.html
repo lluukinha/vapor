@@ -13,23 +13,22 @@
   </div>
 
   @if (sections$ | async; as sections) {
-  <div
-    class="flex flex-col justify-around items-center gap-2 opacity-0"
-    [ngClass]="{
-      'transition-opacity ease-in duration-700 opacity-100': isShowingButtons$ | async
-    }"
-  >
-    @for (section of sections; track section.id) {
-      <button
-        type="button"
-        class="text-white text-shadow-md text-shadow-lg/30 text-2xl flex items-center"
-        [class.font-bold]="selectedSectionIndex === $index"
-        (mouseenter)="selectedSectionIndex = $index"
-        (click)="onClickSection(section, $event)"
-      >
-        {{ section.name }}
-      </button>
-    }
-  </div>
+    <div
+      class="flex flex-col justify-around items-center gap-2 opacity-0"
+      [ngClass]="{
+        'transition-opacity ease-in duration-700 opacity-100': isShowingButtons$ | async
+      }"
+    >
+      @for (section of sections; track section.id) {
+        <button
+          type="button"
+          class="text-white text-shadow-md text-shadow-lg/30 text-2xl flex items-center hover:font-bold"
+          [class.font-bold]="selectedSectionIndex === $index"
+          (click)="onClickSection(section, $event)"
+        >
+          {{ section.name }}
+        </button>
+      }
+    </div>
   }
 </div>
