@@ -18,7 +18,7 @@ export class ConfirmDialog implements AfterViewInit, OnDestroy {
   private readonly _destroy$ = new Subject<void>();
 
   // 0 = No (default/safe), 1 = Yes (destructive)
-  public activeIndex = 0;
+  public activeIndex = 1;
 
   get message(): string {
     return this._data?.message ?? 'Are you sure?';
