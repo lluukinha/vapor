@@ -1,5 +1,5 @@
 import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
-import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, Observable, of, ReplaySubject, shareReplay, skip, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
+import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, from, map, Observable, of, ReplaySubject, shareReplay, skip, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { ChannelCategory, IChannel, MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -35,6 +35,7 @@ export class VodComponent implements OnInit, OnDestroy {
   private _latestCategories: ChannelCategory[] = [];
   private _latestChannels: IChannel[] = [];
 
+  public Math = Math;
   public systemConfig = {
     isShowingHiddenChannels: false,
     isSessionUnlockedAll: false,
@@ -59,15 +60,25 @@ export class VodComponent implements OnInit, OnDestroy {
 
   public selectedCategory$ = new BehaviorSubject<string | null>(null);
 
+  private readonly CONTINUE_WATCHING = 'Continue watching';
+
   public filteredCategories$: Observable<ChannelCategory[]> = combineLatest([this.filter$, this._loadData$])
     .pipe(
       withLatestFrom(this._system.defaultPlaylistId$),
-      switchMap(([[f], defaultPlaylistId]) => window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.VOD, f)),
-      map(cats => cats
-        .filter(c => !c.isFullyHidden || this.systemConfig.isShowingHiddenChannels)
-        .map(c => ({ ...c, isFullyLocked: !!c.isFullyLocked, isFullyHidden: !!c.isFullyHidden }))
-        .sort((a: any, b: any) => a.isFullyLocked - b.isFullyLocked)
-      ),
+      switchMap(([[f], defaultPlaylistId]) => from(Promise.all([
+        window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.VOD, f) as unknown as Promise<any[]>,
+        window.electronAPI.getResumeChannels(defaultPlaylistId, MediaTypeEnum.VOD) as unknown as Promise<IChannel[]>,
+      ]))),
+      map(([cats, resumeChannels]) => {
+        const filtered = cats
+          .filter((c: any) => !c.isFullyHidden || this.systemConfig.isShowingHiddenChannels)
+          .map((c: any) => ({ ...c, isFullyLocked: !!c.isFullyLocked, isFullyHidden: !!c.isFullyHidden }))
+          .sort((a: any, b: any) => a.isFullyLocked - b.isFullyLocked);
+        if (resumeChannels.length > 0) {
+          return [{ name: this.CONTINUE_WATCHING, quantity: resumeChannels.length }, ...filtered] as ChannelCategory[];
+        }
+        return filtered as ChannelCategory[];
+      }),
       shareReplay(1)
     );
 
@@ -76,7 +87,13 @@ export class VodComponent implements OnInit, OnDestroy {
       distinctUntilChanged(),
       withLatestFrom(this._system.defaultPlaylistId$),
       filter(([_, defaultPlaylistId]) => !!defaultPlaylistId),
-      switchMap(([[filter, category], defaultPlaylistId]) => !category ? of([]) : window.electronAPI.getChannels(defaultPlaylistId, MediaTypeEnum.VOD, category!, filter)),
+      switchMap(([[filter, category], defaultPlaylistId]) => {
+        if (!category) return of([]);
+        if (category === this.CONTINUE_WATCHING) {
+          return window.electronAPI.getResumeChannels(defaultPlaylistId, MediaTypeEnum.VOD) as unknown as Observable<IChannel[]>;
+        }
+        return window.electronAPI.getChannels(defaultPlaylistId, MediaTypeEnum.VOD, category!, filter);
+      }),
       shareReplay(1)
     );
 

@@ -187,7 +187,8 @@ ipcMain.handle('update-channel-duration', (_, channelId: number, duration: numbe
 });
 
 ipcMain.handle('get-resume-channels', (_, playlistId: number, type: string) => {
-  return db.prepare(`
+
+  const seriesQuery = `
     SELECT * FROM channels
     WHERE playlistId = @playlistId
     AND type = @type
@@ -199,7 +200,18 @@ ipcMain.handle('get-resume-channels', (_, playlistId: number, type: string) => {
       AND IsHidden = 0
       AND IsBlocked = 0
     )
-  `).all({ playlistId, type });
+  `;
+
+  const vodQuery = `
+    SELECT * FROM channels
+    WHERE playlistId = @playlistId
+    AND type = @type
+    AND currentTime > 0
+    AND IsHidden = 0
+    AND IsBlocked = 0
+  `;
+
+  return db.prepare(type === 'series' ? seriesQuery : vodQuery).all({ playlistId, type });
 });
 
 ipcMain.handle('update-channel-current-time', (_, channelId: number, currentTime: number) => {

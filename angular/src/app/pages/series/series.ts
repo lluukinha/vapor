@@ -48,6 +48,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
   public systemName$ = this._system.systemName$;
 
   public notFoundImage = this._system.NOT_FOUND_IMAGE_PATH;
+  public Math = Math;
   public activeCategoryIndex: number = 0;
   public activeSeriesIndex: number = 0;
   public activeSeasonIndex: number = 0;

@@ -1,46 +1,55 @@
 <div class="flex h-full">
 
     <!-- Sidebar -->
-    <aside class="w-72 bg-gray-950 border-r border-white/10 p-2 gap-4 flex flex-col overflow-hidden">
-      <div class="text-yellow-500 font-bold text-2xl px-4">
+    <aside class="w-72 bg-gray-950 border-r border-white/10 flex flex-col overflow-hidden">
+      <div class="text-yellow-500 font-bold text-2xl px-5 py-4 shrink-0">
         {{ systemName$ | async }}
       </div>
 
-      <nav class="space-y-2 text-sm overflow-auto">
-        <div class="space-y-1 h-full">
+      <nav class="flex-1 overflow-auto px-3 pb-3 space-y-1" [class.opacity-50]="activeSection !== 'category'">
+        @for (cat of filteredCategories$ | async; track cat.name) {
+          <div
+            #categoryItem
+            role="button"
+            class="group relative flex items-center gap-2 rounded-lg px-3 py-2.5 select-none transition-all duration-150 cursor-pointer"
+            [ngClass]="{
+              'bg-yellow-500/15 text-white': (selectedCategory$ | async) === cat.name,
+              'text-white/55 hover:bg-white/8 hover:text-white/80': (selectedCategory$ | async) !== cat.name,
+              'bg-white/20 text-white/80': activeCategoryIndex === $index && (selectedCategory$ | async) !== cat.name
+            }"
+            (click)="selectCategory(cat, $index)"
+            (auxclick)="performCategoryRightClick($index)"
+          >
+            @if ((selectedCategory$ | async) === cat.name) {
+              <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-full bg-yellow-400"></span>
+            }
 
-          <div class="pl-2 space-y-1">
-            @for (cat of filteredCategories$ | async; track cat.name) {
-            <div
-              #categoryItem
-              role="button"
-              class="rounded px-3 py-2 select-none hover:bg-white/20"
-              [class.opacity-50]="activeSection !== 'category'"
-              [ngClass]="{
-                'bg-white/10': (selectedCategory$ | async) === cat.name,
-                'text-white/60': (selectedCategory$ | async) !== cat.name,
-                'bg-white/20': activeCategoryIndex === $index,
-              }"
-              (click)="selectCategory(cat, $index)"
-              (auxclick)="performCategoryRightClick($index)"
-            >
-              <span class="flex items-center gap-1">
-                @if (isCategoryLocked(cat)) {
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3 text-yellow-400 shrink-0">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
-                  </svg>
-                }
-                @if (isCategoryUnlocked(cat)) {
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3 text-yellow-400 shrink-0">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 1 1 9 0v3.75M3.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H3.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
-                  </svg>
-                }
-                {{ cat.name }} ({{ cat.quantity }})
-              </span>
-            </div>
-          }
+            <span class="flex items-center gap-2 pl-2 w-full">
+              @if (cat.name === 'Continue watching') {
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3.5 text-yellow-400 shrink-0">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 0 1 0 .656l-5.603 3.113a.375.375 0 0 1-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112Z" />
+                </svg>
+              }
+              @else if (isCategoryLocked(cat)) {
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3.5 text-yellow-400 shrink-0">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                </svg>
+              }
+              @else if (isCategoryUnlocked(cat)) {
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3.5 text-yellow-400 shrink-0">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 1 1 9 0v3.75M3.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H3.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                </svg>
+              }
+              <span class="flex-1 text-sm font-medium truncate">{{ cat.name }}</span>
+              <span class="text-xs px-1.5 py-0.5 rounded-full shrink-0"
+                [ngClass]="{
+                  'bg-yellow-500/20 text-yellow-300': (selectedCategory$ | async) === cat.name,
+                  'bg-white/8 text-white/40': (selectedCategory$ | async) !== cat.name
+                }">{{ cat.quantity }}</span>
+            </span>
           </div>
-        </div>
+        }
       </nav>
     </aside>
 
@@ -69,24 +78,19 @@
             <div
               #channelItem
               role="button"
-              class="flex flex-col rounded-lg overflow-hidden border-2 cursor-pointer select-none transition-colors"
-              [class.border-yellow-400]="activeChannelIndex === i"
-              [class.border-transparent]="activeChannelIndex !== i"
-              [class.opacity-40]="channel.isHidden && systemConfig.isShowingHiddenChannels"
+              class="flex flex-col rounded-lg overflow-hidden border-2 cursor-pointer select-none transition-all duration-150"
+              [ngClass]="{
+                'border-yellow-400 shadow-[0_0_12px_2px_rgba(250,204,21,0.25)]': channel.currentTime,
+                'border-white/30': !channel.currentTime && activeChannelIndex === i,
+                'border-transparent': !channel.currentTime && activeChannelIndex !== i,
+                'ring-2 ring-white/30': activeChannelIndex === i && !channel.currentTime,
+                'opacity-40': channel.isHidden && systemConfig.isShowingHiddenChannels
+              }"
               (click)="selectChannel(channel, i)"
               (auxclick)="performChannelRightClick(channel)"
             >
               <div class="aspect-[2/3] bg-slate-800 flex items-center justify-center overflow-hidden relative">
                 <img [src]="channel.logo" class="w-full h-full object-contain" />
-
-                @if (channel.currentTime) {
-                  <div class="absolute inset-x-0 top-0 bg-gradient-to-b from-black/70 to-transparent h-10 flex items-start justify-end px-1.5 pt-1.5">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5 text-yellow-400 drop-shadow">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 0 1 0 .656l-5.603 3.113a.375.375 0 0 1-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112Z" />
-                    </svg>
-                  </div>
-                }
 
                 <div class="bg-gradient-to-t from-black via-black/80 to-transparent px-2 pt-10 pb-3 flex items-center justify-between gap-1 absolute w-full bottom-0">
                   <span class="text-xl text-white truncate leading-tight">
@@ -103,6 +107,16 @@
                     </svg>
                   }
                 </div>
+
+                <!-- Progress bar -->
+                @if (channel.currentTime && channel.duration) {
+                  <div class="absolute inset-x-0 bottom-12 h-1.5 bg-white/20">
+                    <div
+                      class="h-full bg-yellow-400 rounded-r"
+                      [style.width.%]="Math.min((channel.currentTime / channel.duration) * 100, 100)"
+                    ></div>
+                  </div>
+                }
               </div>
             </div>
           }

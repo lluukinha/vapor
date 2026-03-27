@@ -1,57 +1,68 @@
 <div class="flex h-full">
 
     <!-- Sidebar -->
-    <aside class="w-2/12 bg-gray-950 border-r border-white/10 p-2 gap-4 flex flex-col overflow-hidden">
-      <div class="text-yellow-500 font-bold text-2xl px-4">
+    <aside class="w-72 bg-gray-950 border-r border-white/10 flex flex-col overflow-hidden">
+      <div class="text-yellow-500 font-bold text-2xl px-5 py-4 shrink-0">
         {{ systemName$ | async }}
       </div>
 
-      <nav class="space-y-2 text-sm overflow-auto" [class.opacity-50]="activeSection !== 'category'">
-        <div class="space-y-1 h-full">
-          <div class="pl-2 space-y-1">
-            @for (cat of filteredCategories$ | async; track cat.name) {
-              <div
-                #categoryItem
-                role="button"
-                class="rounded px-3 py-2 select-none hover:bg-white/20"
-                [ngClass]="{
-                  'bg-white/10': (selectedCategory$ | async) === cat.name,
-                  'text-white/60': (selectedCategory$ | async) !== cat.name,
-                  'bg-white/20': activeCategoryIndex === $index && activeSection === 'category',
-                }"
-                (click)="selectCategory(cat, $index)"
-                (auxclick)="performCategoryRightClick($index)"
-              >
-                <span class="flex items-center gap-1">
-                  @if (isCategoryLocked(cat)) {
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3 text-yellow-400 shrink-0">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
-                    </svg>
-                  }
-                  @if (isCategoryUnlocked(cat)) {
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3 text-yellow-400 shrink-0">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 1 1 9 0v3.75M3.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H3.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
-                    </svg>
-                  }
-                  {{ cat.name }} ({{ cat.quantity }})
-                </span>
-              </div>
+      <nav class="flex-1 overflow-auto px-3 pb-3 space-y-1" [class.opacity-50]="activeSection !== 'category'">
+        @for (cat of filteredCategories$ | async; track cat.name) {
+          <div
+            #categoryItem
+            role="button"
+            class="group relative flex items-center gap-2 rounded-lg px-3 py-2.5 select-none transition-all duration-150 cursor-pointer"
+            [ngClass]="{
+              'bg-yellow-500/15 text-white': (selectedCategory$ | async) === cat.name,
+              'text-white/55 hover:bg-white/8 hover:text-white/80': (selectedCategory$ | async) !== cat.name,
+              'bg-white/20 text-white/80': activeCategoryIndex === $index && activeSection === 'category' && (selectedCategory$ | async) !== cat.name
+            }"
+            (click)="selectCategory(cat, $index)"
+            (auxclick)="performCategoryRightClick($index)"
+          >
+            @if ((selectedCategory$ | async) === cat.name) {
+              <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-full bg-yellow-400"></span>
             }
+
+            <span class="flex items-center gap-2 pl-2 w-full">
+              @if (cat.name === 'Continue watching') {
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3.5 text-yellow-400 shrink-0">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 0 1 0 .656l-5.603 3.113a.375.375 0 0 1-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112Z" />
+                </svg>
+              }
+              @else if (isCategoryLocked(cat)) {
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3.5 text-yellow-400 shrink-0">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                </svg>
+              }
+              @else if (isCategoryUnlocked(cat)) {
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3.5 text-yellow-400 shrink-0">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 1 1 9 0v3.75M3.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H3.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                </svg>
+              }
+              <span class="flex-1 text-sm font-medium truncate">{{ cat.name }}</span>
+              <span class="text-xs px-1.5 py-0.5 rounded-full shrink-0"
+                [ngClass]="{
+                  'bg-yellow-500/20 text-yellow-300': (selectedCategory$ | async) === cat.name,
+                  'bg-white/8 text-white/40': (selectedCategory$ | async) !== cat.name
+                }">{{ cat.quantity }}</span>
+            </span>
           </div>
-        </div>
+        }
       </nav>
     </aside>
 
     <!-- Main Content -->
-    <main class="flex-1 flex flex-col w-10/12">
+    <main class="flex-1 flex flex-col min-w-0">
       <div class="min-h-14 flex items-center gap-4 border-b border-gray-700 select-none bg-gray-950">
         <div class="flex items-center w-96 border-gray-700 h-full justify-between px-2">
           <div class="px-4 flex items-center h-full py-2">
             @if (hasFilter$ | async) {
-              <span>Mostrando resultados para: {{ filter$ | async }}</span>
+              <span>Showing results for: {{ filter$ | async }}</span>
             }
             @else {
-              <span>Mostrando tudo</span>
+              <span>Showing all</span>
             }
           </div>
         </div>
@@ -68,25 +79,24 @@
             <div
               #seriesItem
               role="button"
-              class="min-h-14 flex items-center gap-4 border-b border-gray-700 select-none hover:bg-gray-700"
+              class="h-16 flex items-center border-b border-white/20 select-none transition-colors duration-100 hover:bg-white/6 cursor-pointer"
               [ngClass]="{
-                'font-semibold': selectedChannel?.name === series.name,
+                'bg-yellow-500/10 border-l-2 border-l-yellow-400': selectedChannel?.name === series.name,
                 'text-white/60': selectedChannel?.name !== series.name,
-                'bg-gray-700': activeSeriesIndex === $index
+                'bg-white/20': activeSeriesIndex === $index && selectedChannel?.name !== series.name
               }"
               (click)="selectSeries(series, $index)"
             >
-              <div class="flex items-center w-96 border-gray-700 h-full justify-between px-4">
-                <div class="px-4 flex items-center h-full gap-4">
-                  <img
-                    [src]="series.logo"
-                    (error)="series.logo = notFoundImage"
-                    class="w-8"
-                  />
-                  <span class="py-2">
-                    {{ series.name }}
-                  </span>
-                </div>
+              <div class="flex items-center w-full h-full px-5 gap-4">
+                <img
+                  [src]="series.logo"
+                  (error)="series.logo = notFoundImage"
+                  class="w-10 h-10 object-contain shrink-0"
+                />
+                <span class="flex-1 text-base font-medium truncate"
+                  [ngClass]="{ 'text-white': selectedChannel?.name === series.name }">
+                  {{ series.name }}
+                </span>
               </div>
             </div>
           }
@@ -99,75 +109,95 @@
 
           <div class="w-full h-auto overflow-auto">
             @for (season of selectedSeries?.seasons; track season.season) {
-              <div class="flex flex-col gap-2">
+              <div class="flex flex-col">
+                <!-- Season header -->
                 <div
                   #seasonsItem
                   role="button"
-                  class="min-h-14 flex items-center gap-4 border-b border-gray-700 select-none hover:bg-gray-700"
+                  class="h-12 flex items-center gap-3 px-5 border-b border-white/10 select-none transition-colors duration-100 hover:bg-white/6 cursor-pointer"
                   [ngClass]="{
-                    'font-semibold': selectedSeason?.season === season.season,
-                    'text-white/60': selectedSeason?.season !== season.season,
-                    'bg-gray-700': activeSeasonIndex === $index && activeSection === 'seasons',
+                    'text-white font-semibold': selectedSeason?.season === season.season,
+                    'text-white/50': selectedSeason?.season !== season.season,
+                    'bg-white/20': activeSeasonIndex === $index && activeSection === 'seasons',
                   }"
                   (click)="selectSeason(season, $index)"
                 >
-                  <div class="flex items-center w-96 border-gray-700 h-full justify-between px-4">
-                    <div class="px-4 flex items-center h-full gap-4">
-                      <span class="py-2">
-                        Temporada {{ season.season }}
-                      </span>
-                    </div>
-                  </div>
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"
+                    class="size-4 shrink-0 transition-transform duration-150"
+                    [ngClass]="{ 'rotate-90 text-yellow-400': selectedSeason?.season === season.season }">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                  </svg>
+                  <span class="text-sm">Season {{ season.season }}</span>
+                  <span class="text-xs text-white/30 ml-1">{{ season.episodes.length }} episodes</span>
                 </div>
 
-                <!-- Episodes -->
-                 @if (selectedSeason?.season === season.season) {
+                <!-- Episodes grid -->
+                @if (selectedSeason?.season === season.season) {
                   <div
-                    class="grid grid-cols-3 gap-3 p-3"
+                    class="grid grid-cols-3 gap-4 p-4"
                     [class.opacity-50]="activeSection !== 'episodes' && activeSection !== 'seasons'"
                   >
                     @for (episode of season?.episodes; track episode.name) {
                       <div
                         #episodesItem
                         role="button"
-                        class="flex flex-col items-center gap-2 p-2 rounded border border-gray-700 select-none hover:bg-gray-700 cursor-pointer"
+                        class="flex flex-col rounded-lg overflow-hidden select-none cursor-pointer transition-all duration-150 border-2 bg-white/4 hover:bg-white/8"
                         [ngClass]="{
-                          'font-semibold': selectedChannel?.name === episode.name,
-                          'text-white/60': selectedChannel?.name !== episode.name,
-                          'bg-gray-700': activeEpisodeIndex === $index && activeSection === 'episodes',
+                          'border-white/20': selectedChannel?.name !== episode.name && activeEpisodeIndex !== $index,
+                          'border-white/50': (selectedChannel?.name === episode.name || (activeEpisodeIndex === $index && activeSection === 'episodes')),
+                          'ring-4 ring-white/80': activeEpisodeIndex === $index && activeSection === 'episodes',
                           'opacity-50': episode.isHidden && systemConfig.isShowingHiddenChannels,
                           'line-through': episode.isHidden && systemConfig.isShowingHiddenChannels
                         }"
                         (click)="selectChannel(episode, $index)"
                         (auxclick)="performEpisodeRightClick(episode)"
                       >
+                        <!-- Thumbnail -->
                         <div class="relative w-full">
                           <img
                             [src]="episode.logo"
-                            class="w-full aspect-video object-cover rounded"
+                            class="w-full aspect-video object-cover"
                             (error)="episode.logo = notFoundImage"
                           />
-                          @if (episode.currentTime) {
-                            <div class="absolute inset-x-0 top-0 bg-gradient-to-b from-black/70 to-transparent h-8 flex items-start justify-end px-1 pt-1 rounded-t">
+
+                          <!-- Dark gradient overlay -->
+                          <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
+
+                          <!-- Episode label bottom-left -->
+                          <span class="absolute bottom-1.5 left-2 text-xs font-medium text-white/80">
+                            Ep {{ episode.episode }}
+                          </span>
+
+                          <!-- Lock icon top-right -->
+                          @if (isChannelLocked(episode)) {
+                            <span class="absolute top-1.5 right-1.5">
                               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 text-yellow-400 drop-shadow">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 0 1 0 .656l-5.603 3.113a.375.375 0 0 1-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112Z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
                               </svg>
+                            </span>
+                          }
+                          @else if (isChannelUnlocked(episode)) {
+                            <span class="absolute top-1.5 right-1.5">
+                              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 text-yellow-400 drop-shadow">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 1 1 9 0v3.75M3.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H3.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                              </svg>
+                            </span>
+                          }
+
+                          <!-- Progress bar -->
+                          @if (episode.currentTime && episode.duration) {
+                            <div class="absolute inset-x-0 bottom-0 h-1 bg-white/20">
+                              <div
+                                class="h-full bg-yellow-400 rounded-r"
+                                [style.width.%]="Math.min((episode.currentTime / episode.duration) * 100, 100)"
+                              ></div>
                             </div>
                           }
                         </div>
-                        <div class="flex items-center gap-2 py-1 text-xs">
-                          @if (isChannelLocked(episode)) {
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 text-yellow-400 shrink-0">
-                              <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
-                            </svg>
-                          }
-                          @if (isChannelUnlocked(episode)) {
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 text-yellow-400 shrink-0">
-                              <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 1 1 9 0v3.75M3.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H3.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
-                            </svg>
-                          }
-                          <span>T{{ season.season }} - Ep {{ episode.episode }}</span>
+
+                        <!-- Episode name -->
+                        <div class="px-2.5 py-2">
+                          <p class="text-xs font-medium text-white/80 truncate leading-tight">{{ episode.name }}</p>
                         </div>
                       </div>
                     }
