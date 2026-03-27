@@ -126,7 +126,6 @@ export class PlayerComponent implements OnDestroy {
 
   async seekTo(seconds: number) {
     this.seekOffset = seconds;
-    this.currentPlayerTime = seconds;
 
     if (!this.isVod || !this.channelInfo?.url) return;
     console.log(`🎬 Restart VOD em ${seconds}s`);

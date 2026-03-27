@@ -7,6 +7,8 @@ import { GamepadService } from '../../services/gamepad.service';
 import { DurationFormatPipe } from '../../pipes/duration-format-pipe';
 import { DialogService } from '../../services/dialog.service';
 
+type ButtonType = 'prev' | 'pausePlay' | 'next';
+
 @Component({
   standalone: true,
   selector: 'app-vod-player',
@@ -18,9 +20,29 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
   @ViewChild('player', { static: true }) playerRef!: PlayerComponent;
 
   @Output() close = new EventEmitter<number>();
+  @Output() nextRequested = new EventEmitter<number>();
+  @Output() previousRequested = new EventEmitter<number>();
 
-  @Input({ required: true }) vod: IChannel | null = null;
+  @Input({ required: true }) set vod(v: IChannel | null) {
+    this._vod = v;
+    this._nextPromptShown = false;
+    this.isShowingNextPrompt = false;
+    this.currentTime = 0;
+    this._activeRow = 'progress';
+    this._activeButtonIndex = 0;
+    clearTimeout(this._seekDebounce);
+    this._pendingSeekTime = null;
+    if (this.playerRef) {
+      this.playerRef.currentPlayerTime = this.currentPlayerTime;
+    }
+  }
+  get vod(): IChannel | null { return this._vod; }
+  private _vod: IChannel | null = null;
+
   @Input() currentPlayerTime: number = 0;
+  @Input() hasNext: boolean = false;
+  @Input() hasPrevious: boolean = false;
+  @Input() showPausePlay: boolean = true;
 
   private readonly _gamepad = inject(GamepadService);
   private readonly _cdr = inject(ChangeDetectorRef);
@@ -33,25 +55,66 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
   private _tickInterval: ReturnType<typeof setInterval> | undefined;
   private _seekDebounce: ReturnType<typeof setTimeout> | undefined;
   private _pendingSeekTime: number | null = null;
+  private _nextPromptShown = false;
+
+  private readonly _allButtons: ButtonType[] = ['prev', 'pausePlay', 'next'];
 
   public isShowingDetails = false;
+  public isShowingNextPrompt = false;
   public isPaused = false;
   public videoDuration$ = new BehaviorSubject<number>(0);
   public currentTime = 0;
+  public _activeRow: 'top' | 'progress' | 'buttons' = 'progress';
+  public _activeButtonIndex: number = 0;
 
   get displayProgressPercent(): number {
     const duration = this.videoDuration$.value;
     return duration ? (this.currentTime / duration) * 100 : 0;
   }
 
+  // Buttons enabled for navigation (subset of all 3)
+  private get _enabledButtons(): ButtonType[] {
+    const buttons: ButtonType[] = [];
+    if (this.hasPrevious) buttons.push('prev');
+    if (this.showPausePlay) buttons.push('pausePlay');
+    if (this.hasNext) buttons.push('next');
+    return buttons;
+  }
+
+  get _showButtonsRow(): boolean {
+    return this.showPausePlay || this.hasPrevious || this.hasNext;
+  }
+
+  isButtonEnabled(btn: ButtonType): boolean {
+    if (btn === 'prev') return this.hasPrevious;
+    if (btn === 'next') return this.hasNext;
+    return this.showPausePlay;
+  }
+
+  isButtonActive(btn: ButtonType): boolean {
+    return this._activeRow === 'buttons' && this._enabledButtons[this._activeButtonIndex] === btn;
+  }
+
   ngOnInit() {
     this.currentTime = this.currentPlayerTime;
+    this._startTick();
     this._showDetails();
 
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
       .subscribe(async button => {
         if (button === null || !this._canInput$.value) return;
+
+        if (this.isShowingNextPrompt) {
+          if (button === 'confirm') {
+            this.isShowingNextPrompt = false;
+            this.nextRequested.emit(this.playerRef.getLogicalCurrentTime());
+          } else if (button === 'cancel') {
+            this.isShowingNextPrompt = false;
+          }
+          this._cdr.detectChanges();
+          return;
+        }
 
         if (!this.isShowingDetails) {
           this._showDetails();
@@ -62,24 +125,63 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
         this._resetHideTimer();
 
         switch (button) {
+          case 'up':
+            if (this._activeRow === 'buttons') {
+              this._activeRow = 'progress';
+            } else if (this._activeRow === 'progress') {
+              this._activeRow = 'top';
+            }
+            break;
+
+          case 'down':
+            if (this._activeRow === 'top') {
+              this._activeRow = 'progress';
+            } else if (this._activeRow === 'progress' && this._showButtonsRow) {
+              this._activeRow = 'buttons';
+              this._activeButtonIndex = 0;
+            }
+            break;
+
           case 'left':
-            this._seekBy(-30);
+            if (this._activeRow === 'progress') {
+              this._seekBy(-30);
+            } else if (this._activeRow === 'buttons') {
+              if (this._activeButtonIndex > 0) this._activeButtonIndex--;
+            }
             break;
+
           case 'right':
-            this._seekBy(30);
+            if (this._activeRow === 'progress') {
+              this._seekBy(30);
+            } else if (this._activeRow === 'buttons') {
+              if (this._activeButtonIndex < this._enabledButtons.length - 1) this._activeButtonIndex++;
+            }
             break;
+
           case 'confirm': {
-            const video = this.playerRef.videoRef.nativeElement;
-            const isPaused = video.paused || video.ended || video.currentTime === 0;
-            if (isPaused) {
-              await video.play();
-              this.isPaused = false;
-            } else {
-              video.pause();
-              this.isPaused = true;
+            if (this._activeRow === 'top') {
+              this._openCloseConfirm();
+            } else if (this._activeRow === 'buttons') {
+              const btn = this._enabledButtons[this._activeButtonIndex];
+              if (btn === 'prev') {
+                this.previousRequested.emit(this.playerRef.getLogicalCurrentTime());
+              } else if (btn === 'next') {
+                this.nextRequested.emit(this.playerRef.getLogicalCurrentTime());
+              } else if (btn === 'pausePlay') {
+                const video = this.playerRef.videoRef.nativeElement;
+                const paused = video.paused || video.ended || video.currentTime === 0;
+                if (paused) {
+                  await video.play();
+                  this.isPaused = false;
+                } else {
+                  video.pause();
+                  this.isPaused = true;
+                }
+              }
             }
             break;
           }
+
           case 'cancel':
             this._openCloseConfirm();
             break;
@@ -92,14 +194,12 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
   _showDetails() {
     this.isShowingDetails = true;
     this._resetHideTimer();
-    this._startTick();
   }
 
   private _resetHideTimer() {
     clearTimeout(this._hideTimeout);
     this._hideTimeout = setTimeout(() => {
       this.isShowingDetails = false;
-      this._stopTick();
       this._cdr.detectChanges();
     }, 5000);
   }
@@ -109,6 +209,12 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
     this._tickInterval = setInterval(() => {
       if (this._pendingSeekTime === null) {
         this.currentTime = this.playerRef.getLogicalCurrentTime();
+      }
+
+      const duration = this.videoDuration$.value;
+      if (this.hasNext && !this._nextPromptShown && duration > 0 && this._pendingSeekTime === null && this.currentTime >= duration - 60) {
+        this._nextPromptShown = true;
+        this.isShowingNextPrompt = true;
       }
       this._cdr.detectChanges();
     }, 500);
@@ -124,7 +230,7 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
     const base = this._pendingSeekTime ?? this.playerRef.getLogicalCurrentTime();
     const newTime = Math.max(0, Math.min(duration, base + delta));
     this._pendingSeekTime = newTime;
-    this.currentTime = newTime; // update progress bar immediately
+    this.currentTime = newTime;
 
     clearTimeout(this._seekDebounce);
     this._seekDebounce = setTimeout(() => {

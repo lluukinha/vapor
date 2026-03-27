@@ -557,6 +557,82 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this._confirmAndPlay(episode);
   }
 
+  get hasPreviousEpisode(): boolean {
+    if (!this.selectedChannel || !this.selectedSeason || !this.selectedSeries) return false;
+    const epIdx = this.selectedSeason.episodes.findIndex(e => e.id === this.selectedChannel!.id);
+    if (epIdx > 0) return true;
+    const seasonIdx = this.selectedSeries.seasons.findIndex(s => s.season === this.selectedSeason!.season);
+    return seasonIdx > 0;
+  }
+
+  get hasNextEpisode(): boolean {
+    if (!this.selectedChannel || !this.selectedSeason || !this.selectedSeries) return false;
+    const epIdx = this.selectedSeason.episodes.findIndex(e => e.id === this.selectedChannel!.id);
+    if (epIdx < this.selectedSeason.episodes.length - 1) return true;
+    const seasonIdx = this.selectedSeries.seasons.findIndex(s => s.season === this.selectedSeason!.season);
+    return seasonIdx < this.selectedSeries.seasons.length - 1;
+  }
+
+  goToPreviousEpisode(currentTime: number) {
+    if (!this.selectedSeason || !this.selectedSeries || !this.selectedChannel) return;
+
+    const currentEpisode = this.selectedChannel;
+    window.electronAPI.updateChannelCurrentTime(currentEpisode.id, currentTime);
+    currentEpisode.currentTime = Math.floor(currentTime);
+
+    const epIdx = this.selectedSeason.episodes.findIndex(e => e.id === this.selectedChannel!.id);
+    let prevEpisode: IChannel | null = null;
+
+    if (epIdx > 0) {
+      prevEpisode = this.selectedSeason.episodes[epIdx - 1];
+      this.activeEpisodeIndex = epIdx - 1;
+    } else {
+      const seasonIdx = this.selectedSeries.seasons.findIndex(s => s.season === this.selectedSeason!.season);
+      if (seasonIdx > 0) {
+        const prevSeason = this.selectedSeries.seasons[seasonIdx - 1];
+        this.selectedSeason = prevSeason;
+        this.activeSeasonIndex = seasonIdx - 1;
+        prevEpisode = prevSeason.episodes[prevSeason.episodes.length - 1];
+        this.activeEpisodeIndex = prevSeason.episodes.length - 1;
+      }
+    }
+
+    if (!prevEpisode) return;
+    this.currentPlayerTime$.next(0);
+    this.selectedChannel = prevEpisode;
+    this._cdr.markForCheck();
+  }
+
+  goToNextEpisode(currentTime: number) {
+    if (!this.selectedSeason || !this.selectedSeries || !this.selectedChannel) return;
+
+    const previousEpisode = this.selectedChannel;
+    window.electronAPI.updateChannelCurrentTime(previousEpisode.id, currentTime);
+    previousEpisode.currentTime = Math.floor(currentTime);
+
+    const epIdx = this.selectedSeason.episodes.findIndex(e => e.id === this.selectedChannel!.id);
+    let nextEpisode: IChannel | null = null;
+
+    if (epIdx < this.selectedSeason.episodes.length - 1) {
+      nextEpisode = this.selectedSeason.episodes[epIdx + 1];
+      this.activeEpisodeIndex = epIdx + 1;
+    } else {
+      const seasonIdx = this.selectedSeries.seasons.findIndex(s => s.season === this.selectedSeason!.season);
+      if (seasonIdx < this.selectedSeries.seasons.length - 1) {
+        const nextSeason = this.selectedSeries.seasons[seasonIdx + 1];
+        this.selectedSeason = nextSeason;
+        this.activeSeasonIndex = seasonIdx + 1;
+        nextEpisode = nextSeason.episodes[0];
+        this.activeEpisodeIndex = 0;
+      }
+    }
+
+    if (!nextEpisode) return;
+    this.currentPlayerTime$.next(0);
+    this.selectedChannel = nextEpisode;
+    this._cdr.markForCheck();
+  }
+
   private async _confirmAndPlay(episode: IChannel) {
     if (!episode) return;
 
@@ -592,12 +668,12 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this._router.navigateByUrl('home');
   }
 
-  closePlayer(currentTime: number) {
+  async closePlayer(currentTime: number) {
     this.activeSection = 'episodes';
     this.isShowingPlayer$.next(false);
     if (this.selectedChannel) {
       this.selectedChannel.currentTime = Math.floor(currentTime);
-      window.electronAPI.updateChannelCurrentTime(this.selectedChannel.id, currentTime);
+      await window.electronAPI.updateChannelCurrentTime(this.selectedChannel.id, currentTime);
     }
   }
 

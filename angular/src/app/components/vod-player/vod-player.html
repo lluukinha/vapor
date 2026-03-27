@@ -15,7 +15,11 @@
   <div class="absolute inset-x-0 top-0 bg-gradient-to-b from-black/80 to-transparent px-8 py-6 flex items-center gap-4">
     <button
       (click)="_openCloseConfirm()"
-      class="flex items-center gap-2 text-white/70 hover:text-white transition-colors shrink-0"
+      class="flex items-center gap-2 transition-colors shrink-0 rounded-full p-1"
+      [class.text-white]="_activeRow === 'top'"
+      [class.ring-2]="_activeRow === 'top'"
+      [class.ring-white]="_activeRow === 'top'"
+      [class.text-white/60]="_activeRow !== 'top'"
     >
       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6">
         <path stroke-linecap="round" stroke-linejoin="round" d="m11.25 9-3 3m0 0 3 3m-3-3h7.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
@@ -24,22 +28,16 @@
     <h1 class="text-2xl font-bold text-white drop-shadow-lg truncate">{{ vod!.name }}</h1>
   </div>
 
-  <!-- Centered pause icon -->
-  @if (isPaused) {
-    <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
-      <div class="bg-black/50 rounded-full p-6">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-14 text-white">
-          <path fill-rule="evenodd" d="M6.75 5.25a.75.75 0 0 1 .75-.75H9a.75.75 0 0 1 .75.75v13.5a.75.75 0 0 1-.75.75H7.5a.75.75 0 0 1-.75-.75V5.25Zm7.5 0A.75.75 0 0 1 15 4.5h1.5a.75.75 0 0 1 .75.75v13.5a.75.75 0 0 1-.75.75H15a.75.75 0 0 1-.75-.75V5.25Z" clip-rule="evenodd" />
-        </svg>
-      </div>
-    </div>
-  }
+  <!-- Bottom bar: progress + buttons -->
+  <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-10 pb-8 pt-20 flex flex-col gap-4">
 
-  <!-- Bottom bar: progress + time -->
-  <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-10 pb-8 pt-20 flex flex-col gap-3">
-
+    <!-- Progress bar -->
     <div
       class="relative h-1 bg-white/30 rounded-full cursor-pointer group"
+      [class.ring-1]="_activeRow === 'progress'"
+      [class.ring-white]="_activeRow === 'progress'"
+      [class.ring-offset-2]="_activeRow === 'progress'"
+      [class.ring-offset-transparent]="_activeRow === 'progress'"
       (click)="onProgressBarClick($event)"
     >
       <div
@@ -52,12 +50,88 @@
       ></div>
     </div>
 
+    <!-- Time + hint -->
     <div class="flex items-center justify-between text-sm text-white/70">
       <span>{{ currentTime | duration }}</span>
-      <span class="text-xs text-white/40">← −30s · A Pause · +30s → · B Back</span>
+      @if (_activeRow === 'top') {
+        <span class="text-xs text-white/40">↓ Progress · A Close · B Back</span>
+      } @else if (_activeRow === 'progress') {
+        <span class="text-xs text-white/40">← −30s · ↑ Top · ↓ Buttons · +30s → · B Back</span>
+      } @else {
+        <span class="text-xs text-white/40">← → Navigate · A Select · ↑ Progress · B Back</span>
+      }
       <span>{{ (videoDuration$ | async)! | duration }}</span>
     </div>
 
+    <!-- Buttons row (always visible when controls are enabled) -->
+    @if (_showButtonsRow) {
+      <div class="flex items-center justify-center gap-10">
+
+        <!-- Previous -->
+        <button
+          (click)="hasPrevious && previousRequested.emit(playerRef.getLogicalCurrentTime())"
+          class="transition-all"
+          [class.text-white]="isButtonActive('prev')"
+          [class.scale-125]="isButtonActive('prev')"
+          [class.text-white/40]="!isButtonActive('prev') && hasPrevious"
+          [class.text-white/20]="!hasPrevious"
+          [class.cursor-not-allowed]="!hasPrevious"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-7">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 16.811c0 .864-.933 1.406-1.683.977l-7.108-4.061a1.125 1.125 0 0 1 0-1.954l7.108-4.061A1.125 1.125 0 0 1 21 8.689v8.122ZM11.25 16.811c0 .864-.933 1.406-1.683.977l-7.108-4.061a1.125 1.125 0 0 1 0-1.954l7.108-4.061a1.125 1.125 0 0 1 1.683.977v8.122Z" />
+          </svg>
+        </button>
+
+        <!-- Pause / Play -->
+        @if (showPausePlay) {
+          <button
+            (click)="playerRef.videoRef.nativeElement.paused ? playerRef.videoRef.nativeElement.play() : playerRef.videoRef.nativeElement.pause()"
+            class="transition-all"
+            [class.text-white]="isButtonActive('pausePlay')"
+            [class.scale-125]="isButtonActive('pausePlay')"
+            [class.text-white/40]="!isButtonActive('pausePlay')"
+          >
+            @if (isPaused) {
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-7">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 0 1 0 .656l-5.603 3.113a.375.375 0 0 1-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112Z" />
+              </svg>
+            } @else {
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-7">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.25 9v6m-4.5 0V9M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+              </svg>
+            }
+          </button>
+        }
+
+        <!-- Next -->
+        <button
+          (click)="hasNext && nextRequested.emit(playerRef.getLogicalCurrentTime())"
+          class="transition-all"
+          [class.text-white]="isButtonActive('next')"
+          [class.scale-125]="isButtonActive('next')"
+          [class.text-white/40]="!isButtonActive('next') && hasNext"
+          [class.text-white/20]="!hasNext"
+          [class.cursor-not-allowed]="!hasNext"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-7">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 8.689c0-.864.933-1.406 1.683-.977l7.108 4.061a1.125 1.125 0 0 1 0 1.954l-7.108 4.061A1.125 1.125 0 0 1 3 16.811V8.69ZM12.75 8.689c0-.864.933-1.406 1.683-.977l7.108 4.061a1.125 1.125 0 0 1 0 1.954l-7.108 4.061a1.125 1.125 0 0 1-1.683-.977V8.69Z" />
+          </svg>
+        </button>
+
+      </div>
+    }
+
   </div>
 
+}
+
+@if (isShowingNextPrompt) {
+  <div class="absolute bottom-28 right-8 bg-gray-900/95 border border-white/20 rounded-xl px-5 py-4 flex flex-col gap-2 shadow-xl">
+    <span class="text-sm font-semibold text-white">Play next episode?</span>
+    <div class="flex gap-4 text-xs text-white/50">
+      <span>✓ Confirm</span>
+      <span>✗ Skip</span>
+    </div>
+  </div>
 }
