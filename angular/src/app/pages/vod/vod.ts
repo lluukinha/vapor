@@ -2,6 +2,7 @@ import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, Qu
 import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, from, map, Observable, of, ReplaySubject, shareReplay, skip, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { ChannelCategory, IChannel, MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
+import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { Router } from '@angular/router';
 import { GamepadService } from '../../services/gamepad.service';
 import { VodPlayerComponent } from '../../components/vod-player/vod-player';
@@ -11,7 +12,7 @@ import { DialogService } from '../../services/dialog.service';
 @Component({
   standalone: true,
   selector: 'app-vod',
-  imports: [CommonModule, VodPlayerComponent],
+  imports: [CommonModule, VodPlayerComponent, TranslocoModule],
   templateUrl: './vod.html',
   styleUrl: './vod.scss',
 })
@@ -24,6 +25,7 @@ export class VodComponent implements OnInit, OnDestroy {
   private _cdr = inject(ChangeDetectorRef);
   private _system = inject(SystemService);
   private _dialogService = inject(DialogService);
+  private _transloco = inject(TranslocoService);
 
   private _loadData$ = new ReplaySubject<void>(1);
   private readonly _destroy$ = new Subject<void>();
@@ -60,7 +62,7 @@ export class VodComponent implements OnInit, OnDestroy {
 
   public selectedCategory$ = new BehaviorSubject<string | null>(null);
 
-  private readonly CONTINUE_WATCHING = 'Continue watching';
+  public readonly CONTINUE_WATCHING = 'Continue watching';
 
   public filteredCategories$: Observable<ChannelCategory[]> = combineLatest([this.filter$, this._loadData$])
     .pipe(
@@ -125,105 +127,114 @@ export class VodComponent implements OnInit, OnDestroy {
   }
 
   // Session-only toggles — no DB changes
-  private _pageSelectOptions = [
-    {
-      name: 'Show all invisible channels',
-      callback: async (_channel: IChannel | null) => {
-        if (!await this._requirePin()) return;
-        this.systemConfig.isShowingHiddenChannels = true;
-        this.loadData();
-      }
-    },
-    {
-      name: 'Hide all invisible channels',
-      callback: (_channel: IChannel | null) => {
-        this.systemConfig.isShowingHiddenChannels = false;
-        this.loadData();
-      }
-    },
-    {
-      name: 'Unlock all locked channels',
-      callback: async (_channel: IChannel | null) => {
-        if (!await this._requirePin()) return;
-        this.systemConfig.isSessionUnlockedAll = true;
-        this._cdr.markForCheck();
-      }
-    },
-  ];
+  private get _pageSelectOptions() {
+    const t = (k: string) => this._transloco.translate(k) as string;
+    return [
+      {
+        name: t('options.showAllInvisibleChannels'),
+        callback: async (_channel: IChannel | null) => {
+          if (!await this._requirePin()) return;
+          this.systemConfig.isShowingHiddenChannels = true;
+          this.loadData();
+        }
+      },
+      {
+        name: t('options.hideAllInvisibleChannels'),
+        callback: (_channel: IChannel | null) => {
+          this.systemConfig.isShowingHiddenChannels = false;
+          this.loadData();
+        }
+      },
+      {
+        name: t('options.unlockAllLockedChannels'),
+        callback: async (_channel: IChannel | null) => {
+          if (!await this._requirePin()) return;
+          this.systemConfig.isSessionUnlockedAll = true;
+          this._cdr.markForCheck();
+        }
+      },
+    ];
+  }
 
   // Category-level DB operations
-  private _categoryStartOptions = [
-    {
-      name: 'Lock all',
-      callback: async (_channel: IChannel | null) => {
-        const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
-        const categories = await firstValueFrom(this.filteredCategories$);
-        await window.electronAPI.blockCategory(playlistId, MediaTypeEnum.VOD, categories[this.activeCategoryIndex].name, true);
-        this.loadData();
-      }
-    },
-    {
-      name: 'Unlock all',
-      callback: async (_channel: IChannel | null) => {
-        if (!await this._requirePin()) return;
-        const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
-        await window.electronAPI.blockCategory(playlistId, MediaTypeEnum.VOD, this.selectedCategory$.value!, false);
-        this.loadData();
-      }
-    },
-    {
-      name: 'Make all invisible',
-      callback: async (_channel: IChannel | null) => {
-        const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
-        await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.VOD, this.selectedCategory$.value!, true);
-        this.loadData();
-      }
-    },
-    {
-      name: 'Make all visible',
-      callback: async (_channel: IChannel | null) => {
-        if (!await this._requirePin()) return;
-        const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
-        await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.VOD, this.selectedCategory$.value!, false);
-        this.loadData();
-      }
-    },
-  ];
+  private get _categoryStartOptions() {
+    const t = (k: string) => this._transloco.translate(k) as string;
+    return [
+      {
+        name: t('options.lockAll'),
+        callback: async (_channel: IChannel | null) => {
+          const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+          const categories = await firstValueFrom(this.filteredCategories$);
+          await window.electronAPI.blockCategory(playlistId, MediaTypeEnum.VOD, categories[this.activeCategoryIndex].name, true);
+          this.loadData();
+        }
+      },
+      {
+        name: t('options.unlockAll'),
+        callback: async (_channel: IChannel | null) => {
+          if (!await this._requirePin()) return;
+          const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+          await window.electronAPI.blockCategory(playlistId, MediaTypeEnum.VOD, this.selectedCategory$.value!, false);
+          this.loadData();
+        }
+      },
+      {
+        name: t('options.makeAllInvisible'),
+        callback: async (_channel: IChannel | null) => {
+          const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+          await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.VOD, this.selectedCategory$.value!, true);
+          this.loadData();
+        }
+      },
+      {
+        name: t('options.makeAllVisible'),
+        callback: async (_channel: IChannel | null) => {
+          if (!await this._requirePin()) return;
+          const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+          await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.VOD, this.selectedCategory$.value!, false);
+          this.loadData();
+        }
+      },
+    ];
+  }
 
   // Per-channel DB operations
-  private _channelStartOptions = [
-    {
-      name: 'Lock',
-      callback: (channel: IChannel | null) => { this._blockChannel(channel!, true); }
-    },
-    {
-      name: 'Unlock',
-      callback: async (channel: IChannel | null) => {
-        if (!await this._requirePin()) return;
-        this._blockChannel(channel!, false);
-      }
-    },
-    {
-      name: 'Make invisible',
-      callback: (channel: IChannel | null) => { this._hideChannel(channel!, true); }
-    },
-    {
-      name: 'Make visible',
-      callback: async (channel: IChannel | null) => {
-        if (!await this._requirePin()) return;
-        this._hideChannel(channel!, false);
-      }
-    },
-    {
-      name: 'Clear progress',
-      callback: (channel: IChannel | null) => {
-        if (!channel) return;
-        channel.currentTime = 0;
-        window.electronAPI.updateChannelCurrentTime(channel.id, 0);
-        this._cdr.markForCheck();
-      }
-    },
-  ];
+  private get _channelStartOptions() {
+    const t = (k: string) => this._transloco.translate(k) as string;
+    return [
+      {
+        name: t('options.lock'),
+        callback: (channel: IChannel | null) => { this._blockChannel(channel!, true); }
+      },
+      {
+        name: t('options.unlock'),
+        callback: async (channel: IChannel | null) => {
+          if (!await this._requirePin()) return;
+          this._blockChannel(channel!, false);
+        }
+      },
+      {
+        name: t('options.makeInvisible'),
+        callback: (channel: IChannel | null) => { this._hideChannel(channel!, true); }
+      },
+      {
+        name: t('options.makeVisible'),
+        callback: async (channel: IChannel | null) => {
+          if (!await this._requirePin()) return;
+          this._hideChannel(channel!, false);
+        }
+      },
+      {
+        name: t('options.clearProgress'),
+        callback: (channel: IChannel | null) => {
+          if (!channel) return;
+          channel.currentTime = 0;
+          window.electronAPI.updateChannelCurrentTime(channel.id, 0);
+          this._cdr.markForCheck();
+        }
+      },
+    ];
+  }
 
   private async _requirePin(): Promise<boolean> {
     this._canInput$.next(false);
@@ -431,13 +442,13 @@ export class VodComponent implements OnInit, OnDestroy {
 
     if (savedTime > 0) {
       const choice = await this._dialogService.openMultiChoice(channel.name, null, [
-        { name: `Resume from ${this._formatTime(savedTime)}`, callback: () => {} },
-        { name: 'Start from beginning', callback: () => {} },
+        { name: this._transloco.translate('options.resumeFrom', { time: this._formatTime(savedTime) }) as string, callback: () => {} },
+        { name: this._transloco.translate('options.startFromBeginning') as string, callback: () => {} },
       ]);
       if (choice === null) { this._canInput$.next(true); return; }
       startTime = choice === 0 ? savedTime : 0;
     } else {
-      const confirmed = await this._dialogService.openConfirm(`Play "${channel.name}"?`);
+      const confirmed = await this._dialogService.openConfirm(this._transloco.translate('options.playConfirm', { name: channel.name }) as string);
       if (!confirmed) { this._canInput$.next(true); return; }
     }
 

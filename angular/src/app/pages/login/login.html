@@ -9,21 +9,21 @@
       [class.opacity-50]="loginType !== loginTypeEnum.URL"
       (click)="loginType = loginTypeEnum.URL"
     >
-      USAR URL
+      {{ 'login.useUrl' | transloco }}
     </button>
 
     <button
       [class.opacity-50]="loginType !== loginTypeEnum.USERNAME"
       (click)="loginType = loginTypeEnum.USERNAME"
     >
-      USAR LOGIN E SENHA
+      {{ 'login.useLoginAndPassword' | transloco }}
     </button>
 
     <button
       [class.opacity-50]="loginType !== loginTypeEnum.FILE"
       (click)="loginType = loginTypeEnum.FILE"
     >
-      USAR ARQUIVO
+      {{ 'login.useFile' | transloco }}
     </button>
   </div>
 
@@ -44,7 +44,7 @@
 
   }
 
-<button (click)="login()">Entrar</button>
+<button (click)="login()">{{ 'login.signIn' | transloco }}</button>
 
 <pre>{{ outputMessage }}</pre>
 

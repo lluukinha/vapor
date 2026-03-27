@@ -137,8 +137,8 @@ export class SystemService {
     this.loadSettings();
   }
 
-  async updateSettings(name: string, pin: string) {
-    await window.electronAPI.updateSettings(name, pin);
+  async updateSettings(name: string, pin: string, language: string) {
+    await window.electronAPI.updateSettings(name, pin, language);
     this.loadSettings();
   }
 }

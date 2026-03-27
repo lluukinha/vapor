@@ -16,7 +16,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   killProcess: () => ipcRenderer.invoke('kill-process'),
 
   /* DB RELATED */
-  updateSettings: (name: string, pin: string) => ipcRenderer.invoke('update-settings', name, pin),
+  updateSettings: (name: string, pin: string, language: string) => ipcRenderer.invoke('update-settings', name, pin, language),
   saveBackground: (filename: string, buffer: ArrayBuffer) => ipcRenderer.invoke('save-background', filename, buffer),
   removeBackground: () => ipcRenderer.invoke('remove-background'),
   getBackground: () => ipcRenderer.invoke('get-background'),

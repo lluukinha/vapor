@@ -8,9 +8,9 @@
       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6">
         <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
       </svg>
-      Back
+      {{ 'common.back' | transloco }}
     </button>
-    <span class="text-4xl font-semibold">Settings</span>
+    <span class="text-4xl font-semibold">{{ 'settings.title' | transloco }}</span>
     <div class="text-yellow-400 text-lg cursor-pointer" (click)="goHome()">
       {{ systemName$ | async }}
     </div>
@@ -20,32 +20,47 @@
     <div class="flex flex-col gap-6 w-full max-w-sm">
 
       <div class="flex flex-col gap-2">
-        <label class="text-gray-400 text-sm uppercase tracking-wider">App Name</label>
+        <label class="text-gray-400 text-sm uppercase tracking-wider">{{ 'settings.appName' | transloco }}</label>
         <div
           class="flex items-center justify-between bg-slate-800 border rounded px-4 py-3 transition-colors"
           [class.border-yellow-400]="isActiveItem('name')"
           [class.border-gray-600]="!isActiveItem('name')"
         >
-          <span class="text-white text-lg truncate">{{ name || 'Not set' }}</span>
+          <span class="text-white text-lg truncate">{{ name || ('common.notSet' | transloco) }}</span>
           <button
             (click)="editName()"
             class="ml-3 text-gray-400 hover:text-white transition-colors text-sm shrink-0"
-          >Edit</button>
+          >{{ 'common.edit' | transloco }}</button>
         </div>
       </div>
 
       <div class="flex flex-col gap-2">
-        <label class="text-gray-400 text-sm uppercase tracking-wider">PIN</label>
+        <label class="text-gray-400 text-sm uppercase tracking-wider">{{ 'settings.pin' | transloco }}</label>
         <div
           class="flex items-center justify-between bg-slate-800 border rounded px-4 py-3 transition-colors"
           [class.border-yellow-400]="isActiveItem('pin')"
           [class.border-gray-600]="!isActiveItem('pin')"
         >
-          <span class="text-white text-lg tracking-widest">{{ pin ? '••••' : 'Not set' }}</span>
+          <span class="text-white text-lg tracking-widest">{{ pin ? '••••' : ('common.notSet' | transloco) }}</span>
           <button
             (click)="editPin()"
             class="ml-3 text-gray-400 hover:text-white transition-colors text-sm shrink-0"
-          >Change</button>
+          >{{ 'common.change' | transloco }}</button>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <label class="text-gray-400 text-sm uppercase tracking-wider">{{ 'settings.language' | transloco }}</label>
+        <div
+          class="flex items-center justify-between bg-slate-800 border rounded px-4 py-3 transition-colors cursor-pointer"
+          [class.border-yellow-400]="isActiveItem('language')"
+          [class.border-gray-600]="!isActiveItem('language')"
+          (click)="_cycleLang()"
+        >
+          <span class="text-white text-lg uppercase">{{ activeLang }}</span>
+          @if (availableLangs.length > 1) {
+            <span class="ml-3 text-gray-400 text-sm">{{ availableLangs.join(' / ').toUpperCase() }}</span>
+          }
         </div>
       </div>
 
@@ -60,12 +75,12 @@
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 20.25h12m-7.5-3v3m3-3v3m-10.125-3h17.25c.621 0 1.125-.504 1.125-1.125V4.875c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125Z" />
           </svg>
-          Manage playlists
+          {{ 'settings.managePlaylists' | transloco }}
         </button>
       </div>
 
       <div class="border-t border-gray-700 pt-6 flex flex-col gap-3">
-        <label class="text-gray-400 text-sm uppercase tracking-wider">Background</label>
+        <label class="text-gray-400 text-sm uppercase tracking-wider">{{ 'settings.background' | transloco }}</label>
 
         @if (backgroundFile$ | async; as bgFile) {
           <div
@@ -77,12 +92,10 @@
             <button
               (click)="removeBg()"
               class="ml-3 text-red-400 hover:text-red-300 transition-colors shrink-0"
-            >
-              Remove
-            </button>
+            >{{ 'common.remove' | transloco }}</button>
           </div>
         } @else {
-          <span class="text-sm text-gray-500">Using default background</span>
+          <span class="text-sm text-gray-500">{{ 'settings.usingDefaultBackground' | transloco }}</span>
         }
 
         <input
@@ -98,7 +111,7 @@
             [disabled]="isUploadingBg"
             class="flex-1 py-2 rounded border border-gray-500 hover:border-white hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-gray-300"
           >
-            @if (isUploadingBg) { Uploading... } @else { Upload image or video }
+            @if (isUploadingBg) { {{ 'common.uploading' | transloco }} } @else { {{ 'settings.uploadImageOrVideo' | transloco }} }
           </button>
           <button
             (click)="openFolder()"

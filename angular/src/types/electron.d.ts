@@ -14,7 +14,7 @@ declare global {
       savePlaylist(playlistInfo: any, data: any): any;
 
       /* DB RELATED */
-      updateSettings(name: string, pin: string): any;
+      updateSettings(name: string, pin: string, language: string): any;
       saveBackground(filename: string, buffer: ArrayBuffer): Promise<boolean>;
       removeBackground(): Promise<boolean>;
       getBackground(): Promise<{ buffer: ArrayBuffer; filename: string } | null>;

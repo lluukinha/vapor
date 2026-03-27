@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { GamepadService } from '../../services/gamepad.service';
 import { MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
+import { TranslocoModule } from '@jsverse/transloco';
 import { firstValueFrom, map, Observable, of, shareReplay, Subject, switchMap, takeUntil } from 'rxjs';
 import { ElectronService } from '../../services/electron.service';
 import { SystemService } from '../../services/system.service';
@@ -10,7 +11,7 @@ import { SystemService } from '../../services/system.service';
 @Component({
   standalone: true,
   selector: 'app-home',
-  imports: [CommonModule],
+  imports: [CommonModule, TranslocoModule],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })

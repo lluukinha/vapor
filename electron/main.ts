@@ -70,8 +70,8 @@ ipcMain.handle('remove-session', async () => {
   return true;
 });
 
-ipcMain.handle('update-settings', (_, name: string, pin: string) => {
-  return db.prepare(`UPDATE settings SET name = @name, pin = @pin`).run({ name, pin });
+ipcMain.handle('update-settings', (_, name: string, pin: string, language: string) => {
+  return db.prepare(`UPDATE settings SET name = @name, pin = @pin, language = @language`).run({ name, pin, language });
 });
 
 const bgDir = () => path.join(app.getPath('userData'), 'backgrounds');
@@ -364,6 +364,7 @@ app.whenReady().then(() => {
     )
   `).run();
   try { db.prepare(`ALTER TABLE channels ADD COLUMN currentTime INTEGER NOT NULL DEFAULT 0`).run(); } catch {}
+  try { db.prepare(`ALTER TABLE settings ADD COLUMN language TEXT NOT NULL DEFAULT 'en'`).run(); } catch {}
   db.prepare(`
     CREATE TABLE IF NOT EXISTS settings
     (

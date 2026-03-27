@@ -4,6 +4,7 @@ import { ElectronService } from '../../services/electron.service';
 import { IptvService } from '../../services/iptv.service';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
+import { TranslocoModule } from '@jsverse/transloco';
 
 enum LoginTypeEnum {
   URL,
@@ -15,7 +16,7 @@ enum LoginTypeEnum {
   selector: 'app-login',
   templateUrl: './login.html',
   standalone: true,
-  imports: [CommonModule, FormsModule]
+  imports: [CommonModule, FormsModule, TranslocoModule]
 })
 export class LoginComponent {
   private _electron = inject(ElectronService);

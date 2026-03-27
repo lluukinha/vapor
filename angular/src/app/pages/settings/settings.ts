@@ -5,13 +5,14 @@ import { BehaviorSubject, firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { GamepadService } from '../../services/gamepad.service';
 import { SystemService } from '../../services/system.service';
 import { DialogService } from '../../services/dialog.service';
+import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 
-type NavItem = 'name' | 'pin' | 'playlists' | 'removeBg' | 'openFolder';
+type NavItem = 'name' | 'pin' | 'language' | 'playlists' | 'removeBg' | 'openFolder';
 
 @Component({
   standalone: true,
   selector: 'app-settings',
-  imports: [CommonModule],
+  imports: [CommonModule, TranslocoModule],
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
 })
@@ -23,13 +24,16 @@ export class SettingsComponent implements OnInit, OnDestroy {
   private _system = inject(SystemService);
   private _cdr = inject(ChangeDetectorRef);
   private _dialogService = inject(DialogService);
+  private _transloco = inject(TranslocoService);
 
   private readonly _destroy$ = new Subject<void>();
   private readonly _canInput$ = new BehaviorSubject<boolean>(true);
   private _hasBgFile = false;
 
+  public readonly availableLangs = this._transloco.getAvailableLangs() as string[];
+
   private get _navItems(): NavItem[] {
-    return ['name', 'pin', 'playlists', ...(this._hasBgFile ? ['removeBg' as NavItem] : []), 'openFolder'];
+    return ['name', 'pin', 'language', 'playlists', ...(this._hasBgFile ? ['removeBg' as NavItem] : []), 'openFolder'];
   }
 
   public activeSettingIndex = 0;
@@ -38,6 +42,16 @@ export class SettingsComponent implements OnInit, OnDestroy {
   public name = '';
   public pin = '';
   public isUploadingBg = false;
+
+  get activeLang(): string {
+    return this._transloco.getActiveLang();
+  }
+
+  async setLanguage(lang: string) {
+    this._transloco.setActiveLang(lang);
+    await this._system.updateSettings(this.name, this.pin, lang);
+    this._cdr.markForCheck();
+  }
 
   isActiveItem(id: NavItem): boolean {
     return this._navItems[this.activeSettingIndex] === id;
@@ -93,10 +107,17 @@ export class SettingsComponent implements OnInit, OnDestroy {
     switch (this._navItems[this.activeSettingIndex]) {
       case 'name':       this.editName(); break;
       case 'pin':        this.editPin(); break;
+      case 'language':   this._cycleLang(); break;
       case 'playlists':  this.goToPlaylists(); break;
       case 'removeBg':   this.removeBg(); break;
       case 'openFolder': this.openFolder(); break;
     }
+  }
+
+  public async _cycleLang() {
+    const langs = this.availableLangs;
+    const idx = langs.indexOf(this.activeLang);
+    await this.setLanguage(langs[(idx + 1) % langs.length]);
   }
 
   async editName() {
@@ -106,7 +127,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
     if (typeof result !== 'string' || result.trim().length === 0) return;
 
     this.name = result.trim();
-    await this._system.updateSettings(this.name, this.pin);
+    await this._system.updateSettings(this.name, this.pin, this.activeLang);
     this._cdr.markForCheck();
   }
 
@@ -121,7 +142,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this._canInput$.next(true);
     if (newPin === null) return;
     this.pin = newPin;
-    await this._system.updateSettings(this.name, this.pin);
+    await this._system.updateSettings(this.name, this.pin, this.activeLang);
     this._cdr.markForCheck();
   }
 

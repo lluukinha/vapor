@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { BehaviorSubject, combineLatest, firstValueFrom, map, Subject, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
+import { TranslocoModule } from '@jsverse/transloco';
 import { Router } from '@angular/router';
 import { GamepadService } from '../../services/gamepad.service';
 import { SystemService } from '../../services/system.service';
@@ -11,7 +12,7 @@ import { DialogService } from '../../services/dialog.service';
 @Component({
   standalone: true,
   selector: 'app-playlists',
-  imports: [CommonModule],
+  imports: [CommonModule, TranslocoModule],
   templateUrl: './playlists.html',
   styleUrl: './playlists.scss',
 })

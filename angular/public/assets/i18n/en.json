@@ -1,0 +1,67 @@
+{
+  "common": {
+    "back": "Back",
+    "edit": "Edit",
+    "change": "Change",
+    "delete": "Delete",
+    "remove": "Remove",
+    "notSet": "Not set",
+    "live": "LIVE",
+    "uploading": "Uploading...",
+    "default": "default",
+    "continueWatching": "Continue watching",
+    "showingResultsFor": "Showing results for: {{ filter }}",
+    "showingAll": "Showing all"
+  },
+  "settings": {
+    "title": "Settings",
+    "appName": "App Name",
+    "pin": "PIN",
+    "managePlaylists": "Manage playlists",
+    "background": "Background",
+    "usingDefaultBackground": "Using default background",
+    "uploadImageOrVideo": "Upload image or video",
+    "language": "Language"
+  },
+  "playlists": {
+    "title": "Playlists",
+    "liveChannels": "{{ count }} live channels",
+    "movies": "{{ count }} movies",
+    "seriesEpisodes": "{{ count }} series episodes",
+    "importPlaylist": "Import playlist",
+    "hint": "← → Navigate · A Set as default · B Back"
+  },
+  "login": {
+    "useUrl": "Use URL",
+    "useLoginAndPassword": "Use Login & Password",
+    "useFile": "Use File",
+    "signIn": "Sign in"
+  },
+  "series": {
+    "season": "Season {{ n }}",
+    "episodes": "{{ count }} episodes"
+  },
+  "channels": {
+    "live": "LIVE"
+  },
+  "options": {
+    "showAllInvisibleChannels": "Show all invisible channels",
+    "hideAllInvisibleChannels": "Hide all invisible channels",
+    "unlockAllLockedChannels": "Unlock all locked channels",
+    "showAllInvisibleEpisodes": "Show all invisible episodes",
+    "hideAllInvisibleEpisodes": "Hide all invisible episodes",
+    "unlockAllLockedEpisodes": "Unlock all locked episodes",
+    "lockAll": "Lock all",
+    "unlockAll": "Unlock all",
+    "makeAllInvisible": "Make all invisible",
+    "makeAllVisible": "Make all visible",
+    "lock": "Lock",
+    "unlock": "Unlock",
+    "makeInvisible": "Make invisible",
+    "makeVisible": "Make visible",
+    "clearProgress": "Clear progress",
+    "resumeFrom": "Resume from {{ time }}",
+    "startFromBeginning": "Start from beginning",
+    "playConfirm": "Play \"{{ name }}\"?"
+  }
+}
