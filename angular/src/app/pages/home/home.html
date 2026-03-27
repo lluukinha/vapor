@@ -26,7 +26,7 @@
           [class.font-bold]="selectedSectionIndex === $index"
           (click)="onClickSection(section, $event)"
         >
-          {{ section.name }}
+          {{ 'home.' + section.id | transloco }}
         </button>
       }
     </div>

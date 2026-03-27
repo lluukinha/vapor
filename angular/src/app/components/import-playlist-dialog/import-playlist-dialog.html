@@ -7,7 +7,7 @@
 
   <!-- Header -->
   <div class="px-5 pt-5 pb-4 border-b border-white/10 flex items-center justify-between">
-    <h2 class="text-lg font-semibold">Import Playlist</h2>
+    <h2 class="text-lg font-semibold">{{ 'importPlaylist.title' | transloco }}</h2>
     @if (outputMessage) {
       <p class="text-sm text-red-400">{{ outputMessage }}</p>
     }
@@ -28,7 +28,7 @@
         [class.border-transparent]="loginType !== loginTypeEnum.USERNAME"
         [class.text-white/40]="loginType !== loginTypeEnum.USERNAME"
         (click)="switchTab(loginTypeEnum.USERNAME)"
-      >Login</button>
+      >{{ 'importPlaylist.tabLogin' | transloco }}</button>
       <button
         class="px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px"
         [class.border-yellow-400]="loginType === loginTypeEnum.URL"
@@ -44,7 +44,7 @@
         [class.border-transparent]="loginType !== loginTypeEnum.FILE"
         [class.text-white/40]="loginType !== loginTypeEnum.FILE"
         (click)="switchTab(loginTypeEnum.FILE)"
-      >File</button>
+      >{{ 'importPlaylist.tabFile' | transloco }}</button>
     </div>
 
     <!-- Fields -->
@@ -52,15 +52,15 @@
 
       <!-- Name (always visible) -->
       <div class="flex flex-col gap-1">
-        <label class="text-xs text-white/40 uppercase tracking-widest">Name</label>
+        <label class="text-xs text-white/40 uppercase tracking-widest">{{ 'importPlaylist.fieldName' | transloco }}</label>
         <div
           class="flex items-center justify-between bg-slate-800 border rounded px-4 py-3 transition-colors hover:border-yellow-400"
           [class.border-yellow-400]="isActiveField('name')"
           [class.border-white/10]="!isActiveField('name')"
           (click)="_editField('name')"
         >
-          <span class="text-white truncate">{{ values.name || 'Not set' }}</span>
-          <button class="ml-3 text-white/40 hover:text-white text-sm shrink-0 transition-colors">Edit</button>
+          <span class="text-white truncate">{{ values.name || ('common.notSet' | transloco) }}</span>
+          <button class="ml-3 text-white/40 hover:text-white text-sm shrink-0 transition-colors">{{ 'common.edit' | transloco }}</button>
         </div>
       </div>
 
@@ -73,47 +73,47 @@
             [class.border-white/10]="!isActiveField('url')"
             (click)="_editField('url')"
           >
-            <span class="text-white text-sm truncate">{{ values.url || 'Not set' }}</span>
-            <button class="ml-3 text-white/40 hover:text-white text-sm shrink-0 transition-colors">Edit</button>
+            <span class="text-white text-sm truncate">{{ values.url || ('common.notSet' | transloco) }}</span>
+            <button class="ml-3 text-white/40 hover:text-white text-sm shrink-0 transition-colors">{{ 'common.edit' | transloco }}</button>
           </div>
         </div>
       }
 
       @else if (loginType === loginTypeEnum.USERNAME) {
         <div class="flex flex-col gap-1">
-          <label class="text-xs text-white/40 uppercase tracking-widest">Host</label>
+          <label class="text-xs text-white/40 uppercase tracking-widest">{{ 'importPlaylist.fieldHost' | transloco }}</label>
           <div
             class="flex items-center justify-between bg-slate-800 border rounded px-4 py-3 transition-colors hover:border-yellow-400"
             [class.border-yellow-400]="isActiveField('host')"
             [class.border-white/10]="!isActiveField('host')"
             (click)="_editField('host')"
           >
-            <span class="text-white text-sm truncate">{{ values.host || 'Not set' }}</span>
-            <button class="ml-3 text-white/40 hover:text-white text-sm shrink-0 transition-colors">Edit</button>
+            <span class="text-white text-sm truncate">{{ values.host || ('common.notSet' | transloco) }}</span>
+            <button class="ml-3 text-white/40 hover:text-white text-sm shrink-0 transition-colors">{{ 'common.edit' | transloco }}</button>
           </div>
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs text-white/40 uppercase tracking-widest">Username</label>
+          <label class="text-xs text-white/40 uppercase tracking-widest">{{ 'importPlaylist.fieldUsername' | transloco }}</label>
           <div
             class="flex items-center justify-between bg-slate-800 border rounded px-4 py-3 transition-colors hover:border-yellow-400"
             [class.border-yellow-400]="isActiveField('username')"
             [class.border-white/10]="!isActiveField('username')"
             (click)="_editField('username')"
           >
-            <span class="text-white text-sm truncate">{{ values.username || 'Not set' }}</span>
-            <button class="ml-3 text-white/40 hover:text-white text-sm shrink-0 transition-colors">Edit</button>
+            <span class="text-white text-sm truncate">{{ values.username || ('common.notSet' | transloco) }}</span>
+            <button class="ml-3 text-white/40 hover:text-white text-sm shrink-0 transition-colors">{{ 'common.edit' | transloco }}</button>
           </div>
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs text-white/40 uppercase tracking-widest">Password</label>
+          <label class="text-xs text-white/40 uppercase tracking-widest">{{ 'importPlaylist.fieldPassword' | transloco }}</label>
           <div
             class="flex items-center justify-between bg-slate-800 border rounded px-4 py-3 transition-colors hover:border-yellow-400"
             [class.border-yellow-400]="isActiveField('password')"
             [class.border-white/10]="!isActiveField('password')"
             (click)="_editField('password')"
           >
-            <span class="text-white text-sm tracking-widest">{{ values.password ? '••••' : 'Not set' }}</span>
-            <button class="ml-3 text-white/40 hover:text-white text-sm shrink-0 transition-colors">Edit</button>
+            <span class="text-white text-sm tracking-widest">{{ values.password ? '••••' : ('common.notSet' | transloco) }}</span>
+            <button class="ml-3 text-white/40 hover:text-white text-sm shrink-0 transition-colors">{{ 'common.edit' | transloco }}</button>
           </div>
         </div>
       }
@@ -121,14 +121,14 @@
       @else if (loginType === loginTypeEnum.FILE) {
         <div class="flex flex-col gap-2">
           <label class="text-xs text-white/40 uppercase tracking-widest">
-            File <span class="normal-case text-white/20">(mouse only)</span>
+            {{ 'importPlaylist.fieldFile' | transloco }} <span class="normal-case text-white/20">{{ 'importPlaylist.mouseOnly' | transloco }}</span>
           </label>
           <div class="flex items-center gap-3">
             <input #fileInput type="file" accept=".m3u,.m3u8" class="hidden" (change)="onFileSelected($event)" />
             <button
               (click)="fileInput.click()"
               class="px-4 py-2 rounded border border-white/10 hover:border-white/40 text-white/60 hover:text-white text-sm transition-colors"
-            >Choose file</button>
+            >{{ 'importPlaylist.chooseFile' | transloco }}</button>
             @if (selectedFileName) {
               <span class="text-sm text-white/60 truncate">{{ selectedFileName }}</span>
             }
@@ -140,12 +140,12 @@
 
     <!-- Footer -->
     <div class="flex items-center justify-between px-5 pb-5 pt-3 border-t border-white/10">
-      <p class="text-xs text-white/20">← → Tab · ↑↓ Navigate · A Edit · Start Import</p>
+      <p class="text-xs text-white/20">{{ 'importPlaylist.hint' | transloco }}</p>
       <div class="flex gap-3">
         <button
           (click)="closeDialog()"
           class="px-4 py-2 rounded border border-white/10 hover:border-white/40 text-white/60 hover:text-white text-sm transition-colors"
-        >Cancel</button>
+        >{{ 'importPlaylist.cancel' | transloco }}</button>
         <button
           (click)="import()"
           [disabled]="!isFormValid"
@@ -156,7 +156,7 @@
             'bg-slate-700 text-white/30 cursor-not-allowed border-transparent': !isFormValid && !isActiveField('import'),
             'bg-slate-700 text-white/30 cursor-not-allowed border-yellow-400': !isFormValid && isActiveField('import')
           }"
-        >Import</button>
+        >{{ 'importPlaylist.import' | transloco }}</button>
       </div>
     </div>
 

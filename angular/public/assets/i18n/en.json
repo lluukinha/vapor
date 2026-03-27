@@ -44,6 +44,29 @@
   "channels": {
     "live": "LIVE"
   },
+  "importPlaylist": {
+    "title": "Import Playlist",
+    "tabLogin": "Login",
+    "tabFile": "File",
+    "fieldName": "Name",
+    "fieldHost": "Host",
+    "fieldUsername": "Username",
+    "fieldPassword": "Password",
+    "fieldFile": "File",
+    "mouseOnly": "(mouse only)",
+    "chooseFile": "Choose file",
+    "cancel": "Cancel",
+    "import": "Import",
+    "hint": "← → Tab · ↑↓ Navigate · A Edit · Start Import",
+    "errorImporting": "Error importing playlist. Try again."
+  },
+  "home": {
+    "live": "Live channels",
+    "vod": "Movies",
+    "series": "Series",
+    "settings": "Settings",
+    "exit": "Exit"
+  },
   "options": {
     "showAllInvisibleChannels": "Show all invisible channels",
     "hideAllInvisibleChannels": "Hide all invisible channels",

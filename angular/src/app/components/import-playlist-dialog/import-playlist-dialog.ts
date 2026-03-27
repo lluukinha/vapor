@@ -6,6 +6,7 @@ import { GamepadService } from "../../services/gamepad.service";
 import { SystemService } from "../../services/system.service";
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { DialogService } from "../../services/dialog.service";
+import { TranslocoModule, TranslocoService } from "@jsverse/transloco";
 
 enum LoginTypeEnum { URL, USERNAME, FILE }
 
@@ -22,7 +23,7 @@ const FIELDS_BY_TAB: Record<LoginTypeEnum, FieldId[]> = {
 @Component({
   standalone: true,
   selector: 'app-import-playlist-dialog',
-  imports: [CommonModule, MatProgressSpinnerModule],
+  imports: [CommonModule, MatProgressSpinnerModule, TranslocoModule],
   templateUrl: './import-playlist-dialog.html',
 })
 export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
@@ -30,6 +31,7 @@ export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
 
   private readonly _gamepad = inject(GamepadService);
   private readonly _system = inject(SystemService);
+  private readonly _transloco = inject(TranslocoService);
   private readonly _cdr = inject(ChangeDetectorRef);
   private readonly _dialogService = inject(DialogService);
   private readonly _destroy$ = new Subject<void>();
@@ -183,7 +185,7 @@ export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
     this._canInput$.next(true);
 
     if (!importResponse) {
-      this.outputMessage = 'Error importing playlist. Try again.';
+      this.outputMessage = this._transloco.translate('importPlaylist.errorImporting') as string;
       this._cdr.markForCheck();
       return;
     }

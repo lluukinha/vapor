@@ -34,7 +34,7 @@ export const appConfig: ApplicationConfig = {
     { provide: MAT_DIALOG_DEFAULT_OPTIONS, useValue: dialogDefaults },
     provideTransloco({
       config: {
-        availableLangs: ['en'],
+        availableLangs: ['en', 'pt-BR'],
         defaultLang: 'en',
         reRenderOnLangChange: true,
         prodMode: !isDevMode(),
