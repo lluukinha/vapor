@@ -162,6 +162,14 @@ export class SeriesComponent implements OnInit, OnDestroy {
           this._cdr.markForCheck();
         }
       },
+      {
+        name: t('options.clearAllProgress'),
+        callback: async (_channel: IChannel | null) => {
+          const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+          await window.electronAPI.clearAllProgress(playlistId, MediaTypeEnum.SERIES);
+          this.loadData();
+        }
+      },
     ];
   }
 

@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   blockChannel: (channelId: number, isBlocked: boolean) => ipcRenderer.invoke('block-channel', channelId, isBlocked),
   updateChannelDuration: (channelId: number, duration: number) => ipcRenderer.invoke('update-channel-duration', channelId, duration),
   updateChannelCurrentTime: (channelId: number, currentTime: number) => ipcRenderer.invoke('update-channel-current-time', channelId, currentTime),
+  clearAllProgress: (playlistId: number, type: string) => ipcRenderer.invoke('clear-all-progress', playlistId, type),
   /* DB RELATED */
 
   quit: () => ipcRenderer.invoke('quit')

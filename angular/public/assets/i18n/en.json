@@ -83,6 +83,7 @@
     "makeInvisible": "Make invisible",
     "makeVisible": "Make visible",
     "clearProgress": "Clear progress",
+    "clearAllProgress": "Clear all wached",
     "resumeFrom": "Resume from {{ time }}",
     "startFromBeginning": "Start from beginning",
     "playConfirm": "Play \"{{ name }}\"?"

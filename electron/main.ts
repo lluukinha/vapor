@@ -220,6 +220,12 @@ ipcMain.handle('update-channel-current-time', (_, channelId: number, currentTime
     .run({ channelId, currentTime: Math.floor(currentTime) });
 });
 
+ipcMain.handle('clear-all-progress', (_, playlistId: number, type: string) => {
+  return db
+    .prepare(`UPDATE channels SET currentTime = 0 WHERE playlistId = @playlistId AND type = @type`)
+    .run({ playlistId, type });
+});
+
 ipcMain.handle('hide-category', (_, playlistId: number, type: string, category: string, isHidden: boolean) => {
   return db
     .prepare(`UPDATE channels SET isHidden = @isHidden WHERE playlistId = @playlistId AND type = @type AND category = @category`)

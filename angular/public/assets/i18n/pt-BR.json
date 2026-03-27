@@ -83,6 +83,7 @@
     "makeInvisible": "Tornar invisível",
     "makeVisible": "Tornar visível",
     "clearProgress": "Limpar progresso",
+    "clearAllProgress": "Limpar todos os assistidos",
     "resumeFrom": "Continuar de {{ time }}",
     "startFromBeginning": "Começar do início",
     "playConfirm": "Reproduzir \"{{ name }}\"?"
