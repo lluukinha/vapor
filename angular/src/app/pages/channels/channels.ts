@@ -70,6 +70,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
       map(cats => cats
         .filter(c => !c.isFullyHidden || this.systemConfig.isShowingHiddenChannels)
         .map(c => ({ ...c, isFullyLocked: !!c.isFullyLocked, isFullyHidden: !!c.isFullyHidden }))
+        .sort((a: any, b: any) => a.isFullyLocked - b.isFullyLocked)
       ),
       shareReplay(1),
     );

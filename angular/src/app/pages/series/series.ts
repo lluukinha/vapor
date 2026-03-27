@@ -79,7 +79,8 @@ export class SeriesComponent implements OnInit, OnDestroy {
       map(([cats, resumeChannels]) => {
         const filtered = cats
           .filter((c: any) => !c.isFullyHidden || this.systemConfig.isShowingHiddenChannels)
-          .map((c: any) => ({ ...c, isFullyLocked: !!c.isFullyLocked, isFullyHidden: !!c.isFullyHidden }));
+          .map((c: any) => ({ ...c, isFullyLocked: !!c.isFullyLocked, isFullyHidden: !!c.isFullyHidden }))
+          .sort((a: any, b: any) => a.isFullyLocked - b.isFullyLocked);
         const uniqueShows = new Set(resumeChannels.map(c => c.show).filter(Boolean));
         if (uniqueShows.size > 0) {
           return [{ name: this.CONTINUE_WATCHING, quantity: uniqueShows.size }, ...filtered] as SeriesCategory[];

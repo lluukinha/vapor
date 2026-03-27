@@ -196,6 +196,8 @@ ipcMain.handle('get-resume-channels', (_, playlistId: number, type: string) => {
       WHERE playlistId = @playlistId
       AND type = @type
       AND currentTime > 0
+      AND IsHidden = 0
+      AND IsBlocked = 0
     )
   `).all({ playlistId, type });
 });
