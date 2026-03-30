@@ -377,8 +377,10 @@ const probeDuration = async (target: string): Promise<number> => {
 
     // Timeout safety
     const timeout = setTimeout(() => {
+      console.log('fim 10s')
       if (!found) {
         ffmpeg.kill('SIGKILL');
+        console.log('fim 10s 2')
         reject(new Error('Probe timeout'));
       }
     }, 10000);
