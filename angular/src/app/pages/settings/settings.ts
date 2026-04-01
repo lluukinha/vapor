@@ -2,12 +2,13 @@ import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, Vi
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { BehaviorSubject, firstValueFrom, Subject, takeUntil } from 'rxjs';
+import { MediaTypeEnum } from '../../models/channel.model';
 import { GamepadService } from '../../services/gamepad.service';
 import { SystemService } from '../../services/system.service';
 import { DialogService } from '../../services/dialog.service';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 
-type NavItem = 'name' | 'pin' | 'language' | 'playlists' | 'removeBg' | 'openFolder';
+type NavItem = 'name' | 'pin' | 'language' | 'deleteMoviesHistory' | 'deleteSeriesHistory' | 'playlists' | 'removeBg' | 'openFolder';
 
 @Component({
   standalone: true,
@@ -31,9 +32,10 @@ export class SettingsComponent implements OnInit, OnDestroy {
   private _hasBgFile = false;
 
   public readonly availableLangs = this._transloco.getAvailableLangs() as string[];
+  public readonly MediaTypeEnum = MediaTypeEnum;
 
   private get _navItems(): NavItem[] {
-    return ['name', 'pin', 'language', 'playlists', ...(this._hasBgFile ? ['removeBg' as NavItem] : []), 'openFolder'];
+    return ['name', 'pin', 'language', 'deleteMoviesHistory', 'deleteSeriesHistory', 'playlists', ...(this._hasBgFile ? ['removeBg' as NavItem] : []), 'openFolder'];
   }
 
   public activeSettingIndex = 0;
@@ -107,8 +109,10 @@ export class SettingsComponent implements OnInit, OnDestroy {
     switch (this._navItems[this.activeSettingIndex]) {
       case 'name':       this.editName(); break;
       case 'pin':        this.editPin(); break;
-      case 'language':   this._cycleLang(); break;
-      case 'playlists':  this.goToPlaylists(); break;
+      case 'language':             this._cycleLang(); break;
+      case 'deleteMoviesHistory':  this.deleteHistory(MediaTypeEnum.VOD); break;
+      case 'deleteSeriesHistory':  this.deleteHistory(MediaTypeEnum.SERIES); break;
+      case 'playlists':            this.goToPlaylists(); break;
       case 'removeBg':   this.removeBg(); break;
       case 'openFolder': this.openFolder(); break;
     }
@@ -127,6 +131,17 @@ export class SettingsComponent implements OnInit, OnDestroy {
     );
     this._canInput$.next(true);
     if (result !== null) await options[result].callback();
+  }
+
+  async deleteHistory(type: MediaTypeEnum) {
+    this._canInput$.next(false);
+    const confirmed = await this._dialogService.openConfirm(
+      this._transloco.translate('settings.deleteHistoryConfirm') as string
+    );
+    this._canInput$.next(true);
+    if (!confirmed) return;
+    const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+    await window.electronAPI.clearAllProgress(playlistId, type);
   }
 
   async editName() {

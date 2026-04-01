@@ -21,7 +21,11 @@
     "background": "Background",
     "usingDefaultBackground": "Using default background",
     "uploadImageOrVideo": "Upload image or video",
-    "language": "Language"
+    "language": "Language",
+    "deleteMoviesHistory": "Delete movies history",
+    "deleteSeriesHistory": "Delete series history",
+    "deleteHistoryConfirm": "Are you sure? This will clear all watch progress.",
+    "history": "History"
   },
   "playlists": {
     "title": "Playlists",

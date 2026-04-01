@@ -21,7 +21,11 @@
     "background": "Plano de fundo",
     "usingDefaultBackground": "Usando plano de fundo padrão",
     "uploadImageOrVideo": "Enviar imagem ou vídeo",
-    "language": "Idioma"
+    "language": "Idioma",
+    "deleteMoviesHistory": "Apagar histórico de filmes",
+    "deleteSeriesHistory": "Apagar histórico de séries",
+    "deleteHistoryConfirm": "Tem certeza? Isso vai limpar todo o progresso assistido.",
+    "history": "Histórico"
   },
   "playlists": {
     "title": "Playlists",

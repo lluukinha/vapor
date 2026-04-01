@@ -64,6 +64,28 @@
         </div>
       </div>
 
+      <div class="flex flex-col gap-2">
+        <label class="text-gray-400 text-sm uppercase tracking-wider">{{ 'settings.history' | transloco }}</label>
+        <button
+          (click)="deleteHistory(MediaTypeEnum.VOD)"
+          class="w-full flex items-center justify-between bg-slate-800 border rounded px-4 py-3 transition-colors text-left"
+          [class.border-yellow-400]="isActiveItem('deleteMoviesHistory')"
+          [class.border-gray-600]="!isActiveItem('deleteMoviesHistory')"
+        >
+          <span class="text-white">{{ 'settings.deleteMoviesHistory' | transloco }}</span>
+          <span class="text-red-400 text-sm">{{ 'common.delete' | transloco }}</span>
+        </button>
+        <button
+          (click)="deleteHistory(MediaTypeEnum.SERIES)"
+          class="w-full flex items-center justify-between bg-slate-800 border rounded px-4 py-3 transition-colors text-left"
+          [class.border-yellow-400]="isActiveItem('deleteSeriesHistory')"
+          [class.border-gray-600]="!isActiveItem('deleteSeriesHistory')"
+        >
+          <span class="text-white">{{ 'settings.deleteSeriesHistory' | transloco }}</span>
+          <span class="text-red-400 text-sm">{{ 'common.delete' | transloco }}</span>
+        </button>
+      </div>
+
       <div class="border-t border-gray-700 pt-6">
         <button
           (click)="goToPlaylists()"
