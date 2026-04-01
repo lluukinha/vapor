@@ -22,6 +22,7 @@ export class PlayerComponent implements OnDestroy {
   @ViewChild('video', { static: true }) videoRef!: ElementRef<HTMLVideoElement>;
   @Output() playerClicked = new EventEmitter();
   @Output() videoDuration = new EventEmitter<number>();
+  @Output() ended = new EventEmitter();
 
   private readonly _cdr = inject(ChangeDetectorRef);
   private readonly _iptv = inject(IptvService);
@@ -36,12 +37,17 @@ export class PlayerComponent implements OnDestroy {
   public isShowingDetails: boolean = false;
   public channelInfo: IChannel | null = null;
   public progressPercent = 0;
+  public endCalled = false;
 
   startProgressWatcher() {
     const update = () => {
       const duration = this.videoDuration$.value;
       if (duration > 0) {
         this.progressPercent = (this.getLogicalCurrentTime() / duration) * 100;
+        if (!this.endCalled && this.videoRef.nativeElement.ended) {
+          this.endCalled = true;
+          this.ended.emit();
+        }
       }
       requestAnimationFrame(update);
     };

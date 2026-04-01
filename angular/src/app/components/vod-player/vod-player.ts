@@ -43,6 +43,7 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
   @Input() hasNext: boolean = false;
   @Input() hasPrevious: boolean = false;
   @Input() showPausePlay: boolean = true;
+  @Input() showNext: boolean = false;
 
   private readonly _gamepad = inject(GamepadService);
   private readonly _cdr = inject(ChangeDetectorRef);
@@ -85,6 +86,18 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
     return this.showPausePlay || this.hasPrevious || this.hasNext;
   }
 
+  pausePlay() {
+    const isPaused = this.playerRef.videoRef.nativeElement.paused;
+
+    if (isPaused) {
+      this.playerRef.videoRef.nativeElement.play();
+      this.isPaused = false;
+    } else {
+      this.playerRef.videoRef.nativeElement.pause();
+      this.isPaused = true;
+    }
+  }
+
   isButtonEnabled(btn: ButtonType): boolean {
     if (btn === 'prev') return this.hasPrevious;
     if (btn === 'next') return this.hasNext;
@@ -93,6 +106,12 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
 
   isButtonActive(btn: ButtonType): boolean {
     return this._activeRow === 'buttons' && this._enabledButtons[this._activeButtonIndex] === btn;
+  }
+
+  videoEnded() {
+    if (this.hasNext && this.showPausePlay && this.showNext) {
+      this.nextRequested.emit(this.playerRef.getLogicalCurrentTime());
+    }
   }
 
   ngOnInit() {
