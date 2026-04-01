@@ -1,5 +1,4 @@
 
-
 <div class="flex h-full flex-col w-full justify-around">
 
   <div
@@ -14,21 +13,43 @@
 
   @if (sections$ | async; as sections) {
     <div
-      class="flex flex-col justify-around items-center gap-2 opacity-0"
+      class="flex flex-col items-center gap-0 opacity-0"
       [ngClass]="{
         'transition-opacity ease-in duration-700 opacity-100': isShowingButtons$ | async
       }"
     >
-      @for (section of sections; track section.id) {
-        <button
-          type="button"
-          class="text-white text-shadow-md text-shadow-lg/30 text-2xl flex items-center hover:font-bold"
-          [class.font-bold]="selectedSectionIndex === $index"
-          (click)="onClickSection(section, $event)"
-        >
-          {{ 'home.' + section.id | transloco }}
-        </button>
-      }
+
+      <div class="w-full max-w-xs px-6 h-9 flex items-center justify-center opacity-15 cursor-pointer" (click)="moveIndex(-2, sections)">
+        @if (sections[selectedSectionIndex - 2]) {
+          <span class="text-white text-sm">{{ 'home.' + sections[selectedSectionIndex - 2].id | transloco }}</span>
+        }
+      </div>
+
+      <div class="w-full max-w-xs px-6 h-10 flex items-center justify-center opacity-40 cursor-pointer" (click)="moveIndex(-1, sections)">
+        @if (sections[selectedSectionIndex - 1]) {
+          <span class="text-white text-base">{{ 'home.' + sections[selectedSectionIndex - 1].id | transloco }}</span>
+        }
+      </div>
+
+      <div
+        class="w-full max-w-xs px-6 h-14 flex items-center justify-center border-t border-b border-yellow-400/40 bg-yellow-400/5 cursor-pointer"
+        (click)="onClickSection(sections[selectedSectionIndex], $event)"
+      >
+        <span class="text-yellow-400 text-2xl font-bold">{{ 'home.' + sections[selectedSectionIndex].id | transloco }}</span>
+      </div>
+
+      <div class="w-full max-w-xs px-6 h-10 flex items-center justify-center opacity-40 cursor-pointer" (click)="moveIndex(1, sections)">
+        @if (sections[selectedSectionIndex + 1]) {
+          <span class="text-white text-base">{{ 'home.' + sections[selectedSectionIndex + 1].id | transloco }}</span>
+        }
+      </div>
+
+      <div class="w-full max-w-xs px-6 h-9 flex items-center justify-center opacity-15 cursor-pointer" (click)="moveIndex(2, sections)">
+        @if (sections[selectedSectionIndex + 2]) {
+          <span class="text-white text-sm">{{ 'home.' + sections[selectedSectionIndex + 2].id | transloco }}</span>
+        }
+      </div>
+
     </div>
   }
 </div>

@@ -118,9 +118,15 @@ export class HomeComponent implements OnDestroy {
   onClickSection(section: any, event: MouseEvent) {
     event.preventDefault();
     event.stopPropagation();
-    // 🔒 bloqueia o confirm que vem do keydown
-    console.log(event);
     section.method();
+  }
+
+  moveIndex(offset: number, sections: any[]) {
+    const next = this.selectedSectionIndex + offset;
+    if (next >= 0 && next < sections.length) {
+      this.selectedSectionIndex = next;
+      this._cdr.markForCheck();
+    }
   }
 
   goLiveChannels() {
