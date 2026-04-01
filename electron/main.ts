@@ -411,6 +411,11 @@ const getName = (extinf: string): string => {
 
 const VIDEO_EXTENSIONS = ['.mp4', '.mkv', '.avi', '.mov', '.webm'];
 
+const isRadio = (category: string): boolean => {
+  const c = category.trim().toLowerCase();
+  return c === 'radio' || c === 'radios';
+}
+
 const isVod = (url: string): boolean => {
   const lower = url.toLowerCase();
   return VIDEO_EXTENSIONS.some(ext => lower.endsWith(ext));
@@ -463,7 +468,9 @@ const parseM3U = (text: string) => {
     let season: number = 0;
     let episode: number = 0;
 
-    if (isSeries(name)) {
+    if (isRadio(category)) {
+      type = "radio";
+    } else if (isSeries(name)) {
       type = "series";
       const info = parseSeriesInfo(name);
       show = info!.show;

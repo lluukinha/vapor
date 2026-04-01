@@ -6,7 +6,9 @@ import fs from 'fs';
 import { getPlaylistFilePath, savePlaylist } from './file-storage';
 
 let currentFfmpeg: ChildProcess | null = null;
+let currentRadioFfmpeg: ChildProcess | null = null;
 let streamGeneration = 0;
+let radioStreamGeneration = 0;
 const durationCache = new Map<string, number>();
 
 const VIDEO_EXTENSIONS = ['.mp4', '.mkv', '.avi', '.mov', '.webm'];
@@ -75,6 +77,59 @@ const handleStreamEndpoint = async (req: http.IncomingMessage, res: http.ServerR
   }
 
   startNewFfmpeg(target, res, seekTo);
+};
+
+const handleRadioStreamEndpoint = async (req: http.IncomingMessage, res: http.ServerResponse) => {
+  const url = new URL(req.url ?? '', `http://localhost:${3333}`);
+  const target = url.searchParams.get('url');
+
+  if (!target) {
+    res.writeHead(400);
+    return res.end('Missing url');
+  }
+
+  const myGeneration = ++radioStreamGeneration;
+
+  await killProcess(currentRadioFfmpeg);
+  currentRadioFfmpeg = null;
+
+  if (myGeneration !== radioStreamGeneration) {
+    res.writeHead(409);
+    return res.end();
+  }
+
+  const ffmpegPath = getFfmpegPath();
+  const flags = [
+    '-hide_banner', '-loglevel', 'error',
+    '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5',
+    '-i', target,
+    '-vn',
+    '-c:a', 'libmp3lame',
+    '-ar', '44100',
+    '-ac', '2',
+    '-f', 'mp3',
+    'pipe:1',
+  ];
+
+  const ffmpeg = spawn(ffmpegPath, flags);
+  currentRadioFfmpeg = ffmpeg;
+
+  res.writeHead(200, {
+    'Content-Type': 'audio/mpeg',
+    'Access-Control-Allow-Origin': '*',
+    'Cache-Control': 'no-cache',
+    'Connection': 'keep-alive',
+  });
+
+  res.on('close', async () => {
+    if (ffmpeg && !ffmpeg.killed) await killProcess(ffmpeg);
+  });
+
+  ffmpeg.stdout.pipe(res);
+
+  ffmpeg.on('close', () => {
+    if (currentRadioFfmpeg === ffmpeg) currentRadioFfmpeg = null;
+  });
 };
 
 const handleSavePlaylistEndpoint = async (req: http.IncomingMessage, res: http.ServerResponse) => {
@@ -194,6 +249,10 @@ export const proxyServer = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && req.url?.startsWith('/localPlaylist')) {
     return handleGetLocalPlaylistEndpoint(req, res);
+  }
+
+  if (req.url?.startsWith('/radio-stream')) {
+    return await handleRadioStreamEndpoint(req, res);
   }
 
   if (req.url?.startsWith('/stream')) {

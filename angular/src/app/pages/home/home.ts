@@ -54,6 +54,12 @@ export class HomeComponent implements OnDestroy {
           method: () => { this.goSeries() }
         };
 
+        const radio = {
+          name: "Radio",
+          id: MediaTypeEnum.RADIO,
+          method: () => { this.goRadio() }
+        };
+
         const sections = [];
 
         if (homeSettings.some(s => s.type === MediaTypeEnum.LIVE && s.quantity > 0)) {
@@ -66,6 +72,10 @@ export class HomeComponent implements OnDestroy {
 
         if (homeSettings.some(s => s.type === MediaTypeEnum.SERIES && s.quantity > 0)) {
           sections.push(series);
+        }
+
+        if (homeSettings.some(s => s.type === MediaTypeEnum.RADIO && s.quantity > 0)) {
+          sections.push(radio);
         }
 
         sections.push({ name: "Settings", id: "settings", method: () => { this.goToSettings() } });
@@ -123,6 +133,10 @@ export class HomeComponent implements OnDestroy {
 
   goSeries() {
     this._router.navigateByUrl('/series');
+  }
+
+  goRadio() {
+    this._router.navigateByUrl('/radio');
   }
 
   goToSettings() {

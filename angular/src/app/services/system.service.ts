@@ -20,9 +20,9 @@ export class SystemService {
   private _loadSettings$ = new ReplaySubject<void>(1);
   private _loadPlaylists$ = new ReplaySubject<void>(1);
   private _isBrowser = false;
-
   public isLoaded$ = new BehaviorSubject<boolean>(false);
   public isHome$: Observable<boolean>;
+  public isRadioBackground$ = new BehaviorSubject<boolean>(false);
   public isShowingButtons$ = new BehaviorSubject<boolean>(false);
   public isShowingLogo$ = new BehaviorSubject<boolean>(false);
   public settings$: Observable<any>;
@@ -71,10 +71,11 @@ export class SystemService {
         shareReplay(1)
       );
 
+    const isHomeOrRadio = () => ['/', '/home', '/radio'].includes(this._router.url);
     this.isHome$ = this._router.events.pipe(
       filter(event => event instanceof NavigationEnd),
-      map(() => this._router.url === '/' || this._router.url === '/home'),
-      startWith(this._router.url === '/' || this._router.url === '/home'),
+      map(() => isHomeOrRadio()),
+      startWith(isHomeOrRadio()),
       distinctUntilChanged()
     );
 

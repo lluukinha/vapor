@@ -29,7 +29,8 @@ export interface ParsedPlaylist {
 export enum MediaTypeEnum {
   LIVE = "live",
   VOD = "vod",
-  SERIES = "series"
+  SERIES = "series",
+  RADIO = "radio"
 }
 
 export interface ChannelCategory {

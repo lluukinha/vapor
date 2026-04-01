@@ -1,0 +1,68 @@
+<audio #audioEl preload="none" class="hidden"></audio>
+
+<!-- Mini ON AIR badge (background mode) -->
+@if (playingChannel) {
+  <div class="absolute top-4 right-4 flex items-center gap-2 bg-black/40 backdrop-blur-sm rounded-full px-4 py-2 z-10">
+    @if (playingChannel.logo) {
+      <img [src]="playingChannel.logo" class="w-6 h-6 rounded-full object-cover" />
+    }
+    <span class="text-white text-sm font-medium">{{ playingChannel.name }}</span>
+    <span class="w-2 h-2 rounded-full bg-yellow-400 animate-pulse"></span>
+  </div>
+}
+
+<!-- Main UI (hidden in background mode) -->
+@if (!isBackgroundMode) {
+  <div class="flex flex-col h-full w-full relative select-none">
+    <!-- Drum-wheel selector -->
+    <div class="absolute bottom-0 left-0 right-0 flex flex-col items-center pb-12 gap-0 overflow-hidden">
+
+      <div
+        class="w-full max-w-md px-6 py-2 text-center transition-all duration-200 opacity-15 cursor-pointer"
+        (click)="prev2Channel && selectChannel(prev2Channel, activeIndex - 2)"
+      >
+        @if (prev2Channel) {
+          <span class="text-white text-sm truncate block">{{ prev2Channel.name }}</span>
+        }
+      </div>
+
+      <div
+        class="w-full max-w-md px-6 py-2 text-center transition-all duration-200 opacity-40 cursor-pointer"
+        (click)="prevChannel && selectChannel(prevChannel, activeIndex - 1)"
+      >
+        @if (prevChannel) {
+          <span class="text-white text-base truncate block">{{ prevChannel.name }}</span>
+        }
+      </div>
+
+      <div
+        class="w-full max-w-md px-6 py-4 text-center border-t border-b border-yellow-400/40 bg-yellow-400/5 cursor-pointer transition-all duration-200"
+        (click)="activeChannel && playChannel(activeChannel)"
+      >
+        @if (activeChannel) {
+          <span class="text-yellow-400 text-lg font-semibold truncate block">{{ activeChannel.name }}</span>
+        }
+      </div>
+
+      <div
+        class="w-full max-w-md px-6 py-2 text-center transition-all duration-200 opacity-40 cursor-pointer"
+        (click)="nextChannel && selectChannel(nextChannel, activeIndex + 1)"
+      >
+        @if (nextChannel) {
+          <span class="text-white text-base truncate block">{{ nextChannel.name }}</span>
+        }
+      </div>
+
+      <div
+        class="w-full max-w-md px-6 py-2 text-center transition-all duration-200 opacity-15 cursor-pointer"
+        (click)="next2Channel && selectChannel(next2Channel, activeIndex + 2)"
+      >
+        @if (next2Channel) {
+          <span class="text-white text-sm truncate block">{{ next2Channel.name }}</span>
+        }
+      </div>
+
+    </div>
+
+  </div>
+}
