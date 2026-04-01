@@ -115,9 +115,18 @@ export class SettingsComponent implements OnInit, OnDestroy {
   }
 
   public async _cycleLang() {
-    const langs = this.availableLangs;
-    const idx = langs.indexOf(this.activeLang);
-    await this.setLanguage(langs[(idx + 1) % langs.length]);
+    this._canInput$.next(false);
+    const options = this.availableLangs.map(lang => ({
+      name: lang.toUpperCase(),
+      callback: async () => { await this.setLanguage(lang); },
+    }));
+    const result = await this._dialogService.openMultiChoice(
+      this._transloco.translate('settings.language') as string,
+      null,
+      options
+    );
+    this._canInput$.next(true);
+    if (result !== null) await options[result].callback();
   }
 
   async editName() {

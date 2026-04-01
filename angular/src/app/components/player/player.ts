@@ -92,6 +92,7 @@ export class PlayerComponent implements OnDestroy {
 
     this.showDetails();
     this.startProgressWatcher();
+    this.endCalled = false;
     this.play(v.url, this.currentPlayerTime);
   };
 

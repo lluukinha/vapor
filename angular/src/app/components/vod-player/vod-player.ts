@@ -2,6 +2,7 @@ import { inject, Component, EventEmitter, Input, OnDestroy, OnInit, Output, View
 import { IChannel } from '../../models/channel.model';
 import { BehaviorSubject, Subject, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
+import { TranslocoModule } from '@jsverse/transloco';
 import { PlayerComponent } from '../player/player';
 import { GamepadService } from '../../services/gamepad.service';
 import { DurationFormatPipe } from '../../pipes/duration-format-pipe';
@@ -12,7 +13,7 @@ type ButtonType = 'prev' | 'pausePlay' | 'next';
 @Component({
   standalone: true,
   selector: 'app-vod-player',
-  imports: [CommonModule, PlayerComponent, DurationFormatPipe],
+  imports: [CommonModule, TranslocoModule, PlayerComponent, DurationFormatPipe],
   templateUrl: './vod-player.html',
   styleUrl: './vod-player.scss',
 })
@@ -27,6 +28,7 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
     this._vod = v;
     this._nextPromptShown = false;
     this.isShowingNextPrompt = false;
+    clearTimeout(this._nextPromptTimeout);
     this.currentTime = 0;
     this._activeRow = 'progress';
     this._activeButtonIndex = 0;
@@ -53,6 +55,7 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
   private readonly _canInput$ = new BehaviorSubject<boolean>(true);
 
   private _hideTimeout: ReturnType<typeof setTimeout> | undefined;
+  private _nextPromptTimeout: ReturnType<typeof setTimeout> | undefined;
   private _tickInterval: ReturnType<typeof setInterval> | undefined;
   private _seekDebounce: ReturnType<typeof setTimeout> | undefined;
   private _pendingSeekTime: number | null = null;
@@ -127,9 +130,11 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
         if (this.isShowingNextPrompt) {
           if (button === 'confirm') {
             this.isShowingNextPrompt = false;
+            clearTimeout(this._nextPromptTimeout);
             this.nextRequested.emit(this.playerRef.getLogicalCurrentTime());
           } else if (button === 'cancel') {
             this.isShowingNextPrompt = false;
+            clearTimeout(this._nextPromptTimeout);
           }
           this._cdr.detectChanges();
           return;
@@ -234,6 +239,11 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
       if (this.hasNext && !this._nextPromptShown && duration > 0 && this._pendingSeekTime === null && this.currentTime >= duration - 60) {
         this._nextPromptShown = true;
         this.isShowingNextPrompt = true;
+        clearTimeout(this._nextPromptTimeout);
+        this._nextPromptTimeout = setTimeout(() => {
+          this.isShowingNextPrompt = false;
+          this._cdr.detectChanges();
+        }, 20000);
       }
       this._cdr.detectChanges();
     }, 500);

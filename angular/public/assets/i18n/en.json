@@ -87,5 +87,10 @@
     "resumeFrom": "Resume from {{ time }}",
     "startFromBeginning": "Start from beginning",
     "playConfirm": "Play \"{{ name }}\"?"
+  },
+  "vodPlayer": {
+    "playNextEpisode": "Play next episode?",
+    "confirm": "✓ Confirm",
+    "skip": "✗ Skip"
   }
 }

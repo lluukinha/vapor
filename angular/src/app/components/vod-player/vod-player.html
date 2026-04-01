@@ -126,10 +126,10 @@
 
 @if (isShowingNextPrompt) {
   <div class="absolute bottom-28 right-8 bg-gray-900/95 border border-white/20 rounded-xl px-5 py-4 flex flex-col gap-2 shadow-xl">
-    <span class="text-sm font-semibold text-white">Play next episode?</span>
+    <span class="text-sm font-semibold text-white">{{ 'vodPlayer.playNextEpisode' | transloco }}</span>
     <div class="flex gap-4 text-xs text-white/50">
-      <span>✓ Confirm</span>
-      <span>✗ Skip</span>
+      <span>{{ 'vodPlayer.confirm' | transloco }}</span>
+      <span>{{ 'vodPlayer.skip' | transloco }}</span>
     </div>
   </div>
 }
