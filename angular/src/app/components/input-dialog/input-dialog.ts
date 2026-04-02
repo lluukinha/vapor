@@ -109,7 +109,7 @@ export class InputDialog implements AfterViewInit, OnDestroy {
   }
 
   submit() {
-    this.dialogRef.close(this.text);
+    this.dialogRef.close(this.text.trim());
   }
 
   cancel() {
