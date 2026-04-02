@@ -1,14 +1,14 @@
 <div
   #container
   tabindex="0"
-  class="outline-none flex flex-col gap-4 p-6 bg-slate-900 text-white select-none w-full"
+  class="outline-none flex flex-col gap-4 p-6 bg-gray-900 text-white select-none w-full"
   (keydown)="onKeyDown($event)"
 >
   <h3 class="text-sm font-semibold tracking-widest text-gray-400 uppercase">{{ heading }}</h3>
 
   <!-- Text display -->
-  <div class="bg-slate-800 px-4 py-3 rounded-lg text-lg font-mono flex items-center min-h-12 gap-1">
-    <span class="whitespace-pre">{{ text }}</span>
+  <div class="bg-gray-800 px-4 py-3 rounded-lg text-lg font-mono flex items-center min-h-12 gap-1">
+    <span class="truncate">{{ text }}</span>
     <span class="inline-block w-0.5 h-5 bg-white animate-pulse"></span>
   </div>
 
@@ -27,7 +27,7 @@
             [class.w-16]="key === '✓'"
             [ngClass]="activeRow === ri && activeCol === ci
               ? 'bg-white text-black'
-              : 'bg-slate-700 hover:bg-slate-600 text-white'"
+              : 'bg-gray-700 hover:bg-gray-600 text-white'"
             (click)="pressKey(key)"
           >
             {{ key === '⎵' ? 'space' : key }}
@@ -36,8 +36,4 @@
       </div>
     }
   </div>
-
-  <p class="text-xs text-gray-500 text-center">
-    Navigate with d-pad · Confirm to type · Start to submit · B to cancel
-  </p>
 </div>

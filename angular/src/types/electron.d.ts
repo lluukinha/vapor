@@ -19,6 +19,8 @@ declare global {
       removeBackground(): Promise<boolean>;
       getBackground(): Promise<{ buffer: ArrayBuffer; filename: string } | null>;
       openBackgroundsFolder(): Promise<void>;
+      listBackgrounds(): Promise<string[]>;
+      setBackground(filename: string): Promise<boolean>;
       setDefaultPlaylist(playlistId: number): any;
       getPlaylists(): any[];
       getSettings(): any;

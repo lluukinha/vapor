@@ -85,6 +85,11 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
               this.setDefaultPlaylist(this._latestPlaylists[this.activeIndex].id);
             }
             break;
+          case 'start':
+            if (this.activeIndex < this._latestPlaylists.length) {
+              this.openOptions(this._latestPlaylists[this.activeIndex].id);
+            }
+            break;
           case 'cancel':
             this.goToSettings();
             break;
@@ -107,12 +112,19 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
     this._canInput$.next(true);
   }
 
-  async deletePlaylist(playlistId: number) {
+  async openOptions(playlistId: number) {
     this._canInput$.next(false);
-    const confirmed = await this._dialogService.openConfirm('Delete this playlist?');
+    const options = [
+      { name: 'Delete', callback: async () => {} },
+    ];
+    const result = await this._dialogService.openMultiChoice('Options', null, options);
     this._canInput$.next(true);
-    if (!confirmed) return;
-    await this._system.deletePlaylist(playlistId);
+    if (result === null) return;
+    if (result === 0) {
+      const confirmed = await this._dialogService.openConfirm('Delete this playlist?');
+      if (!confirmed) return;
+      await this._system.deletePlaylist(playlistId);
+    }
   }
 
   async setDefaultPlaylist(playlistId: number) {

@@ -7,7 +7,7 @@
       <img [src]="playingChannel.logo" class="w-6 h-6 rounded-full object-cover" />
     }
     <span class="text-white text-sm font-medium">{{ playingChannel.name }}</span>
-    <span class="w-2 h-2 rounded-full bg-yellow-400 animate-pulse"></span>
+    <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
   </div>
 }
 
@@ -36,11 +36,11 @@
       </div>
 
       <div
-        class="w-full max-w-md px-6 py-4 text-center border-t border-b border-yellow-400/40 bg-yellow-400/5 cursor-pointer transition-all duration-200"
+        class="w-full max-w-md px-6 py-4 text-center border-t border-b border-white/40 bg-white/5 cursor-pointer transition-all duration-200"
         (click)="activeChannel && playChannel(activeChannel)"
       >
         @if (activeChannel) {
-          <span class="text-yellow-400 text-lg font-semibold truncate block">{{ activeChannel.name }}</span>
+          <span class="text-white text-lg font-semibold truncate block">{{ activeChannel.name }}</span>
         }
       </div>
 

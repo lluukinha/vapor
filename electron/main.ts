@@ -92,11 +92,6 @@ ipcMain.handle('save-background', (_, filename: string, buffer: ArrayBuffer) => 
 });
 
 ipcMain.handle('remove-background', () => {
-  const existing = db.prepare(`SELECT backgroundFile FROM settings`).get() as any;
-  if (existing?.backgroundFile) {
-    const filePath = path.join(bgDir(), existing.backgroundFile);
-    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
-  }
   db.prepare(`UPDATE settings SET backgroundFile = NULL`).run();
   return true;
 });
@@ -115,6 +110,22 @@ ipcMain.handle('open-backgrounds-folder', () => {
   const dir = bgDir();
   fs.mkdirSync(dir, { recursive: true });
   shell.openPath(dir);
+});
+
+ipcMain.handle('list-backgrounds', () => {
+  const dir = bgDir();
+  fs.mkdirSync(dir, { recursive: true });
+  const IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp']);
+  const VIDEO_EXTS = new Set(['.mp4', '.webm', '.mkv', '.avi', '.mov', '.m4v']);
+  return fs.readdirSync(dir).filter(f => {
+    const ext = path.extname(f).toLowerCase();
+    return IMAGE_EXTS.has(ext) || VIDEO_EXTS.has(ext);
+  });
+});
+
+ipcMain.handle('set-background', (_, filename: string) => {
+  db.prepare(`UPDATE settings SET backgroundFile = ?`).run(filename);
+  return true;
 });
 
 ipcMain.handle('set-default-playlist', (_, playlistId: number) => {

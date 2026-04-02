@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { BehaviorSubject, firstValueFrom, Subject, takeUntil } from 'rxjs';
@@ -8,7 +8,7 @@ import { SystemService } from '../../services/system.service';
 import { DialogService } from '../../services/dialog.service';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 
-type NavItem = 'name' | 'pin' | 'language' | 'deleteMoviesHistory' | 'deleteSeriesHistory' | 'playlists' | 'removeBg' | 'openFolder';
+type NavItem = 'name' | 'pin' | 'language' | 'deleteMoviesHistory' | 'deleteSeriesHistory' | 'playlists' | 'chooseBg' | 'openFolder';
 
 @Component({
   standalone: true,
@@ -18,7 +18,6 @@ type NavItem = 'name' | 'pin' | 'language' | 'deleteMoviesHistory' | 'deleteSeri
   styleUrl: './settings.scss',
 })
 export class SettingsComponent implements OnInit, OnDestroy {
-  @ViewChild('bgFileInput') bgFileInputRef!: ElementRef<HTMLInputElement>;
 
   private _router = inject(Router);
   private _gamepad = inject(GamepadService);
@@ -29,13 +28,12 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   private readonly _destroy$ = new Subject<void>();
   private readonly _canInput$ = new BehaviorSubject<boolean>(true);
-  private _hasBgFile = false;
 
   public readonly availableLangs = this._transloco.getAvailableLangs() as string[];
   public readonly MediaTypeEnum = MediaTypeEnum;
 
   private get _navItems(): NavItem[] {
-    return ['name', 'pin', 'language', 'deleteMoviesHistory', 'deleteSeriesHistory', 'playlists', ...(this._hasBgFile ? ['removeBg' as NavItem] : []), 'openFolder'];
+    return ['name', 'pin', 'language', 'playlists', 'chooseBg', 'openFolder'];
   }
 
   public activeSettingIndex = 0;
@@ -43,7 +41,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
   public backgroundFile$ = this._system.backgroundFile$;
   public name = '';
   public pin = '';
-  public isUploadingBg = false;
 
   get activeLang(): string {
     return this._transloco.getActiveLang();
@@ -64,19 +61,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this.name = settings?.name ?? '';
     this.pin = settings?.pin ?? '';
     this._cdr.markForCheck();
-
-    this._system.backgroundFile$
-      .pipe(takeUntil(this._destroy$))
-      .subscribe(file => {
-        const hasBg = !!file;
-        if (hasBg !== this._hasBgFile) {
-          this._hasBgFile = hasBg;
-          if (this.activeSettingIndex >= this._navItems.length) {
-            this.activeSettingIndex = this._navItems.length - 1;
-          }
-          this._cdr.markForCheck();
-        }
-      });
 
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
@@ -113,7 +97,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
       case 'deleteMoviesHistory':  this.deleteHistory(MediaTypeEnum.VOD); break;
       case 'deleteSeriesHistory':  this.deleteHistory(MediaTypeEnum.SERIES); break;
       case 'playlists':            this.goToPlaylists(); break;
-      case 'removeBg':   this.removeBg(); break;
+      case 'chooseBg':   this.chooseBg(); break;
       case 'openFolder': this.openFolder(); break;
     }
   }
@@ -146,7 +130,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   async editName() {
     this._canInput$.next(false);
-    const result = await this._dialogService.openInput(this.name, 'App Name');
+    const result = await this._dialogService.openInput(this.name, this._transloco.translate('settings.appName'), 12);
     this._canInput$.next(true);
     if (typeof result !== 'string' || result.trim().length === 0) return;
 
@@ -170,31 +154,26 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this._cdr.markForCheck();
   }
 
-  async onBgFileSelected(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-
-    this.isUploadingBg = true;
-    this._cdr.markForCheck();
-
-    const buffer = await file.arrayBuffer();
-    await window.electronAPI.saveBackground(file.name, buffer);
+  async chooseBg() {
+    this._canInput$.next(false);
+    const files = await window.electronAPI.listBackgrounds();
+    const allOptions = ['Default background', ...files];
+    const options = allOptions.map(f => ({ name: f, callback: async () => {} }));
+    const result = await this._dialogService.openMultiChoice('Background', null, options);
+    this._canInput$.next(true);
+    if (result === null) return;
+    if (result === 0) {
+      await window.electronAPI.removeBackground();
+    } else {
+      await window.electronAPI.setBackground(files[result - 1]);
+    }
     this._system.loadSettings();
-
-    this.isUploadingBg = false;
-    this.bgFileInputRef.nativeElement.value = '';
-    this._cdr.markForCheck();
   }
 
   openFolder() {
     window.electronAPI.openBackgroundsFolder();
   }
 
-  async removeBg() {
-    await window.electronAPI.removeBackground();
-    this._system.loadSettings();
-  }
 
   goHome() {
     this._router.navigateByUrl('/home');

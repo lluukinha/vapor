@@ -11,7 +11,8 @@
     "default": "default",
     "continueWatching": "Continue watching",
     "showingResultsFor": "Showing results for: {{ filter }}",
-    "showingAll": "Showing all"
+    "showingAll": "Showing all",
+    "search": "Search"
   },
   "settings": {
     "title": "Settings",
@@ -19,13 +20,16 @@
     "pin": "PIN",
     "managePlaylists": "Manage playlists",
     "background": "Background",
+    "defaultBackground": "Default background",
+    "backgroundFolderHint": "Place image or video files in the backgrounds folder and they will appear as options.",
     "usingDefaultBackground": "Using default background",
     "uploadImageOrVideo": "Upload image or video",
     "language": "Language",
     "deleteMoviesHistory": "Delete movies history",
     "deleteSeriesHistory": "Delete series history",
     "deleteHistoryConfirm": "Are you sure? This will clear all watch progress.",
-    "history": "History"
+    "history": "History",
+    "openBackgroundsFolder": "Open backgrounds folder"
   },
   "playlists": {
     "title": "Playlists",
@@ -33,7 +37,7 @@
     "movies": "{{ count }} movies",
     "seriesEpisodes": "{{ count }} series episodes",
     "importPlaylist": "Import playlist",
-    "hint": "← → Navigate · A Set as default · B Back"
+    "hint": "← → Navigate · A Set as default · Start Options · B Back"
   },
   "login": {
     "useUrl": "Use URL",
@@ -56,6 +60,7 @@
     "fieldHost": "Host",
     "fieldUsername": "Username",
     "fieldPassword": "Password",
+    "fieldUrl": "URL",
     "fieldFile": "File",
     "mouseOnly": "(mouse only)",
     "chooseFile": "Choose file",

@@ -1,7 +1,7 @@
 ::ng-deep {
   .dark-dialog {
     .mat-mdc-dialog-surface {
-      @apply bg-gray-900 text-slate-100 rounded-md border border-slate-700 !important;
+      @apply bg-gray-900 text-white rounded-md border border-white/10 !important;
     }
   }
 }

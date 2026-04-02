@@ -1,7 +1,7 @@
 <div
   #container
   tabindex="0"
-  class="outline-none flex flex-col items-center gap-4 p-6 bg-slate-900 text-white select-none"
+  class="outline-none flex flex-col items-center gap-4 p-6 bg-gray-900 text-white select-none"
   (keydown)="onKeyDown($event)"
 >
   <h3 class="text-lg font-semibold tracking-wide text-gray-200">{{ isEnterMode ? 'New PIN' : 'Enter PIN' }}</h3>
@@ -25,7 +25,7 @@
         class="py-3 rounded text-lg font-medium transition-colors"
         [ngClass]="activeKeyIndex === i
           ? 'bg-white text-black'
-          : 'bg-slate-700 hover:bg-slate-600 text-white'"
+          : 'bg-gray-700 hover:bg-gray-600 text-white'"
         (click)="pressKey(key)"
       >
         {{ key }}

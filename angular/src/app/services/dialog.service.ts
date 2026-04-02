@@ -28,9 +28,9 @@ export class DialogService {
     return typeof result === 'string' ? result : null;
   }
 
-  async openInput(filter: string = '', heading?: string): Promise<string | null> {
+  async openInput(filter: string = '', heading?: string, maxLength?: number): Promise<string | null> {
     const ref = this._dialog.open(InputDialog, {
-      data: { filter, heading },
+      data: { filter, heading, maxLength },
       width: '700px',
     });
     return firstValueFrom(ref.afterClosed());

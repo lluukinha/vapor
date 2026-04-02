@@ -19,6 +19,7 @@ export class InputDialog implements AfterViewInit, OnDestroy {
 
   public text = '';
   public heading = '';
+  public maxLength: number | null = null;
   public activeRow = 0;
   public activeCol = 0;
 
@@ -31,10 +32,11 @@ export class InputDialog implements AfterViewInit, OnDestroy {
 
   constructor(
     public dialogRef: MatDialogRef<InputDialog>,
-    @Inject(MAT_DIALOG_DATA) data: { filter: string; heading?: string },
+    @Inject(MAT_DIALOG_DATA) data: { filter: string; heading?: string; maxLength?: number },
   ) {
     this.text = data?.filter ?? '';
     this.heading = data?.heading ?? 'Search';
+    this.maxLength = data?.maxLength ?? null;
 
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
@@ -75,12 +77,12 @@ export class InputDialog implements AfterViewInit, OnDestroy {
     if (key === '⌫') {
       this.text = this.text.slice(0, -1);
     } else if (key === '⎵') {
-      this.text += ' ';
+      if (this.maxLength === null || this.text.length < this.maxLength) this.text += ' ';
     } else if (key === '✓') {
       this.submit();
       return;
     } else {
-      this.text += key;
+      if (this.maxLength === null || this.text.length < this.maxLength) this.text += key;
     }
     this._cdr.markForCheck();
   }
@@ -97,13 +99,14 @@ export class InputDialog implements AfterViewInit, OnDestroy {
       this.cancel();
     } else if ((event.ctrlKey || event.metaKey) && event.key === 'v') {
       event.stopPropagation();
-      navigator.clipboard.readText().then(text => {
-        this.text += text;
+      navigator.clipboard.readText().then(pasted => {
+        const combined = this.text + pasted;
+        this.text = this.maxLength !== null ? combined.slice(0, this.maxLength) : combined;
         this._cdr.markForCheck();
       });
     } else if (event.key.length === 1) {
       event.stopPropagation(); // prevents Space → gamepad 'confirm'
-      this.text += event.key;
+      if (this.maxLength === null || this.text.length < this.maxLength) this.text += event.key;
     }
     this._cdr.markForCheck();
   }

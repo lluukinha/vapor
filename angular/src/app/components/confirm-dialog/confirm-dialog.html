@@ -1,7 +1,7 @@
 <div
   #container
   tabindex="0"
-  class="outline-none flex flex-col bg-slate-900 text-white select-none"
+  class="outline-none flex flex-col bg-gray-900 text-white select-none"
   (keydown)="onKeyDown($event)"
 >
   <!-- Message -->
@@ -14,7 +14,7 @@
     <button
       (click)="dialogRef.close(false)"
       class="px-5 py-2 rounded border text-sm font-medium transition-colors"
-      [class.border-yellow-400]="activeIndex === 0"
+      [class.border-white]="activeIndex === 0"
       [class.text-white]="activeIndex === 0"
       [class.border-white/20]="activeIndex !== 0"
       [class.text-white/60]="activeIndex !== 0"
@@ -22,13 +22,11 @@
     <button
       (click)="dialogRef.close(true)"
       class="px-5 py-2 rounded border text-sm font-medium transition-colors"
-      [class.border-yellow-400]="activeIndex === 1"
+      [class.border-white]="activeIndex === 1"
       [class.bg-red-500]="activeIndex === 1"
       [class.text-white]="activeIndex === 1"
       [class.border-white/20]="activeIndex !== 1"
       [class.text-red-400]="activeIndex !== 1"
     >Yes</button>
   </div>
-
-  <p class="text-xs text-white/20 text-center pb-4">← → Navigate · A Confirm · B Cancel</p>
 </div>

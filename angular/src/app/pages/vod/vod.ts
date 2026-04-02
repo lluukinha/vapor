@@ -267,7 +267,7 @@ export class VodComponent implements OnInit, OnDestroy {
 
   private async _openSearch() {
     this._canInput$.next(false);
-    const result = await this._dialogService.openInput(this._filter$.value, 'Search');
+    const result = await this._dialogService.openInput(this._filter$.value, this._transloco.translate('common.search'));
     this._canInput$.next(true);
     if (typeof result === 'string') {
       await this.updateFilter(result);

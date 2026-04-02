@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   removeBackground: () => ipcRenderer.invoke('remove-background'),
   getBackground: () => ipcRenderer.invoke('get-background'),
   openBackgroundsFolder: () => ipcRenderer.invoke('open-backgrounds-folder'),
+  listBackgrounds: () => ipcRenderer.invoke('list-backgrounds'),
+  setBackground: (filename: string) => ipcRenderer.invoke('set-background', filename),
   setDefaultPlaylist: (playlistId: number) => ipcRenderer.invoke('set-default-playlist', playlistId),
   getPlaylists: () => ipcRenderer.invoke('get-playlists'),
   getSettings: () => ipcRenderer.invoke('get-settings'),

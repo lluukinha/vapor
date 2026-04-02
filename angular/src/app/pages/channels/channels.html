@@ -1,8 +1,8 @@
 <div class="flex h-full">
 
    <!-- Sidebar -->
-   <aside class="w-72 bg-[#0b0f14] border-r border-white/10 flex flex-col overflow-hidden">
-     <div class="text-yellow-500 font-bold text-2xl px-5 py-4 cursor-pointer shrink-0" (click)="goHome()">
+   <aside class="w-72 bg-gray-950 border-r border-white/10 flex flex-col overflow-hidden">
+     <div class="text-white font-bold text-2xl px-5 py-4 cursor-pointer shrink-0" (click)="goHome()">
        {{ systemName$ | async }}
      </div>
 
@@ -13,7 +13,7 @@
            role="button"
            class="group relative flex items-center gap-2 rounded-lg px-3 py-2.5 select-none transition-all duration-150 cursor-pointer"
            [ngClass]="{
-             'bg-yellow-500/15 text-white': (selectedCategory$ | async) === cat.name,
+             'bg-white/15 text-white': (selectedCategory$ | async) === cat.name,
              'text-white/55 hover:bg-white/8 hover:text-white/80': (selectedCategory$ | async) !== cat.name,
              'bg-white/20 text-white/80': activeCategoryIndex === $index && activeSection === 'category' && (selectedCategory$ | async) !== cat.name
            }"
@@ -22,24 +22,24 @@
          >
            <!-- Active accent bar -->
            @if ((selectedCategory$ | async) === cat.name) {
-             <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-full bg-yellow-400"></span>
+             <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-full bg-white"></span>
            }
 
            <span class="flex items-center gap-2 pl-2 w-full">
              @if (isCategoryLocked(cat)) {
-               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3.5 text-yellow-400 shrink-0">
+               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3.5 text-white shrink-0">
                  <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
                </svg>
              }
              @if (isCategoryUnlocked(cat)) {
-               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3.5 text-yellow-400 shrink-0">
+               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3.5 text-white shrink-0">
                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 1 1 9 0v3.75M3.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H3.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
                </svg>
              }
              <span class="flex-1 text-sm font-medium truncate">{{ cat.name }}</span>
              <span class="text-xs px-1.5 py-0.5 rounded-full shrink-0"
                [ngClass]="{
-                 'bg-yellow-500/20 text-yellow-300': (selectedCategory$ | async) === cat.name,
+                 'bg-white/20 text-white': (selectedCategory$ | async) === cat.name,
                  'bg-white/8 text-white/40': (selectedCategory$ | async) !== cat.name
                }">{{ cat.quantity }}</span>
            </span>
@@ -105,7 +105,7 @@
              role="button"
              class="h-16 flex items-center gap-4 border-b border-white/20 select-none transition-colors duration-100 hover:bg-white/6 cursor-pointer"
              [ngClass]="{
-               'bg-yellow-500/10 border-l-2 border-l-yellow-400': selectedChannel?.id === channel.id,
+               'bg-white/10 border-l-2 border-l-white': selectedChannel?.id === channel.id,
                'text-white/60': selectedChannel?.id !== channel.id,
                'bg-white/20': activeChannelIndex === $index && selectedChannel?.id !== channel.id,
                'hidden': channel.isHidden && !systemConfig.isShowingHiddenChannels,
@@ -124,17 +124,17 @@
 
                <div class="flex items-center gap-2 shrink-0">
                  @if (selectedChannel?.id === channel.id) {
-                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5 text-yellow-400">
+                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5 text-white">
                      <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" />
                    </svg>
                  }
                  @if (isChannelLocked(channel)) {
-                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5 text-yellow-400 shrink-0">
+                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5 text-white shrink-0">
                      <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
                    </svg>
                  }
                  @else if (isChannelUnlocked(channel)) {
-                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5 text-yellow-400 shrink-0">
+                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5 text-white shrink-0">
                      <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 1 1 9 0v3.75M3.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H3.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
                    </svg>
                  }

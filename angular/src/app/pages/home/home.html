@@ -2,7 +2,7 @@
 <div class="flex h-full flex-col w-full justify-around">
 
   <div
-    class="flex w-full justify-center text-yellow-500 opacity-0 font-semibold text-shadow"
+    class="flex w-full justify-center text-white opacity-0 font-semibold text-shadow"
     [ngClass]="{
       'transition-opacity ease-in duration-700 opacity-100': isShowingLogo$ | async
     }"
@@ -32,10 +32,10 @@
       </div>
 
       <div
-        class="w-full max-w-xs px-6 h-14 flex items-center justify-center border-t border-b border-yellow-400/40 bg-yellow-400/5 cursor-pointer"
+        class="w-full max-w-xs px-6 h-14 flex items-center justify-center border-t border-b border-white/40 bg-white/5 cursor-pointer"
         (click)="onClickSection(sections[selectedSectionIndex], $event)"
       >
-        <span class="text-yellow-400 text-2xl font-bold">{{ 'home.' + sections[selectedSectionIndex].id | transloco }}</span>
+        <span class="text-white text-2xl font-bold">{{ 'home.' + sections[selectedSectionIndex].id | transloco }}</span>
       </div>
 
       <div class="w-full max-w-xs px-6 h-10 flex items-center justify-center opacity-40 cursor-pointer" (click)="moveIndex(1, sections)">
