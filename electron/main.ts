@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, session, shell } from 'electron';
 import path from 'path';
 import fs from 'fs';
 import { killGlobalProcess, proxyServer } from './util/proxy-server';
@@ -341,6 +341,12 @@ ipcMain.handle('save-playlist', async (_, playlistInfo, data) => {
 
 ipcMain.handle('quit', () => {
   app.quit();
+});
+
+app.on('before-quit', async (event) => {
+  event.preventDefault();
+  await session.defaultSession.clearCache();
+  app.exit(0);
 });
 
 proxyServer.listen(3333, () => {

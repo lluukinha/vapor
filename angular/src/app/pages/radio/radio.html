@@ -15,7 +15,9 @@
 @if (!isBackgroundMode) {
   <div class="flex flex-col h-full w-full relative select-none">
     <!-- Drum-wheel selector -->
-    <div class="absolute bottom-0 left-0 right-0 flex flex-col items-center pb-12 gap-0 overflow-hidden">
+    <div class="absolute bottom-0 left-0 right-0 flex flex-col items-center pb-12 gap-0 overflow-hidden"
+      (wheel)="$event.deltaY > 0 ? (nextChannel && selectChannel(nextChannel, activeIndex + 1)) : (prevChannel && selectChannel(prevChannel, activeIndex - 1))"
+    >
 
       <div
         class="w-full max-w-md px-6 py-2 text-center transition-all duration-200 opacity-15 cursor-pointer"
