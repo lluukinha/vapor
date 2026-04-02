@@ -172,12 +172,26 @@ export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
     this._cdr.markForCheck();
 
     const { name, url, host, username, password } = this.values;
-    const realUrl = this.loginType === LoginTypeEnum.URL
-      ? url
-      : `${host}/get.php?username=${username}&password=${password}&type=${this._type}&output=${this._output}`;
+
+    let realUrl: string;
+    let resolvedHost = host;
+    let resolvedUsername = username;
+    let resolvedPassword = password;
+
+    if (this.loginType === LoginTypeEnum.URL) {
+      realUrl = url;
+      try {
+        const parsed = new URL(url);
+        resolvedHost = parsed.origin;
+        resolvedUsername = parsed.searchParams.get('username') ?? '';
+        resolvedPassword = parsed.searchParams.get('password') ?? '';
+      } catch { /* malformed URL — leave resolved values empty */ }
+    } else {
+      realUrl = `${host}/get.php?username=${username}&password=${password}&type=${this._type}&output=${this._output}`;
+    }
 
     const importResponse = await this._system.importPlaylist(
-      { name, url: realUrl, host, login: username, password, isFile: this.loginType === LoginTypeEnum.FILE },
+      { name, url: realUrl, host: resolvedHost, login: resolvedUsername, password: resolvedPassword, isFile: this.loginType === LoginTypeEnum.FILE },
       this._selectedFile ? await this._selectedFile.text() : null
     );
 
