@@ -23,7 +23,8 @@ function createWindow() {
     maximizable: true,
     fullscreenable: true,
     autoHideMenuBar: true,
-    title: 'Vapor IPTV',
+    title: 'MT-TV IPTV',
+    icon: path.join(__dirname, '..', 'logo.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -35,8 +36,7 @@ function createWindow() {
     win.loadURL('http://localhost:4200');
   } else {
     win.loadFile(
-      // path.join(__dirname, '../renderer/index.html')
-      path.join(process.resourcesPath, 'app.asar', 'renderer', 'browser', 'index.csr.html')
+      path.join(process.resourcesPath, 'app.asar', 'renderer', 'browser', 'index.html')
     );
   }
 }

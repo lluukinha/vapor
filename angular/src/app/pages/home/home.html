@@ -2,11 +2,10 @@
 <div class="flex h-full flex-col w-full justify-around">
 
   <div
-    class="flex w-full justify-center text-white opacity-0 font-semibold text-shadow"
+    class="flex w-full justify-center text-white opacity-0 font-semibold text-shadow text-9xl"
     [ngClass]="{
       'transition-opacity ease-in duration-700 opacity-100': isShowingLogo$ | async
     }"
-    style="font-size: 200px;"
     >
     {{ systemName$ | async }}
   </div>

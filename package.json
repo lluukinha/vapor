@@ -1,11 +1,12 @@
 {
   "name": "vapor",
   "version": "1.0.0",
-  "description": "Vapor IPTV",
+  "description": "MY-TV IPTV",
   "main": "dist-electron/main.js",
   "build": {
     "appId": "com.vapor.iptv",
     "productName": "Vapor",
+    "icon": "build/icon.ico",
     "linux": {
       "target": [
         "AppImage"
@@ -13,6 +14,7 @@
       "category": "Video"
     },
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         {
           "target": "portable",
@@ -24,7 +26,8 @@
     },
     "files": [
       "dist-electron/**/*",
-      "renderer/**/*"
+      "renderer/**/*",
+      "build/icon.ico"
     ],
     "extraResources": [
       {
