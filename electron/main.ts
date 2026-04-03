@@ -191,6 +191,16 @@ ipcMain.handle('get-channels', (_, playlistId: number, type: string, category: s
   `).all({ playlistId, type, category, ...(hasFilter && { filter: `%${filter.toLowerCase()}%` })});
 });
 
+ipcMain.handle('get-show-episodes', (_, playlistId: number, showName: string) => {
+  return db.prepare(`
+    SELECT * FROM channels
+    WHERE playlistId = @playlistId
+    AND type = 'series'
+    AND show = @showName
+    ORDER BY season, episode
+  `).all({ playlistId, showName });
+});
+
 ipcMain.handle('update-channel-duration', (_, channelId: number, duration: number) => {
   return db
     .prepare(`UPDATE channels SET duration = @duration WHERE id = @channelId`)
@@ -200,17 +210,18 @@ ipcMain.handle('update-channel-duration', (_, channelId: number, duration: numbe
 ipcMain.handle('get-resume-channels', (_, playlistId: number, type: string) => {
 
   const seriesQuery = `
-    SELECT * FROM channels
-    WHERE playlistId = @playlistId
-    AND type = @type
-    AND show IN (
-      SELECT DISTINCT show FROM channels
+    SELECT c.* FROM channels c
+    INNER JOIN (
+      SELECT show, MAX(id) AS lastId
+      FROM channels
       WHERE playlistId = @playlistId
       AND type = @type
       AND currentTime > 0
       AND IsHidden = 0
       AND IsBlocked = 0
-    )
+      GROUP BY show
+    ) watched ON c.id = watched.lastId
+    ORDER BY watched.lastId DESC
   `;
 
   const vodQuery = `

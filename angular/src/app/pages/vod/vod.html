@@ -73,17 +73,16 @@
         class="overflow-auto flex-1 p-4"
         [class.opacity-50]="activeSection !== 'channels'"
       >
-        <div class="grid grid-cols-4 gap-4">
+        <div class="grid grid-cols-5 gap-4">
           @for (channel of visibleChannels$ | async; track channel.id; let i = $index) {
             <div
               #channelItem
               role="button"
               class="flex flex-col rounded-lg overflow-hidden border-2 cursor-pointer select-none transition-all duration-150"
               [ngClass]="{
-                'border-white shadow-[0_0_12px_2px_rgba(255,255,255,0.15)]': channel.currentTime,
-                'border-white/30': !channel.currentTime && activeChannelIndex === i,
-                'border-transparent': !channel.currentTime && activeChannelIndex !== i,
-                'ring-2 ring-white/30': activeChannelIndex === i && !channel.currentTime,
+                'border-white/70': activeChannelIndex === i,
+                'border-transparent': activeChannelIndex !== i,
+                'ring-2 ring-white/30': activeChannelIndex === i,
                 'opacity-40': channel.isHidden && systemConfig.isShowingHiddenChannels
               }"
               (click)="selectChannel(channel, i)"
@@ -112,7 +111,7 @@
                 @if (channel.currentTime && channel.duration) {
                   <div class="absolute inset-x-0 bottom-12 h-1.5 bg-white/20">
                     <div
-                      class="h-full bg-white rounded-r"
+                      class="h-full bg-red-500 rounded-r"
                       [style.width.%]="Math.min((channel.currentTime / channel.duration) * 100, 100)"
                     ></div>
                   </div>

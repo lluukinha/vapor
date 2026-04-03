@@ -76,7 +76,7 @@ export class VodComponent implements OnInit, OnDestroy {
           .filter((c: any) => !c.isFullyHidden || this.systemConfig.isShowingHiddenChannels)
           .map((c: any) => ({ ...c, isFullyLocked: !!c.isFullyLocked, isFullyHidden: !!c.isFullyHidden }))
           .sort((a: any, b: any) => a.isFullyLocked - b.isFullyLocked);
-        if (resumeChannels.length > 0) {
+        if (resumeChannels.length > 0 && !this._filter$.value.trim()) {
           return [{ name: this.CONTINUE_WATCHING, quantity: resumeChannels.length }, ...filtered] as ChannelCategory[];
         }
         return filtered as ChannelCategory[];
@@ -304,7 +304,7 @@ export class VodComponent implements OnInit, OnDestroy {
 
           case 'left':
             if (this.activeSection === 'channels') {
-              if (this.activeChannelIndex % 4 === 0) {
+              if (this.activeChannelIndex % 5 === 0) {
                 this.activeSection = 'category';
               } else {
                 this.activeChannelIndex--;
@@ -317,7 +317,7 @@ export class VodComponent implements OnInit, OnDestroy {
             if (this.activeSection === 'category' && !!this.selectedCategory$.value) {
               this.activeSection = 'channels';
             } else if (this.activeSection === 'channels') {
-              const notLastInRow = (this.activeChannelIndex + 1) % 4 !== 0;
+              const notLastInRow = (this.activeChannelIndex + 1) % 5 !== 0;
               const notLast = this.activeChannelIndex < channels.length - 1;
               if (notLastInRow && notLast) {
                 this.activeChannelIndex++;
@@ -332,8 +332,8 @@ export class VodComponent implements OnInit, OnDestroy {
                 ? this.activeCategoryIndex + 1 : 0;
               this.scrollCategoryIntoView();
             } else if (this.activeSection === 'channels') {
-              if (this.activeChannelIndex + 4 < channels.length) {
-                this.activeChannelIndex += 4;
+              if (this.activeChannelIndex + 5 < channels.length) {
+                this.activeChannelIndex += 5;
                 this.scrollChannelIntoView();
               }
             }
@@ -345,8 +345,8 @@ export class VodComponent implements OnInit, OnDestroy {
                 ? this.activeCategoryIndex - 1 : categories.length - 1;
               this.scrollCategoryIntoView();
             } else if (this.activeSection === 'channels') {
-              if (this.activeChannelIndex >= 4) {
-                this.activeChannelIndex -= 4;
+              if (this.activeChannelIndex >= 5) {
+                this.activeChannelIndex -= 5;
                 this.scrollChannelIntoView();
               }
             }
@@ -416,7 +416,10 @@ export class VodComponent implements OnInit, OnDestroy {
     this._filter$.next(newFilter);
     this.resetIndexes();
     const categories = await firstValueFrom(this.filteredCategories$.pipe(skip(1)));
-    if (categories.length) this.selectCategory(categories[0]);
+    const target = newFilter.trim()
+      ? categories.find(c => c.name !== this.CONTINUE_WATCHING) ?? categories[0]
+      : categories[0];
+    if (target) this.selectCategory(target);
   }
 
   async selectCategory(category: ChannelCategory, index?: number) {
@@ -473,6 +476,7 @@ export class VodComponent implements OnInit, OnDestroy {
       this.selectedChannel.currentTime = Math.floor(currentTime);
       window.electronAPI.updateChannelCurrentTime(this.selectedChannel.id, currentTime);
     }
+    this.loadData();
   }
 
   private _formatTime(seconds: number): string {

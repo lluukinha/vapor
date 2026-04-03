@@ -72,6 +72,23 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   public readonly CONTINUE_WATCHING = 'Continue watching';
 
+  get isContinueWatching(): boolean {
+    return this.selectedCategory$.value === this.CONTINUE_WATCHING;
+  }
+
+  getResumeEpisode(show: ISeriesShow): IChannel | null {
+    for (const season of show.seasons) {
+      const ep = season.episodes.find(e => (e.currentTime ?? 0) > 0);
+      if (ep) return ep;
+    }
+    return show.seasons[0]?.episodes[0] ?? null;
+  }
+
+  resumeLabel(show: ISeriesShow): string {
+    const ep = this.getResumeEpisode(show);
+    return ep ? `S${ep.season}-EP${ep.episode}` : '';
+  }
+
   public filteredCategories$: Observable<SeriesCategory[]> = combineLatest([this.filter$, this._loadData$])
     .pipe(
       withLatestFrom(this._system.defaultPlaylistId$),
@@ -85,7 +102,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
           .map((c: any) => ({ ...c, isFullyLocked: !!c.isFullyLocked, isFullyHidden: !!c.isFullyHidden }))
           .sort((a: any, b: any) => a.isFullyLocked - b.isFullyLocked);
         const uniqueShows = new Set(resumeChannels.map(c => c.show).filter(Boolean));
-        if (uniqueShows.size > 0) {
+        if (uniqueShows.size > 0 && !this._filter$.value.trim()) {
           return [{ name: this.CONTINUE_WATCHING, quantity: uniqueShows.size }, ...filtered] as SeriesCategory[];
         }
         return filtered as SeriesCategory[];
@@ -316,7 +333,16 @@ export class SeriesComponent implements OnInit, OnDestroy {
               case 'category':
                 break;
               case 'series':
-                this.activeSection = 'category';
+                if (this.isContinueWatching) {
+                  if (this.activeSeriesIndex % 4 === 0) {
+                    this.activeSection = 'category';
+                  } else {
+                    this.activeSeriesIndex -= 1;
+                    this.scrollSeriesIntoView();
+                  }
+                } else {
+                  this.activeSection = 'category';
+                }
                 break;
               case 'seasons':
                 this.activeSection = 'series';
@@ -341,7 +367,15 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 }
                 break;
               case 'series':
-                if (!!this.selectedSeries && !!this.selectedSeries.seasons?.length) {
+                if (this.isContinueWatching) {
+                  const seriesCount = series?.length || 0;
+                  const notLastInRow = (this.activeSeriesIndex + 1) % 4 !== 0;
+                  const notLast = this.activeSeriesIndex < seriesCount - 1;
+                  if (notLastInRow && notLast) {
+                    this.activeSeriesIndex += 1;
+                    this.scrollSeriesIntoView();
+                  }
+                } else if (!!this.selectedSeries && !!this.selectedSeries.seasons?.length) {
                   this.activeSection = 'seasons';
                 }
                 break;
@@ -373,7 +407,14 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 }
                 break;
               case 'series':
-                if (this.activeSeriesIndex < (series || []).length - 1) {
+                if (this.isContinueWatching) {
+                  const total = (series || []).length;
+                  const nextIndex = this.activeSeriesIndex + 4;
+                  if (nextIndex < total) {
+                    this.activeSeriesIndex = nextIndex;
+                    this.scrollSeriesIntoView();
+                  }
+                } else if (this.activeSeriesIndex < (series || []).length - 1) {
                   this.activeSeriesIndex += 1;
                   this.scrollSeriesIntoView();
                 }
@@ -414,7 +455,12 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 }
                 break;
               case 'series':
-                if (this.activeSeriesIndex > 0) {
+                if (this.isContinueWatching) {
+                  if (this.activeSeriesIndex >= 4) {
+                    this.activeSeriesIndex -= 4;
+                    this.scrollSeriesIntoView();
+                  }
+                } else if (this.activeSeriesIndex > 0) {
                   this.activeSeriesIndex -= 1;
                   this.scrollSeriesIntoView();
                 }
@@ -444,7 +490,11 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 this.selectCategory(categories[this.activeCategoryIndex]);
                 break;
               case 'series':
-                this.selectSeries(series[this.activeSeriesIndex]);
+                if (this.isContinueWatching) {
+                  this.playResumeSeries(series[this.activeSeriesIndex]);
+                } else {
+                  this.selectSeries(series[this.activeSeriesIndex]);
+                }
                 break;
               case 'seasons': {
                 const season = this.selectedSeries!.seasons[this.activeSeasonIndex];
@@ -533,7 +583,10 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this._filter$.next(newFilter);
     this.resetIndexes();
     const categories = await firstValueFrom(this.filteredCategories$);
-    if (categories.length) this.selectCategory(categories[0]);
+    const target = newFilter.trim()
+      ? categories.find(c => c.name !== this.CONTINUE_WATCHING) ?? categories[0]
+      : categories[0];
+    if (target) this.selectCategory(target);
   }
 
   async selectCategory(category: SeriesCategory, index?: number) {
@@ -558,11 +611,27 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.selectedSeries = series;
     this.activeSeasonIndex = 0;
     this.activeEpisodeIndex = 0;
-    this.selectedSeason = series.seasons[0];
     this.selectedSeason = null;
     this.selectedChannel = null;
+    if (this.isContinueWatching) return;
     this.activeSection = 'seasons';
     this.scrollSeasonsIntoView();
+  }
+
+  async playResumeSeries(show: ISeriesShow) {
+    const ep = this.getResumeEpisode(show);
+    if (!ep) return;
+
+    const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+    const allEpisodes = await window.electronAPI.getShowEpisodes(playlistId, show.name);
+    const fullShow = this.setSeasonsFromSeries(allEpisodes)[0] ?? show;
+
+    this.selectedSeries = fullShow;
+    const targetSeason = fullShow.seasons.find(s => s.episodes.some(e => e.id === ep.id));
+    this.selectedSeason = targetSeason ?? fullShow.seasons[0] ?? null;
+    const epInSeason = this.selectedSeason?.episodes.find(e => e.id === ep.id) ?? ep;
+
+    this._confirmAndPlay(epInSeason);
   }
 
   selectSeason(season: ISeriesSeason, index?: number) {
@@ -690,12 +759,14 @@ export class SeriesComponent implements OnInit, OnDestroy {
   }
 
   async closePlayer(currentTime: number) {
-    this.activeSection = 'episodes';
+    this.activeSection = this.isContinueWatching ? 'series' : 'episodes';
     this.isShowingPlayer$.next(false);
     if (this.selectedChannel) {
       this.selectedChannel.currentTime = Math.floor(currentTime);
       await window.electronAPI.updateChannelCurrentTime(this.selectedChannel.id, currentTime);
     }
+
+    this.loadData();
   }
 
   private _formatTime(seconds: number): string {
