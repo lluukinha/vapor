@@ -8,6 +8,7 @@
     "productName": "Vapor",
     "icon": "build/icon.ico",
     "linux": {
+      "icon": "build/icon.png",
       "target": [
         "AppImage"
       ],
