@@ -59,6 +59,7 @@ export class InputDialog implements AfterViewInit, OnDestroy {
           case 'secondary': this.pressKey('⌫'); break;
           case 'tertiary':  this.pressKey('⎵'); break;
           case 'confirm':   this.pressKey(this.rows[this.activeRow][this.activeCol]); break;
+          case 'l2':        this.caps = !this.caps; break;
           case 'cancel':    this.cancel(); break;
           case 'start':
           case 'r2':        this.submit(); break;

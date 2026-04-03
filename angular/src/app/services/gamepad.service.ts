@@ -188,7 +188,8 @@ export type UiAction =
   | 'tertiary'
   | 'start'
   | 'select'
-  | 'r2';
+  | 'r2'
+  | 'l2';
 
 const getUIActionFromButton = (button: number) : UiAction | null => {
   switch (button) {
@@ -208,6 +209,8 @@ const getUIActionFromButton = (button: number) : UiAction | null => {
       return 'secondary';
     case 3:
       return 'tertiary';
+    case 6:
+      return 'l2';
     case 7:
       return 'r2';
     case 8:
@@ -246,5 +249,6 @@ export const GAMEPAD_MAPPING = {
 
   select: { button: 8 },
   start: { button: 9 },
+  l2: { button: 6 },
   r2: { button: 7 }
 } as const;
