@@ -11,6 +11,7 @@ export class GamepadService {
   private _isBrowser: boolean = false;
   private _rafId: number | null = null; // ID do RAF para cancelar
   private _cachedGamepad: Gamepad | null = null;
+  private _lastGamepadButtonTime = 0;
   private readonly _actions = Object.keys(GAMEPAD_MAPPING) as UiAction[];
 
   public buttonPressed$ = new Subject<UiAction | null>();
@@ -60,6 +61,7 @@ export class GamepadService {
       const { index, button, value, pressed } = event.detail;
 
       if (!!pressed) {
+        this._lastGamepadButtonTime = Date.now();
         const action = getUIActionFromButton(button);
         if (action !== null) {
           this.setButtonPressed(action);
@@ -71,12 +73,10 @@ export class GamepadService {
     listener.start();
 
     document.addEventListener('keydown', (event) => {
-      // const target = event.target as HTMLElement | null;
-
-      // if (target && (target.tagName === 'BUTTON' || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
-      //   console.log('olha so')
-      //   return;
-      // }
+      // Suppress keyboard events that arrive shortly after a gamepad button press.
+      // Steam Deck injects keyboard events (e.g. Enter for A, Escape for B) alongside
+      // its gamepad button events, causing duplicate/wrong actions.
+      if (Date.now() - this._lastGamepadButtonTime < 200) return;
 
       let buttonPressed: UiAction | null = null;
       switch (event.code) {
