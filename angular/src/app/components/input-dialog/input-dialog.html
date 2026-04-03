@@ -12,28 +12,30 @@
     <span class="inline-block w-0.5 h-5 bg-white animate-pulse"></span>
   </div>
 
-  <!-- QWERTY keyboard -->
-  <div class="flex flex-col gap-1.5 mt-2">
-    @for (row of rows; track $index; let ri = $index) {
-      <div class="flex gap-1.5 justify-center">
-        @for (key of row; track key; let ci = $index) {
-          <button
-            type="button"
-            class="h-10 rounded font-medium text-sm transition-colors uppercase"
-            [class.flex-1]="key === '⎵'"
-            [class.max-w-60]="key === '⎵'"
-            [class.w-10]="key !== '⎵' && key !== '✓' && key !== '⌫'"
-            [class.w-14]="key === '⌫'"
-            [class.w-16]="key === '✓'"
-            [ngClass]="activeRow === ri && activeCol === ci
-              ? 'bg-white text-black'
-              : 'bg-gray-700 hover:bg-gray-600 text-white'"
-            (click)="pressKey(key)"
-          >
-            {{ key === '⎵' ? 'space' : key }}
-          </button>
-        }
-      </div>
-    }
-  </div>
+  <!-- QWERTY keyboard (gamepad only) -->
+  @if (hasGamepad$ | async) {
+    <div class="flex flex-col gap-1.5 mt-2">
+      @for (row of rows; track $index; let ri = $index) {
+        <div class="flex gap-1.5 justify-center">
+          @for (key of row; track key; let ci = $index) {
+            <button
+              type="button"
+              class="h-10 rounded font-medium text-sm transition-colors"
+              [class.flex-1]="key === '⎵'"
+              [class.max-w-60]="key === '⎵'"
+              [class.w-10]="key !== '⎵' && key !== '✓' && key !== '⌫' && key !== '⇧'"
+              [class.w-14]="key === '⌫'"
+              [class.w-16]="key === '✓' || key === '⇧'"
+              [ngClass]="key === '⇧'
+                ? (caps ? 'bg-white text-black' : (activeRow === ri && activeCol === ci ? 'bg-white text-black' : 'bg-gray-700 hover:bg-gray-600 text-white'))
+                : (activeRow === ri && activeCol === ci ? 'bg-white text-black' : 'bg-gray-700 hover:bg-gray-600 text-white')"
+              (click)="pressKey(key)"
+            >
+              {{ key === '⎵' ? 'space' : (key !== '⌫' && key !== '✓' && key !== '⇧') ? (caps ? key.toUpperCase() : key) : key }}
+            </button>
+          }
+        </div>
+      }
+    </div>
+  }
 </div>

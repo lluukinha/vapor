@@ -20,14 +20,16 @@ export class InputDialog implements AfterViewInit, OnDestroy {
   public text = '';
   public heading = '';
   public maxLength: number | null = null;
+  public caps = false;
   public activeRow = 0;
   public activeCol = 0;
+  public hasGamepad$ = this._gamepad.hasGamepad$;
 
   public readonly rows = [
     ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
     ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'],
     ['z', 'x', 'c', 'v', 'b', 'n', 'm', '⌫'],
-    ['⎵', '✓'],
+    ['⇧', '⎵', '✓'],
   ];
 
   constructor(
@@ -58,7 +60,8 @@ export class InputDialog implements AfterViewInit, OnDestroy {
           case 'tertiary':  this.pressKey('⎵'); break;
           case 'confirm':   this.pressKey(this.rows[this.activeRow][this.activeCol]); break;
           case 'cancel':    this.cancel(); break;
-          case 'start':     this.submit(); break;
+          case 'start':
+          case 'r2':        this.submit(); break;
         }
         this._cdr.markForCheck();
       });
@@ -81,8 +84,11 @@ export class InputDialog implements AfterViewInit, OnDestroy {
     } else if (key === '✓') {
       this.submit();
       return;
+    } else if (key === '⇧') {
+      this.caps = !this.caps;
     } else {
-      if (this.maxLength === null || this.text.length < this.maxLength) this.text += key;
+      const char = this.caps ? key.toUpperCase() : key;
+      if (this.maxLength === null || this.text.length < this.maxLength) this.text += char;
     }
     this._cdr.markForCheck();
   }

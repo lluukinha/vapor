@@ -81,6 +81,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   public activeChannelIndex: number = 0;
   public activeSection: 'category' | 'channels' = 'category';
   public selectedChannel: IChannel | null = null;
+  public notFoundImage = this._system.NOT_FOUND_IMAGE_PATH;
   public isPlayerFullscreen: boolean = false;
   public dateTime: string = "";
 

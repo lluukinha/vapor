@@ -69,7 +69,7 @@
          @if (!!selectedChannel) {
            <div class="space-y-2">
              <div class="flex gap-3 items-center">
-               <img [src]="selectedChannel.logo" class="w-10 h-10 object-contain" />
+               <img [src]="selectedChannel.logo" class="w-10 h-10 object-contain" (error)="selectedChannel.logo = notFoundImage" />
                <h2 class="text-2xl font-semibold truncate">
                  {{ selectedChannel.name }}
                </h2>
@@ -116,7 +116,7 @@
              (auxclick)="performChannelRightClick(channel)"
            >
              <div class="flex items-center w-full h-full px-5 gap-4">
-               <img [src]="channel.logo" class="w-10 h-10 object-contain shrink-0" />
+               <img [src]="channel.logo" class="w-10 h-10 object-contain shrink-0" (error)="channel.logo = notFoundImage" />
                <span class="flex-1 text-base font-medium truncate"
                  [ngClass]="{ 'text-white': selectedChannel?.id === channel.id }">
                  {{ channel.name }}

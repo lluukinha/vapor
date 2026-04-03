@@ -14,6 +14,7 @@ export class GamepadService {
   private readonly _actions = Object.keys(GAMEPAD_MAPPING) as UiAction[];
 
   public buttonPressed$ = new Subject<UiAction | null>();
+  public hasGamepad$ = new BehaviorSubject<boolean>(false);
 
   constructor(@Inject(PLATFORM_ID) platformId: Object) {
     this._isBrowser = isPlatformBrowser(platformId);
@@ -30,15 +31,29 @@ export class GamepadService {
 
     listener.on('gamepad:connected', (event: any) => {
       console.log('Gamepad connected => ', event);
+      this.hasGamepad$.next(true);
     });
 
     listener.on('gamepad:disconnected', (event: any) => {
       console.log('Gamepad disconnected => ', event);
+      this.hasGamepad$.next(navigator.getGamepads().some(g => g !== null));
     });
 
     listener.on('gamepad:axis', (event: any) => {
-      const { index, axis, value } = event.detail;
-      console.log(`Axis [${axis}]: ${value}`);
+      const { axis, value } = event.detail;
+      const now = Date.now();
+
+      for (const actionKey of Object.keys(GAMEPAD_MAPPING) as UiAction[]) {
+        const cfg = GAMEPAD_MAPPING[actionKey];
+        if (!('axis' in cfg) || cfg.axis.index !== axis) continue;
+
+        const active = cfg.axis.dir > 0 ? value > this.DEAD_ZONE : value < -this.DEAD_ZONE;
+        if (active) {
+          if (this.canFire(actionKey, now)) this.setButtonPressed(actionKey);
+        } else {
+          delete this.lastFire[actionKey]; // reset so next push fires immediately
+        }
+      }
     });
 
     listener.on('gamepad:button', (event: any) => {
@@ -172,7 +187,8 @@ export type UiAction =
   | 'secondary'
   | 'tertiary'
   | 'start'
-  | 'select';
+  | 'select'
+  | 'r2';
 
 const getUIActionFromButton = (button: number) : UiAction | null => {
   switch (button) {
@@ -192,6 +208,8 @@ const getUIActionFromButton = (button: number) : UiAction | null => {
       return 'secondary';
     case 3:
       return 'tertiary';
+    case 7:
+      return 'r2';
     case 8:
       return 'select';
     case 9:
@@ -227,5 +245,6 @@ export const GAMEPAD_MAPPING = {
   tertiary: { button: 3 },  // Triângulo
 
   select: { button: 8 },
-  start: { button: 9 }
+  start: { button: 9 },
+  r2: { button: 7 }
 } as const;
