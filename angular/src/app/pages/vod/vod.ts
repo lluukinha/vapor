@@ -101,7 +101,10 @@ export class VodComponent implements OnInit, OnDestroy {
 
   public visibleChannels$ = this.channels$
     .pipe(
-      map(channels => channels.filter(c => !c.isHidden || this.systemConfig.isShowingHiddenChannels)),
+      map(channels => channels
+        .filter(c => !c.isHidden || this.systemConfig.isShowingHiddenChannels)
+        .sort((a, b) => a.name.localeCompare(b.name))
+      ),
       shareReplay(1)
     );
 

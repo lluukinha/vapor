@@ -1,5 +1,5 @@
 import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
-import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, from, map, Observable, of, ReplaySubject, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
+import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, from, map, Observable, of, ReplaySubject, shareReplay, skip, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { IChannel, ISeriesSeason, ISeriesShow, MediaTypeEnum, SeriesCategory } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
@@ -317,7 +317,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
         filter(([_, isShowingPlayer]) => !isShowingPlayer),
         takeUntil(this._destroy$)
       )
-      .subscribe(([button]) => {
+      .subscribe(async ([button]) => {
         if (!this._canInput$.value || button === null) return;
 
         const categories = this._latestCategories;
@@ -376,7 +376,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
                     this.scrollSeriesIntoView();
                   }
                 } else if (!!this.selectedSeries && !!this.selectedSeries.seasons?.length) {
-                  this.activeSection = 'seasons';
+                  this.activeSection = this.isSingleSeason ? 'episodes' : 'seasons';
                 }
                 break;
               case 'seasons':
@@ -433,12 +433,11 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 if (this.activeEpisodeIndex < lastRowStart) {
                   this.activeEpisodeIndex = Math.min(this.activeEpisodeIndex + 3, episodes.length - 1);
                   this.scrollEpisodesIntoView();
-                } else {
+                } else if (this.activeSeasonIndex < (this.selectedSeries?.seasons || []).length - 1) {
                   this.activeSection = 'seasons';
-                  if (this.activeSeasonIndex < (this.selectedSeries?.seasons || []).length - 1) {
-                    this.activeSeasonIndex += 1;
-                    this.scrollSeasonsIntoView();
-                  }
+                  this.selectedSeason = null;
+                  this.activeSeasonIndex += 1;
+                  this.scrollSeasonsIntoView();
                 }
                 break;
               }
@@ -475,10 +474,12 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 if (this.activeEpisodeIndex >= 3) {
                   this.activeEpisodeIndex -= 3;
                   this.scrollEpisodesIntoView();
-                } else {
+                } else if (!this.isSingleSeason) {
                   this.activeSection = 'seasons';
+                  this.selectedSeason = null;
                   this.scrollSeasonsIntoView();
                 }
+                // single season + first row: stay put
                 break;
             }
             break;
@@ -527,18 +528,33 @@ export class SeriesComponent implements OnInit, OnDestroy {
                 this.activeSection = 'series';
                 break;
               case 'episodes':
-                this.selectedSeason = null;
-                this.activeSection = 'seasons';
+                if (this.isSingleSeason) {
+                  this.activeSection = 'series';
+                } else {
+                  this.selectedSeason = null;
+                  this.activeSection = 'seasons';
+                }
                 break;
             }
             break;
           }
 
           case 'start': {
-            const episode = this.activeSection === 'episodes'
-              ? this.selectedSeason?.episodes[this.activeEpisodeIndex] ?? null
-              : null;
-            this.showMultiChoiceDialog(this.selectedCategory$.value ?? '', episode);
+            if (this.isContinueWatching && this.activeSection === 'series') {
+              this._canInput$.next(false);
+              const result = await this._dialogService.openMultiChoice(
+                series[this.activeSeriesIndex]?.name ?? '',
+                null,
+                [{ name: this._transloco.translate('options.removeFromHistory') as string, callback: async () => {} }]
+              );
+              this._canInput$.next(true);
+              if (result === 0) await this.removeFromContinueWatching(series[this.activeSeriesIndex]);
+            } else {
+              const episode = this.activeSection === 'episodes'
+                ? this.selectedSeason?.episodes[this.activeEpisodeIndex] ?? null
+                : null;
+              this.showMultiChoiceDialog(this.selectedCategory$.value ?? '', episode);
+            }
             break;
           }
 
@@ -606,6 +622,10 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.scrollSeriesIntoView();
   }
 
+  get isSingleSeason(): boolean {
+    return (this.selectedSeries?.seasons?.length ?? 0) === 1;
+  }
+
   selectSeries(series: ISeriesShow, index?: number) {
     if (index !== undefined) this.activeSeriesIndex = index;
     this.selectedSeries = series;
@@ -614,8 +634,34 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.selectedSeason = null;
     this.selectedChannel = null;
     if (this.isContinueWatching) return;
-    this.activeSection = 'seasons';
-    this.scrollSeasonsIntoView();
+    if (series.seasons?.length === 1) {
+      this.selectedSeason = series.seasons[0];
+      this.activeSection = 'episodes';
+      this.scrollEpisodesIntoView();
+    } else {
+      this.activeSection = 'seasons';
+      this.scrollSeasonsIntoView();
+    }
+  }
+
+  async removeFromContinueWatching(show: ISeriesShow) {
+    const currentIndex = this.activeSeriesIndex;
+    const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+
+    const nextSeries$ = firstValueFrom(this.series$.pipe(skip(1)));
+    await window.electronAPI.clearSeriesProgress(playlistId, show.name);
+    this.loadData();
+
+    const updated = await nextSeries$;
+    if (updated.length === 0) {
+      this.activeSection = 'category';
+      this.activeCategoryIndex = 0;
+      this.scrollCategoryIntoView();
+    } else {
+      this.activeSeriesIndex = Math.min(currentIndex, updated.length - 1);
+      this.scrollSeriesIntoView();
+    }
+    this._cdr.markForCheck();
   }
 
   async playResumeSeries(show: ISeriesShow) {
@@ -834,7 +880,7 @@ private resetIndexes() {
       return seasonObj;
     });
 
-    return seriesList;
+    return seriesList.sort((a, b) => a.name.localeCompare(b.name));
   }
 
   ngOnDestroy(): void {

@@ -94,6 +94,7 @@
     "makeVisible": "Make visible",
     "clearProgress": "Clear progress",
     "clearAllProgress": "Clear all wached",
+    "removeFromHistory": "Remove from watch history",
     "resumeFrom": "Resume from {{ time }}",
     "startFromBeginning": "Start from beginning",
     "playConfirm": "Play \"{{ name }}\"?"

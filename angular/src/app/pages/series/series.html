@@ -95,6 +95,17 @@
                       {{ resumeLabel(series) }}
                     </span>
 
+                    <!-- Remove from history -->
+                    <button
+                      class="absolute top-1.5 right-1.5 bg-black/60 hover:bg-black/90 rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                      (click)="$event.stopPropagation(); removeFromContinueWatching(series)"
+                      [title]="'options.removeFromHistory' | transloco"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 text-white">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+
                     <!-- Progress bar -->
                     @if (getResumeEpisode(series); as ep) {
                       @if (ep.currentTime && ep.duration) {
@@ -151,36 +162,38 @@
         </div>
 
         <div class="flex flex-col w-9/12">
-          <div class="chosen-channel px-4 pt-4">
+          <div class="chosen-channel px-4 py-4">
             <span class="text-2xl">{{ selectedSeries?.name }}</span>
           </div>
 
           <div class="w-full h-auto overflow-auto">
             @for (season of selectedSeries?.seasons; track season.season) {
               <div class="flex flex-col">
-                <!-- Season header -->
-                <div
-                  #seasonsItem
-                  role="button"
-                  class="h-12 flex items-center gap-3 px-5 border-b border-white/10 select-none transition-colors duration-100 hover:bg-white/6 cursor-pointer"
-                  [ngClass]="{
-                    'text-white font-semibold': selectedSeason?.season === season.season,
-                    'text-white/50': selectedSeason?.season !== season.season,
-                    'bg-white/20': activeSeasonIndex === $index && activeSection === 'seasons',
-                  }"
-                  (click)="selectSeason(season, $index)"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"
-                    class="size-4 shrink-0 transition-transform duration-150"
-                    [ngClass]="{ 'rotate-90 text-white': selectedSeason?.season === season.season }">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
-                  </svg>
-                  <span class="text-sm">{{ 'series.season' | transloco: { n: season.season } }}</span>
-                  <span class="text-xs text-white/30 ml-1">{{ 'series.episodes' | transloco: { count: season.episodes.length } }}</span>
-                </div>
+                <!-- Season header (hidden when only one season) -->
+                @if (!isSingleSeason) {
+                  <div
+                    #seasonsItem
+                    role="button"
+                    class="h-12 flex items-center gap-3 px-5 border-b border-white/10 select-none transition-colors duration-100 hover:bg-white/6 cursor-pointer"
+                    [ngClass]="{
+                      'text-white font-semibold': selectedSeason?.season === season.season,
+                      'text-white/50': selectedSeason?.season !== season.season,
+                      'bg-white/20': activeSeasonIndex === $index && activeSection === 'seasons',
+                    }"
+                    (click)="selectSeason(season, $index)"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"
+                      class="size-4 shrink-0 transition-transform duration-150"
+                      [ngClass]="{ 'rotate-90 text-white': selectedSeason?.season === season.season }">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                    </svg>
+                    <span class="text-sm">{{ 'series.season' | transloco: { n: season.season } }}</span>
+                    <span class="text-xs text-white/30 ml-1">{{ 'series.episodes' | transloco: { count: season.episodes.length } }}</span>
+                  </div>
+                }
 
-                <!-- Episodes grid -->
-                @if (selectedSeason?.season === season.season) {
+                <!-- Episodes grid (always visible for single season, toggled otherwise) -->
+                @if (isSingleSeason || selectedSeason?.season === season.season) {
                   <div
                     class="grid grid-cols-3 gap-4 p-4"
                     [class.opacity-50]="activeSection !== 'episodes' && activeSection !== 'seasons'"

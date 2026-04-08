@@ -37,6 +37,7 @@ declare global {
       blockChannel(channelId: number, isBlocked: boolean): any;
       updateChannelDuration(channelId: number, duration: number): any;
       updateChannelCurrentTime(channelId: number, currentTime: number): any;
+      clearSeriesProgress(playlistId: number, show: string): any;
       clearAllProgress(playlistId: number, type: string): any;
       /* DB RELATED */
 

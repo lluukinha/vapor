@@ -94,6 +94,7 @@
     "makeVisible": "Tornar visível",
     "clearProgress": "Limpar histórico",
     "clearAllProgress": "Limpar todo o histórico",
+    "removeFromHistory": "Remover do histórico de assistidos",
     "resumeFrom": "Continuar de {{ time }}",
     "startFromBeginning": "Começar do início",
     "playConfirm": "Reproduzir \"{{ name }}\"?"
