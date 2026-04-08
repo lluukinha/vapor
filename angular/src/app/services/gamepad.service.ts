@@ -9,9 +9,9 @@ export class GamepadService {
   private DELAY = 180;
   private lastFire: Partial<Record<UiAction, number>> = {};
   private _isBrowser: boolean = false;
-  private _rafId: number | null = null; // ID do RAF para cancelar
-  private _cachedGamepad: Gamepad | null = null;
+  private _rafId: number | null = null;
   private _lastGamepadButtonTime = 0;
+  private _prevButtons: boolean[] = [];
   private readonly _actions = Object.keys(GAMEPAD_MAPPING) as UiAction[];
 
   public buttonPressed$ = new Subject<UiAction | null>();
@@ -22,60 +22,34 @@ export class GamepadService {
 
     if (!this._isBrowser) return;
 
-    // @ts-expect-error
-    const { GamepadListener } = gamepad;
-
-    const listener = new GamepadListener({
-      deadZone: 0.05,
-      precision: 3,
-    });
-
-    listener.on('gamepad:connected', (event: any) => {
-      console.log('Gamepad connected => ', event);
+    window.addEventListener('gamepadconnected', (event: GamepadEvent) => {
+      console.log('Gamepad connected => ', event.gamepad);
+      this._gamepadIndex$.next(event.gamepad.index);
       this.hasGamepad$.next(true);
+      this._startPolling();
     });
 
-    listener.on('gamepad:disconnected', (event: any) => {
-      console.log('Gamepad disconnected => ', event);
-      this.hasGamepad$.next(navigator.getGamepads().some(g => g !== null));
-    });
-
-    listener.on('gamepad:axis', (event: any) => {
-      const { axis, value } = event.detail;
-      const now = Date.now();
-
-      for (const actionKey of Object.keys(GAMEPAD_MAPPING) as UiAction[]) {
-        const cfg = GAMEPAD_MAPPING[actionKey];
-        if (!('axis' in cfg) || cfg.axis.index !== axis) continue;
-
-        const active = cfg.axis.dir > 0 ? value > this.DEAD_ZONE : value < -this.DEAD_ZONE;
-        if (active) {
-          if (this.canFire(actionKey, now)) this.setButtonPressed(actionKey);
-        } else {
-          delete this.lastFire[actionKey]; // reset so next push fires immediately
-        }
+    window.addEventListener('gamepaddisconnected', (event: GamepadEvent) => {
+      console.log('Gamepad disconnected => ', event.gamepad);
+      const stillConnected = navigator.getGamepads().some(g => g !== null && g.index !== event.gamepad.index);
+      this.hasGamepad$.next(stillConnected);
+      if (!stillConnected) {
+        this._gamepadIndex$.next(null);
+        this._stopPolling();
       }
     });
 
-    listener.on('gamepad:button', (event: any) => {
-      const { index, button, value, pressed } = event.detail;
-
-      if (!!pressed) {
-        this._lastGamepadButtonTime = Date.now();
-        const action = getUIActionFromButton(button);
-        if (action !== null) {
-          this.setButtonPressed(action);
-        }
-      }
-      // console.log(index, "Button [" + button + "] " + (pressed ? 'pressed' : 'released') + ": " + value, event.detail);
-    });
-
-    listener.start();
+    // A gamepad may already be connected before the page loaded
+    const existing = navigator.getGamepads().find(g => g !== null);
+    if (existing) {
+      this._gamepadIndex$.next(existing.index);
+      this.hasGamepad$.next(true);
+      this._startPolling();
+    }
 
     document.addEventListener('keydown', (event) => {
       // Suppress keyboard events that arrive shortly after a gamepad button press.
-      // Steam Deck injects keyboard events (e.g. Enter for A, Escape for B) alongside
-      // its gamepad button events, causing duplicate/wrong actions.
+      // Steam Deck injects keyboard events alongside its gamepad button events.
       if (Date.now() - this._lastGamepadButtonTime < 200) return;
 
       let buttonPressed: UiAction | null = null;
@@ -125,6 +99,61 @@ export class GamepadService {
     });
   }
 
+  private _startPolling() {
+    if (this._rafId !== null) return;
+    const poll = () => {
+      this._pollGamepad();
+      this._rafId = requestAnimationFrame(poll);
+    };
+    this._rafId = requestAnimationFrame(poll);
+  }
+
+  private _stopPolling() {
+    if (this._rafId !== null) {
+      cancelAnimationFrame(this._rafId);
+      this._rafId = null;
+    }
+    this._prevButtons = [];
+  }
+
+  private _pollGamepad() {
+    const index = this._gamepadIndex$.getValue();
+    if (index === null) return;
+    const gp = navigator.getGamepads()[index];
+    if (!gp) return;
+
+    const now = Date.now();
+
+    // Buttons: fire once on press transition
+    gp.buttons.forEach((btn, i) => {
+      const wasPressed = this._prevButtons[i] ?? false;
+      if (btn.pressed && !wasPressed) {
+        this._lastGamepadButtonTime = now;
+        const action = getUIActionFromButton(i);
+        if (action !== null) this.setButtonPressed(action);
+      }
+      this._prevButtons[i] = btn.pressed;
+    });
+
+    // Axes: repeat-fire while held (for smooth navigation)
+    gp.axes.forEach((value, i) => {
+      for (const actionKey of this._actions) {
+        const cfg = GAMEPAD_MAPPING[actionKey];
+        if (!('axis' in cfg) || cfg.axis.index !== i) continue;
+
+        const active = cfg.axis.dir > 0 ? value > this.DEAD_ZONE : value < -this.DEAD_ZONE;
+        if (active) {
+          if (this.canFire(actionKey, now)) {
+            this._lastGamepadButtonTime = now;
+            this.setButtonPressed(actionKey);
+          }
+        } else {
+          delete this.lastFire[actionKey];
+        }
+      }
+    });
+  }
+
   public async getGamepad() {
     const index = await firstValueFrom(this._gamepadIndex$);
     if (!this._isBrowser || index === null) return null;
@@ -133,38 +162,6 @@ export class GamepadService {
 
   public setButtonPressed(action: UiAction | null) {
     this.buttonPressed$.next(action);
-  }
-
-  private async updateCache() {
-    const index = await firstValueFrom(this._gamepadIndex$);
-    this._cachedGamepad = index !== null ? navigator.getGamepads()[index] : null;
-  }
-
-  private isTriggered(gp: Gamepad, action: UiAction, now: number): boolean {
-    const cfg = GAMEPAD_MAPPING[action];
-
-    // Direcional
-    if ('dpad' in cfg && gp.buttons[cfg.dpad]?.pressed) {
-      return this.canFire(action, now);
-    }
-
-    // Analógico
-    if ('axis' in cfg) {
-      const value = gp.axes[cfg.axis.index];
-      if (cfg.axis.dir > 0 && value > this.DEAD_ZONE) {
-        return this.canFire(action, now);
-      }
-      if (cfg.axis.dir < 0 && value < -this.DEAD_ZONE) {
-        return this.canFire(action, now);
-      }
-    }
-
-    // Botão normal
-    if ('button' in cfg && gp.buttons[cfg.button]?.pressed) {
-      return this.canFire(action, now);
-    }
-
-    return false;
   }
 
   private canFire(action: UiAction, now: number): boolean {
@@ -191,64 +188,37 @@ export type UiAction =
   | 'r2'
   | 'l2';
 
-const getUIActionFromButton = (button: number) : UiAction | null => {
+const getUIActionFromButton = (button: number): UiAction | null => {
   switch (button) {
-    case 12:
-      return 'up';
-    case 13:
-      return 'down';
-    case 14:
-      return 'left';
-    case 15:
-      return 'right';
-    case 0:
-      return 'confirm';
-    case 1:
-      return 'cancel';
-    case 2:
-      return 'secondary';
-    case 3:
-      return 'tertiary';
-    case 6:
-      return 'l2';
-    case 7:
-      return 'r2';
-    case 8:
-      return 'select';
-    case 9:
-      return 'start';
-    default:
-      break;
+    case 12: return 'up';
+    case 13: return 'down';
+    case 14: return 'left';
+    case 15: return 'right';
+    case 0:  return 'confirm';
+    case 1:  return 'cancel';
+    case 2:  return 'secondary';
+    case 3:  return 'tertiary';
+    case 6:  return 'l2';
+    case 7:  return 'r2';
+    case 8:  return 'select';
+    case 9:  return 'start';
+    default: return null;
   }
-
-  return null;
 }
 
 export const GAMEPAD_MAPPING = {
-  up: {
-    dpad: 12,
-    axis: { index: 1, dir: -1 }
-  },
-  down: {
-    dpad: 13,
-    axis: { index: 1, dir: 1 }
-  },
-  left: {
-    dpad: 14,
-    axis: { index: 0, dir: -1 }
-  },
-  right: {
-    dpad: 15,
-    axis: { index: 0, dir: 1 }
-  },
+  up:    { dpad: 12, axis: { index: 1, dir: -1 } },
+  down:  { dpad: 13, axis: { index: 1, dir:  1 } },
+  left:  { dpad: 14, axis: { index: 0, dir: -1 } },
+  right: { dpad: 15, axis: { index: 0, dir:  1 } },
 
-  confirm: { button: 0 },   // X
-  cancel: { button: 1 },    // O
-  secondary: { button: 2 }, // Quadrado
-  tertiary: { button: 3 },  // Triângulo
+  confirm:   { button: 0 }, // X / A
+  cancel:    { button: 1 }, // O / B
+  secondary: { button: 2 }, // Square / X
+  tertiary:  { button: 3 }, // Triangle / Y
 
   select: { button: 8 },
-  start: { button: 9 },
-  l2: { button: 6 },
-  r2: { button: 7 }
+  start:  { button: 9 },
+  l2:     { button: 6 },
+  r2:     { button: 7 },
 } as const;
