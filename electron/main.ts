@@ -476,24 +476,33 @@ function parseXmltvDate(dateStr: string, offset?: string): Date {
   return utc;
 }
 
-function parseEpgXml(xml: string): Record<string, string> {
-  const result: Record<string, string> = {};
-  const now = Date.now();
+interface EpgEntry { title: string; start: number; stop: number; }
+interface EpgProgram { current: EpgEntry | null; next: EpgEntry | null; }
+
+function parseEpgXml(xml: string): Record<string, EpgProgram> {
+  const byChannel: Record<string, EpgEntry[]> = {};
   const re = /<programme\s([^>]+)>([\s\S]*?)<\/programme>/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(xml)) !== null) {
     const attrs = m[1];
-    const body = m[2];
-    const ch = /channel="([^"]+)"/.exec(attrs)?.[1];
+    const body  = m[2];
+    const ch       = /channel="([^"]+)"/.exec(attrs)?.[1];
     const startRaw = /start="(\d{14})\s*([+-]\d{4})?"/.exec(attrs);
-    const stopRaw = /stop="(\d{14})\s*([+-]\d{4})?"/.exec(attrs);
-    const title = /<title[^>]*>([^<]+)<\/title>/i.exec(body)?.[1]?.trim();
+    const stopRaw  = /stop="(\d{14})\s*([+-]\d{4})?"/.exec(attrs);
+    const title    = /<title[^>]*>([^<]+)<\/title>/i.exec(body)?.[1]?.trim();
     if (!ch || !startRaw || !stopRaw || !title) continue;
     const start = parseXmltvDate(startRaw[1], startRaw[2]).getTime();
     const stop  = parseXmltvDate(stopRaw[1],  stopRaw[2]).getTime();
-    if (start <= now && now < stop && !result[ch]) {
-      result[ch] = title;
-    }
+    if (!byChannel[ch]) byChannel[ch] = [];
+    byChannel[ch].push({ title, start, stop });
+  }
+  const now = Date.now();
+  const result: Record<string, EpgProgram> = {};
+  for (const [ch, programs] of Object.entries(byChannel)) {
+    programs.sort((a, b) => a.start - b.start);
+    const idx = programs.findIndex(p => p.start <= now && now < p.stop);
+    if (idx === -1) continue;
+    result[ch] = { current: programs[idx], next: programs[idx + 1] ?? null };
   }
   return result;
 }
@@ -517,11 +526,11 @@ ipcMain.handle('download-epg', async (_, playlistId: number) => {
 
 ipcMain.handle('get-epg-programs', (_, playlistId: number) => {
   const file = epgPath(playlistId);
-  if (!fs.existsSync(file)) return {};
+  if (!fs.existsSync(file)) return null;
   try {
     return parseEpgXml(fs.readFileSync(file, 'utf-8'));
   } catch {
-    return {};
+    return null;
   }
 });
 

@@ -50,7 +50,8 @@
     "episodes": "{{ count }} episódios"
   },
   "channels": {
-    "live": "AO VIVO"
+    "live": "AO VIVO",
+    "epgNotFound": "Programação não encontrada"
   },
   "home": {
     "live": "Canais ao vivo",

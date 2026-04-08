@@ -50,7 +50,8 @@
     "episodes": "{{ count }} episodes"
   },
   "channels": {
-    "live": "LIVE"
+    "live": "LIVE",
+    "epgNotFound": "EPG not found"
   },
   "importPlaylist": {
     "title": "Import Playlist",

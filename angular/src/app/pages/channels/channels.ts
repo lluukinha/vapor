@@ -1,6 +1,5 @@
-import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
-import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, Observable, of, ReplaySubject, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
-import { ChannelCategory, IChannel, MediaTypeEnum } from '../../models/channel.model';
+import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, Observable, of, ReplaySubject, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
+import { ChannelCategory, EpgEntry, EpgProgram, IChannel, MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { PlayerComponent } from '../../components/player/player';
 import { Router } from '@angular/router';
@@ -31,6 +30,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   private readonly _destroy$ = new Subject<void>();
   private readonly _canInput$ = new BehaviorSubject<boolean>(true);
+  private _epgTick: ReturnType<typeof setInterval> | null = null;
 
   private _latestCategories: ChannelCategory[] = [];
   private _latestChannels: IChannel[] = [];
@@ -84,7 +84,8 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   public notFoundImage = this._system.NOT_FOUND_IMAGE_PATH;
   public isPlayerFullscreen: boolean = false;
   public dateTime: string = "";
-  public epgPrograms: Record<string, string> = {};
+  public epgPrograms: Record<string, EpgProgram> = {};
+  public epgAvailable = false;
 
   public selectedCategory$ = new BehaviorSubject<string | null>(null);
   public systemName$ = this._system.systemName$;
@@ -225,10 +226,42 @@ export class ChannelsComponent implements OnInit, OnDestroy {
     this._loadData$.next();
   }
 
-  getProgramTitle(channel: IChannel): string | null {
+  readonly EPG_WINDOW_MS = 2 * 60 * 60 * 1000;
+
+  get epgTimeLabels(): { label: string; left: number }[] {
+    const now = Date.now();
+    const labels = [];
+    for (let i = 0; i <= 4; i++) {
+      const ms = now + (i / 4) * this.EPG_WINDOW_MS;
+      labels.push({ label: this.formatTime(ms), left: (i / 4) * 100 });
+    }
+    return labels;
+  }
+
+  getEpg(channel: IChannel): EpgProgram | null {
     const key = channel.tvgId || channel.tvgName;
     if (!key) return null;
     return this.epgPrograms[key] ?? null;
+  }
+
+  formatTime(ms: number): string {
+    return new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ms));
+  }
+
+  blockLeft(entry: EpgEntry): number {
+    const now = Date.now();
+    return (Math.max(0, entry.start - now) / this.EPG_WINDOW_MS) * 100;
+  }
+
+  blockWidth(entry: EpgEntry): number {
+    const now = Date.now();
+    const start = Math.max(now, entry.start);
+    const stop = Math.min(now + this.EPG_WINDOW_MS, entry.stop);
+    return Math.max(0, ((stop - start) / this.EPG_WINDOW_MS) * 100);
+  }
+
+  isInWindow(entry: EpgEntry): boolean {
+    return entry.start < Date.now() + this.EPG_WINDOW_MS;
   }
 
   ngOnInit() {
@@ -237,11 +270,15 @@ export class ChannelsComponent implements OnInit, OnDestroy {
     firstValueFrom(this._system.defaultPlaylistId$).then(playlistId => {
       if (playlistId) {
         window.electronAPI.getEpgPrograms(playlistId).then(programs => {
-          this.epgPrograms = programs;
+          this.epgAvailable = programs !== null;
+          this.epgPrograms = programs ?? {};
           this._cdr.markForCheck();
         });
       }
     });
+
+    // Retick every 30s so block widths/positions shift as real time passes
+    this._epgTick = setInterval(() => this._cdr.markForCheck(), 30_000);
 
     this.dateTime = new Intl.DateTimeFormat(undefined, {
       weekday: 'long',
@@ -426,6 +463,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this._epgTick) clearInterval(this._epgTick);
     this._destroy$.next();
     this._destroy$.complete();
   }

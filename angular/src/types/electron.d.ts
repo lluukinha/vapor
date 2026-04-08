@@ -4,6 +4,8 @@ import { IChannel } from "../app/models/channel.model";
 
 export {};
 
+import { EpgProgram } from '../app/models/channel.model';
+
 declare global {
   interface Window {
     electronAPI: {
@@ -44,7 +46,7 @@ declare global {
       quit(): void;
       openExternal(url: string): Promise<void>;
       downloadEpg(playlistId: number): Promise<void>;
-      getEpgPrograms(playlistId: number): Promise<Record<string, string>>;
+      getEpgPrograms(playlistId: number): Promise<Record<string, EpgProgram> | null>;
     };
   }
 }
