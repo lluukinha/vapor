@@ -8,7 +8,7 @@ import { GamepadService } from '../../services/gamepad.service';
 import { DurationFormatPipe } from '../../pipes/duration-format-pipe';
 import { DialogService } from '../../services/dialog.service';
 
-type ButtonType = 'prev' | 'pausePlay' | 'next';
+type ButtonType = 'prev' | 'pausePlay' | 'next' | 'fit';
 
 @Component({
   standalone: true,
@@ -66,6 +66,7 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
   public isShowingDetails = false;
   public isShowingNextPrompt = false;
   public isPaused = false;
+  public videoFit: 'cover' | 'contain' = 'contain';
   public videoDuration$ = new BehaviorSubject<number>(0);
   public currentTime = 0;
   public _activeRow: 'top' | 'progress' | 'buttons' = 'progress';
@@ -82,6 +83,7 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
     if (this.hasPrevious) buttons.push('prev');
     if (this.showPausePlay) buttons.push('pausePlay');
     if (this.hasNext) buttons.push('next');
+    buttons.push('fit');
     return buttons;
   }
 
@@ -109,6 +111,10 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
 
   isButtonActive(btn: ButtonType): boolean {
     return this._activeRow === 'buttons' && this._enabledButtons[this._activeButtonIndex] === btn;
+  }
+
+  toggleFit() {
+    this.videoFit = this.videoFit === 'cover' ? 'contain' : 'cover';
   }
 
   videoEnded() {
@@ -191,6 +197,8 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
                 this.previousRequested.emit(this.playerRef.getLogicalCurrentTime());
               } else if (btn === 'next') {
                 this.nextRequested.emit(this.playerRef.getLogicalCurrentTime());
+              } else if (btn === 'fit') {
+                this.toggleFit();
               } else if (btn === 'pausePlay') {
                 const video = this.playerRef.videoRef.nativeElement;
                 const paused = video.paused || video.ended || video.currentTime === 0;

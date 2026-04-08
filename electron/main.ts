@@ -12,16 +12,12 @@ fs.mkdirSync(dbDir, { recursive: true }); // usually already exists, but safe
 
 const db = new Database(dbPath);
 
+let win: BrowserWindow | null = null;
+
 function createWindow() {
   const isDev = !app.isPackaged;
-  const win = new BrowserWindow({
-    width: 1280,
-    height: 720, // 16:9
-    minWidth: 1280,
-    minHeight: 720,
-    resizable: true,
-    maximizable: true,
-    fullscreenable: true,
+  win = new BrowserWindow({
+    fullscreen: true,
     autoHideMenuBar: true,
     title: 'MT-TV IPTV',
     icon: path.join(__dirname, '..', 'logo.ico'),
@@ -39,6 +35,14 @@ function createWindow() {
       path.join(process.resourcesPath, 'app.asar', 'renderer', 'browser', 'index.html')
     );
   }
+
+  // Keep the app fullscreen at all times
+  win.on('leave-full-screen', () => win?.setFullScreen(true));
+
+  // Prevent F11 from toggling fullscreen
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.key === 'F11') event.preventDefault();
+  });
 }
 
 ipcMain.handle('fetch-text', async (_, url: string) => {

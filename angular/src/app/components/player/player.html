@@ -9,6 +9,8 @@
     autoplay
     data-controls="{}"
     class="w-full h-full"
+    [class.object-cover]="videoFit === 'cover'"
+    [class.object-contain]="videoFit === 'contain'"
     [hidden]="!isPlayable"
   ></video>
 

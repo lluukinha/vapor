@@ -102,6 +102,7 @@ export class PlayerComponent implements OnDestroy {
 
   @Input() isVod: boolean = false;
   @Input() currentPlayerTime: number = 0;
+  @Input() videoFit: 'cover' | 'contain' = 'contain';
 
   ngOnInit() {
     this.videoDuration$
