@@ -84,6 +84,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   public notFoundImage = this._system.NOT_FOUND_IMAGE_PATH;
   public isPlayerFullscreen: boolean = false;
   public dateTime: string = "";
+  public epgPrograms: Record<string, string> = {};
 
   public selectedCategory$ = new BehaviorSubject<string | null>(null);
   public systemName$ = this._system.systemName$;
@@ -224,8 +225,23 @@ export class ChannelsComponent implements OnInit, OnDestroy {
     this._loadData$.next();
   }
 
+  getProgramTitle(channel: IChannel): string | null {
+    const key = channel.tvgId || channel.tvgName;
+    if (!key) return null;
+    return this.epgPrograms[key] ?? null;
+  }
+
   ngOnInit() {
     this.loadData();
+
+    firstValueFrom(this._system.defaultPlaylistId$).then(playlistId => {
+      if (playlistId) {
+        window.electronAPI.getEpgPrograms(playlistId).then(programs => {
+          this.epgPrograms = programs;
+          this._cdr.markForCheck();
+        });
+      }
+    });
 
     this.dateTime = new Intl.DateTimeFormat(undefined, {
       weekday: 'long',

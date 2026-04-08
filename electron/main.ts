@@ -409,6 +409,7 @@ app.whenReady().then(() => {
   `).run();
   try { db.prepare(`ALTER TABLE channels ADD COLUMN currentTime INTEGER NOT NULL DEFAULT 0`).run(); } catch {}
   try { db.prepare(`ALTER TABLE settings ADD COLUMN language TEXT NOT NULL DEFAULT 'en'`).run(); } catch {}
+  try { db.prepare(`ALTER TABLE playlists ADD COLUMN epg_last_downloaded INTEGER DEFAULT NULL`).run(); } catch {}
   db.prepare(`
     CREATE TABLE IF NOT EXISTS settings
     (
@@ -453,6 +454,78 @@ const isRadio = (category: string): boolean => {
   const c = category.trim().toLowerCase();
   return c === 'radio' || c === 'radios';
 }
+
+// ─── EPG ─────────────────────────────────────────────────────────────────────
+
+const epgPath = (playlistId: number) => path.join(dbDir, `epg-${playlistId}.xml`);
+
+function parseXmltvDate(dateStr: string, offset?: string): Date {
+  const year = parseInt(dateStr.slice(0, 4));
+  const month = parseInt(dateStr.slice(4, 6)) - 1;
+  const day = parseInt(dateStr.slice(6, 8));
+  const hour = parseInt(dateStr.slice(8, 10));
+  const min = parseInt(dateStr.slice(10, 12));
+  const sec = parseInt(dateStr.slice(12, 14));
+  const utc = new Date(Date.UTC(year, month, day, hour, min, sec));
+  if (offset && offset.length >= 5) {
+    const sign = offset[0] === '+' ? 1 : -1;
+    const oh = parseInt(offset.slice(1, 3));
+    const om = parseInt(offset.slice(3, 5));
+    return new Date(utc.getTime() - sign * (oh * 60 + om) * 60000);
+  }
+  return utc;
+}
+
+function parseEpgXml(xml: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  const now = Date.now();
+  const re = /<programme\s([^>]+)>([\s\S]*?)<\/programme>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(xml)) !== null) {
+    const attrs = m[1];
+    const body = m[2];
+    const ch = /channel="([^"]+)"/.exec(attrs)?.[1];
+    const startRaw = /start="(\d{14})\s*([+-]\d{4})?"/.exec(attrs);
+    const stopRaw = /stop="(\d{14})\s*([+-]\d{4})?"/.exec(attrs);
+    const title = /<title[^>]*>([^<]+)<\/title>/i.exec(body)?.[1]?.trim();
+    if (!ch || !startRaw || !stopRaw || !title) continue;
+    const start = parseXmltvDate(startRaw[1], startRaw[2]).getTime();
+    const stop  = parseXmltvDate(stopRaw[1],  stopRaw[2]).getTime();
+    if (start <= now && now < stop && !result[ch]) {
+      result[ch] = title;
+    }
+  }
+  return result;
+}
+
+ipcMain.handle('download-epg', async (_, playlistId: number) => {
+  const playlist = db.prepare(`SELECT host, login, password, isFile, epg_last_downloaded FROM playlists WHERE id = ?`).get(playlistId) as any;
+  if (!playlist || playlist.isFile) return;
+  const now = Date.now();
+  if (playlist.epg_last_downloaded && (now - playlist.epg_last_downloaded) < 24 * 60 * 60 * 1000) return;
+  const host = (playlist.host ?? '').replace(/\/$/, '');
+  if (!host || !playlist.login || !playlist.password) return;
+  const url = `${host}/xmltv.php?username=${playlist.login}&password=${playlist.password}`;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return;
+    const xml = await res.text();
+    fs.writeFileSync(epgPath(playlistId), xml, 'utf-8');
+    db.prepare(`UPDATE playlists SET epg_last_downloaded = ? WHERE id = ?`).run(now, playlistId);
+  } catch { /* silent */ }
+});
+
+ipcMain.handle('get-epg-programs', (_, playlistId: number) => {
+  const file = epgPath(playlistId);
+  if (!fs.existsSync(file)) return {};
+  try {
+    return parseEpgXml(fs.readFileSync(file, 'utf-8'));
+  } catch {
+    return {};
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
 
 const isVod = (url: string): boolean => {
   const lower = url.toLowerCase();

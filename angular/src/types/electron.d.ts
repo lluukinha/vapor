@@ -42,6 +42,9 @@ declare global {
       /* DB RELATED */
 
       quit(): void;
+      openExternal(url: string): Promise<void>;
+      downloadEpg(playlistId: number): Promise<void>;
+      getEpgPrograms(playlistId: number): Promise<Record<string, string>>;
     };
   }
 }

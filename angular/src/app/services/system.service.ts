@@ -57,6 +57,12 @@ export class SystemService {
         shareReplay(1)
       );
 
+    this.defaultPlaylistId$
+      .pipe(filter(id => !!id), distinctUntilChanged())
+      .subscribe(id => {
+        if (this._isBrowser) window.electronAPI.downloadEpg(id);
+      });
+
     this.systemName$ = this.settings$
       .pipe(
         map(s => s?.name),

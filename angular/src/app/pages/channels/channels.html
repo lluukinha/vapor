@@ -76,11 +76,10 @@
                <span class="bg-neutral-secondary-medium border border-default-medium text-heading text-xs font-medium px-1.5 py-0.5 rounded shrink-0">{{ 'channels.live' | transloco }}</span>
              </div>
              <div class="text-white/60 text-sm">
-               <!-- 11:58 – 12:51 PM · 27 min -->
+               @if (selectedChannel && getProgramTitle(selectedChannel); as program) {
+                 📺 {{ program }}
+               }
              </div>
-             <p class="text-white/50 text-sm">
-               <!-- Program description -->
-             </p>
            </div>
          }
        </div>
@@ -117,10 +116,15 @@
            >
              <div class="flex items-center w-full h-full px-5 gap-4">
                <img [src]="channel.logo" class="w-10 h-10 object-contain shrink-0" (error)="channel.logo = notFoundImage" />
-               <span class="flex-1 text-base font-medium truncate"
-                 [ngClass]="{ 'text-white': selectedChannel?.id === channel.id }">
-                 {{ channel.name }}
-               </span>
+               <div class="flex-1 min-w-0">
+                 <div class="text-base font-medium truncate"
+                   [ngClass]="{ 'text-white': selectedChannel?.id === channel.id }">
+                   {{ channel.name }}
+                 </div>
+                 @if (getProgramTitle(channel); as program) {
+                   <div class="text-xs truncate text-white/40">{{ program }}</div>
+                 }
+               </div>
 
                <div class="flex items-center gap-2 shrink-0">
                  @if (selectedChannel?.id === channel.id) {
