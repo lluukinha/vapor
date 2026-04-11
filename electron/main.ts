@@ -164,12 +164,14 @@ ipcMain.handle('kill-process', () => {
   killGlobalProcess();
 });
 
+const FAVOURITES_CATEGORY = '__favourites__';
+
 ipcMain.handle('get-categories', (_, playlistId: number, type: string, filter?: string) => {
   const hasFilter = !!filter?.length;
 
   const quantityCount = type === "series" ? "COUNT(DISTINCT show)" : "count(1)";
 
-  return db.prepare(`
+  const categories = db.prepare(`
     SELECT
       category as name,
       ${quantityCount} quantity,
@@ -180,11 +182,35 @@ ipcMain.handle('get-categories', (_, playlistId: number, type: string, filter?: 
     AND type = @type
     ${hasFilter ? 'AND LOWER(name) LIKE @filter' : ''}
     GROUP BY category
-    `).all({ playlistId, type, ...(hasFilter && { filter: `%${filter.toLowerCase()}%` })});
+    `).all({ playlistId, type, ...(hasFilter && { filter: `%${filter.toLowerCase()}%` })}) as any[];
+
+  if (type === 'live' && !hasFilter) {
+    const favCount = (db.prepare(`SELECT COUNT(1) as n FROM channels WHERE playlistId = ? AND type = 'live' AND isFavourite = 1`).get(playlistId) as any).n;
+    if (favCount > 0) {
+      categories.unshift({ name: FAVOURITES_CATEGORY, quantity: favCount, isFullyLocked: 0, isFullyHidden: 0 });
+    }
+  }
+
+  return categories;
+});
+
+ipcMain.handle('favourite-channel', (_, channelId: number, isFavourite: boolean) => {
+  return db.prepare(`UPDATE channels SET isFavourite = @isFavourite WHERE id = @channelId`)
+    .run({ channelId, isFavourite: isFavourite ? 1 : 0 });
 });
 
 ipcMain.handle('get-channels', (_, playlistId: number, type: string, category: string, filter?: string) => {
   const hasFilter = !!filter?.length;
+
+  if (category === FAVOURITES_CATEGORY) {
+    return db.prepare(`
+      SELECT * FROM channels
+      WHERE playlistId = @playlistId
+      AND type = @type
+      AND isFavourite = 1
+      ${hasFilter ? 'AND LOWER(name) LIKE @filter' : ''}
+    `).all({ playlistId, type, ...(hasFilter && { filter: `%${filter.toLowerCase()}%` })});
+  }
 
   return db.prepare(`
     SELECT * FROM channels
@@ -410,6 +436,7 @@ app.whenReady().then(() => {
   try { db.prepare(`ALTER TABLE channels ADD COLUMN currentTime INTEGER NOT NULL DEFAULT 0`).run(); } catch {}
   try { db.prepare(`ALTER TABLE settings ADD COLUMN language TEXT NOT NULL DEFAULT 'en'`).run(); } catch {}
   try { db.prepare(`ALTER TABLE playlists ADD COLUMN epg_last_downloaded INTEGER DEFAULT NULL`).run(); } catch {}
+  try { db.prepare(`ALTER TABLE channels ADD COLUMN isFavourite INTEGER NOT NULL DEFAULT 0`).run(); } catch {}
   db.prepare(`
     CREATE TABLE IF NOT EXISTS settings
     (

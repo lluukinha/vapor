@@ -53,7 +53,8 @@
     "live": "AO VIVO",
     "next": "A seguir",
     "epgNotFound": "Programação não encontrada",
-    "noProgramInfo": "Sem informações de programação"
+    "noProgramInfo": "Sem informações de programação",
+    "favourites": "Favoritos"
   },
   "home": {
     "live": "Canais ao vivo",
@@ -88,6 +89,8 @@
   },
   "options": {
     "showEpg": "Mostrar programação do dia",
+    "addToFavourites": "Adicionar aos favoritos",
+    "removeFromFavourites": "Remover dos favoritos",
     "showAllInvisibleChannels": "Mostrar canais invisíveis",
     "hideAllInvisibleChannels": "Ocultar canais invisíveis",
     "unlockAllLockedChannels": "Desbloquear todos os canais",

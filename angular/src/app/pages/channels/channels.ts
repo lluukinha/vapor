@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, Observable, of, ReplaySubject, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
-import { ChannelCategory, EpgEntry, EpgProgram, IChannel, MediaTypeEnum } from '../../models/channel.model';
+import { ChannelCategory, EpgEntry, EpgProgram, FAVOURITES_CATEGORY, IChannel, MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { PlayerComponent } from '../../components/player/player';
 import { Router } from '@angular/router';
@@ -83,6 +83,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   public activeSection: 'category' | 'channels' = 'category';
   public selectedChannel: IChannel | null = null;
   public notFoundImage = this._system.NOT_FOUND_IMAGE_PATH;
+  public readonly FAVOURITES_CATEGORY = FAVOURITES_CATEGORY;
   public isPlayerFullscreen: boolean = false;
   public dateTime: string = "";
   public epgPrograms: Record<string, EpgProgram> = {};
@@ -178,34 +179,38 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   }
 
   // Per-channel DB operations
-  private get _channelStartOptions() {
+  private _channelStartOptions(channel: IChannel | null) {
     const t = (k: string) => this._transloco.translate(k) as string;
     return [
       {
+        name: channel?.isFavourite ? t('options.removeFromFavourites') : t('options.addToFavourites'),
+        callback: (ch: IChannel | null) => { this._toggleFavourite(ch!); }
+      },
+      {
         name: t('options.lock'),
-        callback: (channel: IChannel | null) => { this._blockChannel(channel!, true); }
+        callback: (ch: IChannel | null) => { this._blockChannel(ch!, true); }
       },
       {
         name: t('options.unlock'),
-        callback: async (channel: IChannel | null) => {
+        callback: async (ch: IChannel | null) => {
           if (!await this._requirePin()) return;
-          this._blockChannel(channel!, false);
+          this._blockChannel(ch!, false);
         }
       },
       {
         name: t('options.makeInvisible'),
-        callback: (channel: IChannel | null) => { this._hideChannel(channel!, true); }
+        callback: (ch: IChannel | null) => { this._hideChannel(ch!, true); }
       },
       {
         name: t('options.makeVisible'),
-        callback: async (channel: IChannel | null) => {
+        callback: async (ch: IChannel | null) => {
           if (!await this._requirePin()) return;
-          this._hideChannel(channel!, false);
+          this._hideChannel(ch!, false);
         }
       },
       ...(this.epgAvailable ? [{
         name: t('options.showEpg'),
-        callback: (channel: IChannel | null) => { this._openEpgDay(channel); }
+        callback: (ch: IChannel | null) => { this._openEpgDay(ch); }
       }] : []),
     ];
   }
@@ -224,6 +229,12 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   private async _hideChannel(channel: IChannel, isHidden: boolean) {
     await window.electronAPI.hideChannel(channel.id, isHidden);
+    this.loadData();
+  }
+
+  private async _toggleFavourite(channel: IChannel) {
+    channel.isFavourite = !channel.isFavourite;
+    await window.electronAPI.favouriteChannel(channel.id, channel.isFavourite);
     this.loadData();
   }
 
@@ -395,9 +406,10 @@ export class ChannelsComponent implements OnInit, OnDestroy {
             break;
 
           case 'start':
+            const activeChannel = this.activeSection === 'channels' ? channels[this.activeChannelIndex] : null;
             this.showMultiChoiceDialog(
-              this.selectedCategory$.value!,
-              this.activeSection === 'channels' ? channels[this.activeChannelIndex] : null
+              activeChannel?.category ?? this.selectedCategory$.value!,
+              activeChannel
             );
             break;
 
@@ -411,7 +423,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   }
 
   performChannelRightClick(channel: IChannel) {
-    return this.showMultiChoiceDialog(channel.group, channel, false);
+    return this.showMultiChoiceDialog(channel.category, channel, false);
   }
 
   async performCategoryRightClick(categoryIndex: number) {
@@ -422,7 +434,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   async showMultiChoiceDialog(categoryName: string, channel: IChannel | null = null, isGlobalOptions: boolean = false) {
     this._canInput$.next(false);
-    let options = this.activeSection === 'channels' ? this._channelStartOptions : this._categoryStartOptions;
+    let options = this.activeSection === 'channels' ? this._channelStartOptions(channel) : this._categoryStartOptions;
     if (isGlobalOptions) {
       options = this._pageSelectOptions;
     }
@@ -432,7 +444,6 @@ export class ChannelsComponent implements OnInit, OnDestroy {
     if (result === null) return;
 
     await Promise.resolve(options[result].callback(channel));
-
   }
 
   async selectCategory(category: ChannelCategory, index?: number) {

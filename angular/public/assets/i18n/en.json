@@ -53,7 +53,8 @@
     "live": "LIVE",
     "next": "Next",
     "epgNotFound": "EPG not found",
-    "noProgramInfo": "No programme info"
+    "noProgramInfo": "No programme info",
+    "favourites": "Favourites"
   },
   "importPlaylist": {
     "title": "Import Playlist",
@@ -88,6 +89,8 @@
   },
   "options": {
     "showEpg": "Show EPG",
+    "addToFavourites": "Add to favourites",
+    "removeFromFavourites": "Remove from favourites",
     "showAllInvisibleChannels": "Show all invisible channels",
     "hideAllInvisibleChannels": "Hide all invisible channels",
     "unlockAllLockedChannels": "Unlock all locked channels",

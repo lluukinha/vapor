@@ -1,6 +1,8 @@
 export interface EpgEntry { title: string; start: number; stop: number; }
 export interface EpgProgram { previous: EpgEntry | null; current: EpgEntry | null; next: EpgEntry | null; }
 
+export const FAVOURITES_CATEGORY = '__favourites__';
+
 export interface IChannel {
   id: number;
   name: string;
@@ -18,6 +20,7 @@ export interface IChannel {
   currentTime?: number;
   isHidden: boolean;
   isBlocked: boolean;
+  isFavourite: boolean;
 }
 
 export type ChannelGroups = Record<string, IChannel[]>;
