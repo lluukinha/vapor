@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, Observable, of, ReplaySubject, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, Observable, of, ReplaySubject, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { ChannelCategory, EpgEntry, EpgProgram, IChannel, MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { PlayerComponent } from '../../components/player/player';
@@ -14,6 +14,7 @@ import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
   imports: [CommonModule, PlayerComponent, TranslocoModule],
   templateUrl: './channels.html',
   styleUrl: './channels.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChannelsComponent implements OnInit, OnDestroy {
   @ViewChildren('categoryItem') categoryItems!: QueryList<ElementRef<HTMLElement>>;
@@ -202,6 +203,10 @@ export class ChannelsComponent implements OnInit, OnDestroy {
           this._hideChannel(channel!, false);
         }
       },
+      ...(this.epgAvailable ? [{
+        name: t('options.showEpg'),
+        callback: (channel: IChannel | null) => { this._openEpgDay(channel); }
+      }] : []),
     ];
   }
 
@@ -226,16 +231,37 @@ export class ChannelsComponent implements OnInit, OnDestroy {
     this._loadData$.next();
   }
 
-  readonly EPG_WINDOW_MS = 2 * 60 * 60 * 1000;
+  private async _openEpgDay(channel: IChannel | null) {
+    if (!channel) return;
+    this._canInput$.next(false);
+    const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+    await this._dialogService.openEpgDay(channel, playlistId);
+    this._canInput$.next(true);
+  }
 
-  get epgTimeLabels(): { label: string; left: number }[] {
-    const now = Date.now();
-    const labels = [];
-    for (let i = 0; i <= 4; i++) {
-      const ms = now + (i / 4) * this.EPG_WINDOW_MS;
-      labels.push({ label: this.formatTime(ms), left: (i / 4) * 100 });
+  readonly EPG_WINDOW_MS = 2 * 60 * 60 * 1000;
+  readonly EPG_PAST_MS   = 30 * 60 * 1000;
+
+  // EPG_PAST_MS/EPG_WINDOW_MS = 0.25 of EPG col (2/3 of row) + 1/3 = exactly 50% — constant
+  readonly nowLineLeft = (1 / 3 + (this.EPG_PAST_MS / this.EPG_WINDOW_MS) * (2 / 3)) * 100;
+
+  private readonly _timeFmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
+
+  // Both updated together in the 30s tick
+  private _now         = Date.now();
+  private _windowStart = this._now - this.EPG_PAST_MS;
+  private _windowEnd   = this._now + this.EPG_WINDOW_MS - this.EPG_PAST_MS;
+
+  public epgTimeLabels: { label: string; left: number }[] = [];
+
+  private _rebuildEpgTimeLabels(): void {
+    const step = 30 * 60 * 1000;
+    const firstMark = Math.ceil(this._windowStart / step) * step;
+    const labels: { label: string; left: number }[] = [];
+    for (let t = firstMark; t <= this._windowEnd; t += step) {
+      labels.push({ label: this.formatTime(t), left: ((t - this._windowStart) / this.EPG_WINDOW_MS) * 100 });
     }
-    return labels;
+    this.epgTimeLabels = labels;
   }
 
   getEpg(channel: IChannel): EpgProgram | null {
@@ -245,26 +271,25 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   }
 
   formatTime(ms: number): string {
-    return new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ms));
+    return this._timeFmt.format(new Date(ms));
   }
 
   blockLeft(entry: EpgEntry): number {
-    const now = Date.now();
-    return (Math.max(0, entry.start - now) / this.EPG_WINDOW_MS) * 100;
+    return (Math.max(this._windowStart, entry.start) - this._windowStart) / this.EPG_WINDOW_MS * 100;
   }
 
   blockWidth(entry: EpgEntry): number {
-    const now = Date.now();
-    const start = Math.max(now, entry.start);
-    const stop = Math.min(now + this.EPG_WINDOW_MS, entry.stop);
+    const start = Math.max(this._windowStart, entry.start);
+    const stop  = Math.min(this._windowEnd, entry.stop);
     return Math.max(0, ((stop - start) / this.EPG_WINDOW_MS) * 100);
   }
 
   isInWindow(entry: EpgEntry): boolean {
-    return entry.start < Date.now() + this.EPG_WINDOW_MS;
+    return entry.start < this._windowEnd && entry.stop > this._windowStart;
   }
 
   ngOnInit() {
+    this._rebuildEpgTimeLabels();
     this.loadData();
 
     firstValueFrom(this._system.defaultPlaylistId$).then(playlistId => {
@@ -278,7 +303,13 @@ export class ChannelsComponent implements OnInit, OnDestroy {
     });
 
     // Retick every 30s so block widths/positions shift as real time passes
-    this._epgTick = setInterval(() => this._cdr.markForCheck(), 30_000);
+    this._epgTick = setInterval(() => {
+      this._now         = Date.now();
+      this._windowStart = this._now - this.EPG_PAST_MS;
+      this._windowEnd   = this._now + this.EPG_WINDOW_MS - this.EPG_PAST_MS;
+      this._rebuildEpgTimeLabels();
+      this._cdr.markForCheck();
+    }, 30_000);
 
     this.dateTime = new Intl.DateTimeFormat(undefined, {
       weekday: 'long',

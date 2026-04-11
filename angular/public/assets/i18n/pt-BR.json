@@ -51,7 +51,9 @@
   },
   "channels": {
     "live": "AO VIVO",
-    "epgNotFound": "Programação não encontrada"
+    "next": "A seguir",
+    "epgNotFound": "Programação não encontrada",
+    "noProgramInfo": "Sem informações de programação"
   },
   "home": {
     "live": "Canais ao vivo",
@@ -78,7 +80,14 @@
     "hint": "← → Aba · ↑↓ Navegar · A Editar · Start Importar",
     "errorImporting": "Erro ao importar playlist. Tente novamente."
   },
+  "epgDay": {
+    "title": "Programação do dia",
+    "noPrograms": "Sem informações de programação para hoje",
+    "now": "AGORA",
+    "hint": "↑↓ Navegar · B Fechar"
+  },
   "options": {
+    "showEpg": "Mostrar programação do dia",
     "showAllInvisibleChannels": "Mostrar canais invisíveis",
     "hideAllInvisibleChannels": "Ocultar canais invisíveis",
     "unlockAllLockedChannels": "Desbloquear todos os canais",

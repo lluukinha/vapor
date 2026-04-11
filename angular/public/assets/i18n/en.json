@@ -51,7 +51,9 @@
   },
   "channels": {
     "live": "LIVE",
-    "epgNotFound": "EPG not found"
+    "next": "Next",
+    "epgNotFound": "EPG not found",
+    "noProgramInfo": "No programme info"
   },
   "importPlaylist": {
     "title": "Import Playlist",
@@ -78,7 +80,14 @@
     "settings": "Settings",
     "exit": "Exit"
   },
+  "epgDay": {
+    "title": "Today's Schedule",
+    "noPrograms": "No programme info for today",
+    "now": "NOW",
+    "hint": "↑↓ Navigate · B Close"
+  },
   "options": {
+    "showEpg": "Show EPG",
     "showAllInvisibleChannels": "Show all invisible channels",
     "hideAllInvisibleChannels": "Hide all invisible channels",
     "unlockAllLockedChannels": "Unlock all locked channels",

@@ -6,6 +6,7 @@ import { PinDialog } from '../components/pin-dialog/pin-dialog';
 import { InputDialog } from '../components/input-dialog/input-dialog';
 import { MultiChoiceDialog } from '../components/multi-choice-dialog/multi-choice-dialog';
 import { ConfirmDialog } from '../components/confirm-dialog/confirm-dialog';
+import { EpgDayDialog } from '../components/epg-day-dialog/epg-day-dialog';
 
 export interface IDialogOption {
   name: string;
@@ -43,6 +44,14 @@ export class DialogService {
     });
     const result = await firstValueFrom(ref.afterClosed());
     return result === null ? null : result as number;
+  }
+
+  async openEpgDay(channel: IChannel, playlistId: number): Promise<void> {
+    const ref = this._dialog.open(EpgDayDialog, {
+      width: '500px',
+      data: { channel, playlistId },
+    });
+    await firstValueFrom(ref.afterClosed());
   }
 
   async openConfirm(message: string): Promise<boolean> {

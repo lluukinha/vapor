@@ -477,7 +477,18 @@ function parseXmltvDate(dateStr: string, offset?: string): Date {
 }
 
 interface EpgEntry { title: string; start: number; stop: number; }
-interface EpgProgram { current: EpgEntry | null; next: EpgEntry | null; }
+interface EpgProgram { previous: EpgEntry | null; current: EpgEntry | null; next: EpgEntry | null; }
+
+function decodeXmlEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
+}
 
 function parseEpgXml(xml: string): Record<string, EpgProgram> {
   const byChannel: Record<string, EpgEntry[]> = {};
@@ -489,8 +500,9 @@ function parseEpgXml(xml: string): Record<string, EpgProgram> {
     const ch       = /channel="([^"]+)"/.exec(attrs)?.[1];
     const startRaw = /start="(\d{14})\s*([+-]\d{4})?"/.exec(attrs);
     const stopRaw  = /stop="(\d{14})\s*([+-]\d{4})?"/.exec(attrs);
-    const title    = /<title[^>]*>([^<]+)<\/title>/i.exec(body)?.[1]?.trim();
-    if (!ch || !startRaw || !stopRaw || !title) continue;
+    const rawTitle = /<title[^>]*>([^<]+)<\/title>/i.exec(body)?.[1]?.trim();
+    if (!ch || !startRaw || !stopRaw || !rawTitle) continue;
+    const title = decodeXmlEntities(rawTitle);
     const start = parseXmltvDate(startRaw[1], startRaw[2]).getTime();
     const stop  = parseXmltvDate(stopRaw[1],  stopRaw[2]).getTime();
     if (!byChannel[ch]) byChannel[ch] = [];
@@ -502,7 +514,7 @@ function parseEpgXml(xml: string): Record<string, EpgProgram> {
     programs.sort((a, b) => a.start - b.start);
     const idx = programs.findIndex(p => p.start <= now && now < p.stop);
     if (idx === -1) continue;
-    result[ch] = { current: programs[idx], next: programs[idx + 1] ?? null };
+    result[ch] = { previous: programs[idx - 1] ?? null, current: programs[idx], next: programs[idx + 1] ?? null };
   }
   return result;
 }
@@ -529,6 +541,37 @@ ipcMain.handle('get-epg-programs', (_, playlistId: number) => {
   if (!fs.existsSync(file)) return null;
   try {
     return parseEpgXml(fs.readFileSync(file, 'utf-8'));
+  } catch {
+    return null;
+  }
+});
+
+ipcMain.handle('get-epg-day', (_, playlistId: number, channelKey: string) => {
+  const file = epgPath(playlistId);
+  if (!fs.existsSync(file)) return null;
+  try {
+    const today = new Date();
+    const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    const endOfDay = startOfDay + 86_400_000;
+    const xml = fs.readFileSync(file, 'utf-8');
+    const programs: EpgEntry[] = [];
+    const re = /<programme\s([^>]+)>([\s\S]*?)<\/programme>/gi;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(xml)) !== null) {
+      const attrs = m[1];
+      const ch = /channel="([^"]+)"/.exec(attrs)?.[1];
+      if (ch !== channelKey) continue;
+      const startRaw = /start="(\d{14})\s*([+-]\d{4})?"/.exec(attrs);
+      const stopRaw  = /stop="(\d{14})\s*([+-]\d{4})?"/.exec(attrs);
+      const rawTitle = /<title[^>]*>([^<]+)<\/title>/i.exec(m[2])?.[1]?.trim();
+      if (!startRaw || !stopRaw || !rawTitle) continue;
+      const title = decodeXmlEntities(rawTitle);
+      const start = parseXmltvDate(startRaw[1], startRaw[2]).getTime();
+      const stop  = parseXmltvDate(stopRaw[1],  stopRaw[2]).getTime();
+      if (stop <= startOfDay || start >= endOfDay) continue;
+      programs.push({ title, start, stop });
+    }
+    return programs.sort((a, b) => a.start - b.start);
   } catch {
     return null;
   }

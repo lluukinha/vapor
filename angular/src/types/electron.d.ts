@@ -4,7 +4,7 @@ import { IChannel } from "../app/models/channel.model";
 
 export {};
 
-import { EpgProgram } from '../app/models/channel.model';
+import { EpgEntry, EpgProgram } from '../app/models/channel.model';
 
 declare global {
   interface Window {
@@ -47,6 +47,7 @@ declare global {
       openExternal(url: string): Promise<void>;
       downloadEpg(playlistId: number): Promise<void>;
       getEpgPrograms(playlistId: number): Promise<Record<string, EpgProgram> | null>;
+      getEpgDay(playlistId: number, channelKey: string): Promise<EpgEntry[] | null>;
     };
   }
 }

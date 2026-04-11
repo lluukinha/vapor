@@ -7,21 +7,22 @@
      </div>
 
      <nav class="flex-1 overflow-auto px-3 pb-3 space-y-1">
+       @let selectedCat = selectedCategory$ | async;
        @for (cat of liveCategories$ | async; track cat.name) {
          <div
            #categoryItem
            role="button"
            class="group relative flex items-center gap-2 rounded-lg px-3 py-2.5 select-none transition-all duration-150 cursor-pointer"
            [ngClass]="{
-             'bg-white/15 text-white': (selectedCategory$ | async) === cat.name,
-             'text-white/55 hover:bg-white/8 hover:text-white/80': (selectedCategory$ | async) !== cat.name,
-             'bg-white/20 text-white/80': activeCategoryIndex === $index && activeSection === 'category' && (selectedCategory$ | async) !== cat.name
+             'bg-white/15 text-white': selectedCat === cat.name,
+             'text-white/55 hover:bg-white/8 hover:text-white/80': selectedCat !== cat.name,
+             'bg-white/20 text-white/80': activeCategoryIndex === $index && activeSection === 'category' && selectedCat !== cat.name
            }"
            (click)="selectCategory(cat, $index)"
            (auxclick)="performCategoryRightClick($index)"
          >
            <!-- Active accent bar -->
-           @if ((selectedCategory$ | async) === cat.name) {
+           @if (selectedCat === cat.name) {
              <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-full bg-white"></span>
            }
 
@@ -39,8 +40,8 @@
              <span class="flex-1 text-sm font-medium truncate">{{ cat.name }}</span>
              <span class="text-xs px-1.5 py-0.5 rounded-full shrink-0"
                [ngClass]="{
-                 'bg-white/20 text-white': (selectedCategory$ | async) === cat.name,
-                 'bg-white/8 text-white/40': (selectedCategory$ | async) !== cat.name
+                 'bg-white/20 text-white': selectedCat === cat.name,
+                 'bg-white/8 text-white/40': selectedCat !== cat.name
                }">{{ cat.quantity }}</span>
            </span>
          </div>
@@ -85,7 +86,7 @@
                  }
                  @if (epg.next) {
                    <div class="text-white/40 text-xs">
-                     Next: {{ epg.next.title }}
+                     {{ 'channels.next' | transloco }}: {{ epg.next.title }}
                      <span class="ml-1">{{ formatTime(epg.next.start) }} – {{ formatTime(epg.next.stop) }}</span>
                    </div>
                  }
@@ -101,13 +102,13 @@
        <div class="w-1/3 px-5 py-2 flex items-center gap-1">
          <span>{{ dateTime }}</span>
        </div>
-       <div class="w-2/3 relative py-2 pr-2 flex items-center justify-end">
+       <div class="w-2/3 relative h-8">
          @if (!epgAvailable) {
-           <span class="text-white/30 text-xs italic mr-2">{{ 'channels.epgNotFound' | transloco }}</span>
+           <span class="absolute inset-0 flex items-center justify-end pr-2 text-white/30 text-xs italic">{{ 'channels.epgNotFound' | transloco }}</span>
          }
-         @for (label of epgTimeLabels; track label.left) {
+         @for (label of epgTimeLabels; track $index) {
            <span
-             class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2"
+             class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 whitespace-nowrap"
              [style.left.%]="label.left"
            >{{ label.label }}</span>
          }
@@ -115,13 +116,15 @@
      </div>
 
      <!-- Channel List -->
-     <div class="flex-1 overflow-auto relative">
+     <div class="flex-1 relative flex flex-col min-h-0">
 
-       <!-- NOW line spanning all rows -->
-       <div class="absolute top-0 bottom-0 left-1/3 w-px bg-white/40 z-10 pointer-events-none">
-         <div class="absolute -top-0 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-white"></div>
+       <!-- NOW line: absolutely positioned overlay, doesn't scroll -->
+       <div class="absolute inset-y-0 w-px bg-white/40 z-10 pointer-events-none" [style.left.%]="nowLineLeft">
+         <div class="absolute top-0 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-white"></div>
        </div>
 
+       <!-- Scrollable rows: in-flow flex child so the wrapper has real height -->
+       <div class="flex-1 overflow-y-auto">
        @for (channel of visibleChannels$ | async; track channel.id) {
          <div
            #channelItem
@@ -166,6 +169,13 @@
            <!-- 2/3: EPG timeline blocks -->
            <div class="w-2/3 relative overflow-hidden">
              @if (getEpg(channel); as epg) {
+               @if (epg.previous && isInWindow(epg.previous)) {
+                 <div class="absolute top-2 bottom-2 rounded flex items-center px-2 overflow-hidden border bg-gray-900/50 border-white/5"
+                      [style.left.%]="blockLeft(epg.previous)"
+                      [style.width.%]="blockWidth(epg.previous)">
+                   <span class="text-xs text-white/30 truncate">{{ epg.previous.title }}</span>
+                 </div>
+               }
                @if (epg.current) {
                  <div class="absolute top-2 bottom-2 rounded flex items-center px-2 overflow-hidden border"
                       [class]="selectedChannel?.id === channel.id
@@ -186,9 +196,9 @@
                    <span class="text-xs text-white/50 truncate">{{ epg.next.title }}</span>
                  </div>
                }
-               @if (!epg.current && !epg.next) {
+               @if (!epg.previous && !epg.current && !epg.next) {
                  <div class="absolute top-2 bottom-2 left-0 right-0 rounded flex items-center px-2 bg-gray-800/30 border border-white/5">
-                   <span class="text-xs text-white/20 truncate">No programme info</span>
+                   <span class="text-xs text-white/20 truncate">{{ 'channels.noProgramInfo' | transloco }}</span>
                  </div>
                }
              } @else {
@@ -197,6 +207,7 @@
            </div>
          </div>
        }
+       </div>
      </div>
 
    </main>

@@ -1,5 +1,5 @@
 export interface EpgEntry { title: string; start: number; stop: number; }
-export interface EpgProgram { current: EpgEntry | null; next: EpgEntry | null; }
+export interface EpgProgram { previous: EpgEntry | null; current: EpgEntry | null; next: EpgEntry | null; }
 
 export interface IChannel {
   id: number;
