@@ -142,18 +142,28 @@ def install_artwork(script_dir, app_id, grid_dir):
 
     return icon_dest
 
-# --- Find Vapor AppImage ---
+# --- Find Vapor executable (unpacked binary or AppImage) ---
 
 def find_appimage(script_dir):
+    # 1. Unpacked binary next to script (fastest on Steam Deck)
+    for name in [APP_NAME, APP_NAME.lower()]:
+        p = os.path.join(script_dir, name)
+        if os.path.isfile(p) and os.access(p, os.X_OK):
+            return p
+
+    # 2. AppImage next to script
     for pat in [f"{APP_NAME}-*.AppImage", f"{APP_NAME}.AppImage", "*.AppImage"]:
         hits = sorted(glob.glob(os.path.join(script_dir, pat)))
         if hits:
             return hits[-1]
+
+    # 3. Fallback: dist/ subfolder (dev builds)
     dist = os.path.join(script_dir, "dist")
     if os.path.isdir(dist):
         hits = sorted(glob.glob(os.path.join(dist, "*.AppImage")))
         if hits:
             return hits[-1]
+
     return None
 
 # --- Main ---

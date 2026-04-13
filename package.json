@@ -10,7 +10,8 @@
     "linux": {
       "icon": "build/icons",
       "target": [
-        "AppImage"
+        "AppImage",
+        "dir"
       ],
       "category": "Video"
     },

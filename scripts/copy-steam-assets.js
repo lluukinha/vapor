@@ -21,25 +21,35 @@ if (!fs.existsSync(DIST)) {
   process.exit(1);
 }
 
-// Copy the platform script
-const scriptSrc  = path.join(ROOT, SCRIPT_FOR[PLATFORM]);
-const scriptDest = path.join(DIST, SCRIPT_FOR[PLATFORM]);
-fs.copyFileSync(scriptSrc, scriptDest);
-// Make it executable on Linux / macOS
-if (PLATFORM !== 'win') fs.chmodSync(scriptDest, 0o755);
-console.log(`Copied ${SCRIPT_FOR[PLATFORM]} → dist/`);
+const scriptSrc = path.join(ROOT, SCRIPT_FOR[PLATFORM]);
+const artSrc    = path.join(ROOT, 'steam-artwork');
 
-// Copy steam-artwork/ folder
-const artSrc  = path.join(ROOT, 'steam-artwork');
-const artDest = path.join(DIST, 'steam-artwork');
+// For Linux we deploy into two places:
+//   dist/              → alongside the AppImage
+//   dist/linux-unpacked/ → alongside the unpacked binary (faster on Steam Deck)
+const targets = PLATFORM === 'linux'
+  ? [DIST, path.join(DIST, 'linux-unpacked')].filter(d => fs.existsSync(d))
+  : [DIST];
 
-if (!fs.existsSync(artSrc)) {
-  console.warn('steam-artwork/ not found — skipping artwork.');
-} else {
-  fs.mkdirSync(artDest, { recursive: true });
-  for (const file of fs.readdirSync(artSrc)) {
-    fs.copyFileSync(path.join(artSrc, file), path.join(artDest, file));
-    console.log(`Copied steam-artwork/${file} → dist/steam-artwork/`);
+for (const destDir of targets) {
+  const label = path.relative(ROOT, destDir);
+
+  // Copy the platform script
+  const scriptDest = path.join(destDir, SCRIPT_FOR[PLATFORM]);
+  fs.copyFileSync(scriptSrc, scriptDest);
+  if (PLATFORM !== 'win') fs.chmodSync(scriptDest, 0o755);
+  console.log(`Copied ${SCRIPT_FOR[PLATFORM]} → ${label}/`);
+
+  // Copy steam-artwork/ folder
+  if (!fs.existsSync(artSrc)) {
+    console.warn('steam-artwork/ not found — skipping artwork.');
+  } else {
+    const artDest = path.join(destDir, 'steam-artwork');
+    fs.mkdirSync(artDest, { recursive: true });
+    for (const file of fs.readdirSync(artSrc)) {
+      fs.copyFileSync(path.join(artSrc, file), path.join(artDest, file));
+    }
+    console.log(`Copied steam-artwork/ → ${label}/steam-artwork/`);
   }
 }
 
