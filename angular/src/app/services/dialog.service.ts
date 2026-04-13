@@ -10,6 +10,7 @@ import { EpgDayDialog } from '../components/epg-day-dialog/epg-day-dialog';
 
 export interface IDialogOption {
   name: string;
+  disabled?: boolean;
   callback: (channel: IChannel | null) => any;
 }
 

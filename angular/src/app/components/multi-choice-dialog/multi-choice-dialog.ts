@@ -7,6 +7,7 @@ import { GamepadService } from "../../services/gamepad.service";
 interface IMultiChoiceDialogData {
   options: {
     name: string;
+    disabled?: boolean;
     callback: () => {}
   }[]
 }
@@ -47,18 +48,30 @@ export class MultiChoiceDialog {
         if (button === null) return;
 
         switch (button) {
-          case 'down':
-            this.activeChoiceIndex = this.activeChoiceIndex === lastIndex ? 0 : (this.activeChoiceIndex + 1)
-          break;
-          case 'up':
-            this.activeChoiceIndex = this.activeChoiceIndex === 0 ? lastIndex : (this.activeChoiceIndex - 1)
-          break;
+          case 'down': {
+            let next = this.activeChoiceIndex === lastIndex ? 0 : this.activeChoiceIndex + 1;
+            while (this._data.options[next]?.disabled && next !== this.activeChoiceIndex) {
+              next = next === lastIndex ? 0 : next + 1;
+            }
+            this.activeChoiceIndex = next;
+            break;
+          }
+          case 'up': {
+            let prev = this.activeChoiceIndex === 0 ? lastIndex : this.activeChoiceIndex - 1;
+            while (this._data.options[prev]?.disabled && prev !== this.activeChoiceIndex) {
+              prev = prev === 0 ? lastIndex : prev - 1;
+            }
+            this.activeChoiceIndex = prev;
+            break;
+          }
           case 'confirm':
-            this.closeDialog(this.activeChoiceIndex);
-          break;
+            if (!this._data.options[this.activeChoiceIndex]?.disabled) {
+              this.closeDialog(this.activeChoiceIndex);
+            }
+            break;
           case 'cancel':
             this.closeDialog();
-          break;
+            break;
         }
 
         this._cdr.markForCheck();

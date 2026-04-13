@@ -37,7 +37,13 @@
     "movies": "{{ count }} filmes",
     "seriesEpisodes": "{{ count }} episódios de séries",
     "importPlaylist": "Importar playlist",
-    "hint": "← → Navegar · A Definir padrão · Start Opções · B Voltar"
+    "hint": "← → Navegar · A Definir padrão · Start Opções · B Voltar",
+    "update": "Atualizar",
+    "refresh": "Atualizar canais",
+    "refreshEpg": "Atualizar EPG",
+    "refreshConfirm": "Rebuscar esta playlist? As configurações de canais serão preservadas.",
+    "refreshError": "Falha ao atualizar. Verifique sua conexão e tente novamente.",
+    "deleteConfirm": "Excluir esta playlist?"
   },
   "login": {
     "useUrl": "Usar URL",
@@ -66,6 +72,8 @@
   },
   "importPlaylist": {
     "title": "Importar Playlist",
+    "titleEdit": "Editar Playlist",
+    "save": "Salvar",
     "tabLogin": "Login",
     "tabFile": "Arquivo",
     "fieldName": "Nome",

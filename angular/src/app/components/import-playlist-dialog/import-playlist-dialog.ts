@@ -1,6 +1,6 @@
 import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, ViewChild } from "@angular/core";
 import { CommonModule } from "@angular/common";
-import { MatDialogRef } from "@angular/material/dialog";
+import { MAT_DIALOG_DATA, MatDialogRef } from "@angular/material/dialog";
 import { BehaviorSubject, Subject, takeUntil } from "rxjs";
 import { GamepadService } from "../../services/gamepad.service";
 import { SystemService } from "../../services/system.service";
@@ -29,6 +29,7 @@ const FIELDS_BY_TAB: Record<LoginTypeEnum, FieldId[]> = {
 export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
   @ViewChild('container', { static: true }) containerRef!: ElementRef<HTMLDivElement>;
 
+  private readonly _data = inject<{ mode?: 'edit'; playlistId?: number; playlist?: any } | null>(MAT_DIALOG_DATA, { optional: true });
   private readonly _gamepad = inject(GamepadService);
   private readonly _system = inject(SystemService);
   private readonly _transloco = inject(TranslocoService);
@@ -37,6 +38,7 @@ export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
   private readonly _destroy$ = new Subject<void>();
   private readonly _canInput$ = new BehaviorSubject<boolean>(true);
 
+  public isEditMode = this._data?.mode === 'edit';
   public loginType = LoginTypeEnum.USERNAME;
   public loginTypeEnum = LoginTypeEnum;
   public isLoading = false;
@@ -53,6 +55,23 @@ export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
   public selectedFileName = '';
 
   constructor(public dialogRef: MatDialogRef<ImportPlaylistDialog>) {
+    if (this.isEditMode && this._data?.playlist) {
+      const p = this._data.playlist;
+      this.values.name = p.name ?? '';
+      this.values.url = p.url ?? '';
+      this.values.host = p.host ?? '';
+      this.values.username = p.login ?? '';
+      this.values.password = p.password ?? '';
+
+      if (p.isFile) {
+        this.loginType = LoginTypeEnum.FILE;
+      } else if (p.host && p.login) {
+        this.loginType = LoginTypeEnum.USERNAME;
+      } else {
+        this.loginType = LoginTypeEnum.URL;
+      }
+    }
+
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
       .subscribe(button => {
@@ -157,6 +176,7 @@ export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
   get isFormValid(): boolean {
     const { name, url, host, username, password } = this.values;
     if (!name.trim()) return false;
+    if (this.isEditMode && this.loginType === LoginTypeEnum.FILE) return true;
     switch (this.loginType) {
       case LoginTypeEnum.URL:      return !!url.trim();
       case LoginTypeEnum.USERNAME: return !!host.trim() && !!username.trim() && !!password.trim();
@@ -186,8 +206,27 @@ export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
         resolvedUsername = parsed.searchParams.get('username') ?? '';
         resolvedPassword = parsed.searchParams.get('password') ?? '';
       } catch { /* malformed URL — leave resolved values empty */ }
-    } else {
+    } else if (this.loginType === LoginTypeEnum.USERNAME) {
       realUrl = `${host}/get.php?username=${username}&password=${password}&type=${this._type}&output=${this._output}`;
+    } else {
+      realUrl = this._data?.playlist?.url ?? '';
+      resolvedHost = this._data?.playlist?.host ?? '';
+      resolvedUsername = this._data?.playlist?.login ?? '';
+      resolvedPassword = this._data?.playlist?.password ?? '';
+    }
+
+    if (this.isEditMode) {
+      await this._system.updatePlaylist(this._data!.playlistId!, {
+        name,
+        url: realUrl,
+        host: resolvedHost,
+        login: resolvedUsername,
+        password: resolvedPassword,
+      });
+      this.isLoading = false;
+      this._canInput$.next(true);
+      this.closeDialog();
+      return;
     }
 
     const importResponse = await this._system.importPlaylist(

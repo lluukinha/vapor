@@ -7,7 +7,7 @@
 
   <!-- Header -->
   <div class="px-5 pt-5 pb-4 border-b border-white/10 flex items-center justify-between">
-    <h2 class="text-lg font-semibold">{{ 'importPlaylist.title' | transloco }}</h2>
+    <h2 class="text-lg font-semibold">{{ (isEditMode ? 'importPlaylist.titleEdit' : 'importPlaylist.title') | transloco }}</h2>
     @if (outputMessage) {
       <p class="text-sm text-red-400">{{ outputMessage }}</p>
     }
@@ -156,7 +156,7 @@
             'bg-gray-700 text-white/30 cursor-not-allowed border-transparent': !isFormValid && !isActiveField('import'),
             'bg-gray-700 text-white/30 cursor-not-allowed border-white': !isFormValid && isActiveField('import')
           }"
-        >{{ 'importPlaylist.import' | transloco }}</button>
+        >{{ (isEditMode ? 'importPlaylist.save' : 'importPlaylist.import') | transloco }}</button>
       </div>
     </div>
 

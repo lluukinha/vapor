@@ -1,5 +1,5 @@
 {
-  "name": "vapor",
+  "name": "my-tv",
   "version": "1.0.0",
   "description": "MY-TV IPTV",
   "main": "dist-electron/main.js",

@@ -47,5 +47,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   downloadEpg: (playlistId: number) => ipcRenderer.invoke('download-epg', playlistId),
   getEpgPrograms: (playlistId: number) => ipcRenderer.invoke('get-epg-programs', playlistId),
   getEpgDay: (playlistId: number, channelKey: string) => ipcRenderer.invoke('get-epg-day', playlistId, channelKey),
-  favouriteChannel: (channelId: number, isFavourite: boolean) => ipcRenderer.invoke('favourite-channel', channelId, isFavourite)
+  favouriteChannel: (channelId: number, isFavourite: boolean) => ipcRenderer.invoke('favourite-channel', channelId, isFavourite),
+  updatePlaylist: (playlistId: number, playlistInfo: any) => ipcRenderer.invoke('update-playlist', playlistId, playlistInfo),
+  refreshPlaylist: (playlistId: number) => ipcRenderer.invoke('refresh-playlist', playlistId),
+  forceDownloadEpg: (playlistId: number) => ipcRenderer.invoke('force-download-epg', playlistId),
 });

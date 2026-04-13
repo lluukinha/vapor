@@ -37,7 +37,13 @@
     "movies": "{{ count }} movies",
     "seriesEpisodes": "{{ count }} series episodes",
     "importPlaylist": "Import playlist",
-    "hint": "← → Navigate · A Set as default · Start Options · B Back"
+    "hint": "← → Navigate · A Set as default · Start Options · B Back",
+    "update": "Update",
+    "refresh": "Refresh",
+    "refreshEpg": "Refresh EPG",
+    "refreshConfirm": "Re-fetch this playlist? Existing channel settings will be preserved.",
+    "refreshError": "Failed to refresh. Check your connection and try again.",
+    "deleteConfirm": "Delete this playlist?"
   },
   "login": {
     "useUrl": "Use URL",
@@ -58,6 +64,8 @@
   },
   "importPlaylist": {
     "title": "Import Playlist",
+    "titleEdit": "Edit Playlist",
+    "save": "Save",
     "tabLogin": "Login",
     "tabFile": "File",
     "fieldName": "Name",

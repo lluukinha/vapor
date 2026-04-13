@@ -144,6 +144,21 @@ export class SystemService {
     this.loadSettings();
   }
 
+  async updatePlaylist(playlistId: number, playlistInfo: any) {
+    await window.electronAPI.updatePlaylist(playlistId, playlistInfo);
+    this.loadPlaylists();
+  }
+
+  async refreshPlaylist(playlistId: number): Promise<{ success: boolean }> {
+    const result = await window.electronAPI.refreshPlaylist(playlistId);
+    if (result?.success) this.loadPlaylists();
+    return result;
+  }
+
+  async forceDownloadEpg(playlistId: number): Promise<void> {
+    await window.electronAPI.forceDownloadEpg(playlistId);
+  }
+
   async updateSettings(name: string, pin: string, language: string) {
     await window.electronAPI.updateSettings(name, pin, language);
     this.loadSettings();

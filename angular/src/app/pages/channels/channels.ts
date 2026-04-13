@@ -137,15 +137,14 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   }
 
   // Category-level DB operations
-  private get _categoryStartOptions() {
+  private _categoryStartOptions(categoryName: string) {
     const t = (k: string) => this._transloco.translate(k) as string;
     return [
       {
         name: t('options.lockAll'),
         callback: async (_channel: IChannel | null) => {
           const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
-          const categories = await firstValueFrom(this.liveCategories$);
-          await window.electronAPI.blockCategory(playlistId, MediaTypeEnum.LIVE, categories[this.activeCategoryIndex].name, true);
+          await window.electronAPI.blockCategory(playlistId, MediaTypeEnum.LIVE, categoryName, true);
           this.loadData();
         }
       },
@@ -154,7 +153,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
         callback: async (_channel: IChannel | null) => {
           if (!await this._requirePin()) return;
           const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
-          await window.electronAPI.blockCategory(playlistId, MediaTypeEnum.LIVE, this.selectedCategory$.value!, false);
+          await window.electronAPI.blockCategory(playlistId, MediaTypeEnum.LIVE, categoryName, false);
           this.loadData();
         }
       },
@@ -162,7 +161,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
         name: t('options.makeAllInvisible'),
         callback: async (_channel: IChannel | null) => {
           const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
-          await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.LIVE, this.selectedCategory$.value!, true);
+          await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.LIVE, categoryName, true);
           this.loadData();
         }
       },
@@ -171,7 +170,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
         callback: async (_channel: IChannel | null) => {
           if (!await this._requirePin()) return;
           const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
-          await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.LIVE, this.selectedCategory$.value!, false);
+          await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.LIVE, categoryName, false);
           this.loadData();
         }
       },
@@ -406,11 +405,12 @@ export class ChannelsComponent implements OnInit, OnDestroy {
             break;
 
           case 'start':
-            const activeChannel = this.activeSection === 'channels' ? channels[this.activeChannelIndex] : null;
-            this.showMultiChoiceDialog(
-              activeChannel?.category ?? this.selectedCategory$.value!,
-              activeChannel
-            );
+            if (this.activeSection === 'category') {
+              this.showMultiChoiceDialog(categories[this.activeCategoryIndex]?.name ?? '', null);
+            } else {
+              const activeChannel = channels[this.activeChannelIndex] ?? null;
+              this.showMultiChoiceDialog(activeChannel?.category ?? this.selectedCategory$.value!, activeChannel);
+            }
             break;
 
           case 'select':
@@ -434,7 +434,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   async showMultiChoiceDialog(categoryName: string, channel: IChannel | null = null, isGlobalOptions: boolean = false) {
     this._canInput$.next(false);
-    let options = this.activeSection === 'channels' ? this._channelStartOptions(channel) : this._categoryStartOptions;
+    let options = this.activeSection === 'channels' ? this._channelStartOptions(channel) : this._categoryStartOptions(categoryName);
     if (isGlobalOptions) {
       options = this._pageSelectOptions;
     }

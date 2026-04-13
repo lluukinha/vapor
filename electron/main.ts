@@ -141,6 +141,11 @@ ipcMain.handle('get-playlists', () => {
     SELECT
       p.id,
       p.name,
+      p.isFile,
+      p.url,
+      p.host,
+      p.login,
+      p.password,
       COUNT(CASE WHEN c.type = 'live' THEN 1 END) as liveCount,
       COUNT(CASE WHEN c.type = 'series' THEN 1 END) as seriesCount,
       COUNT(CASE WHEN c.type = 'vod' THEN 1 END) as vodCount,
@@ -318,6 +323,63 @@ ipcMain.handle('delete-playlist', (_, playlistId: number) => {
   db.prepare("DELETE FROM playlists WHERE id = ?").run(playlistId);
 
   return true;
+});
+
+ipcMain.handle('update-playlist', (_, playlistId: number, playlistInfo: any) => {
+  db.prepare(`UPDATE playlists SET name = ?, url = ?, host = ?, login = ?, password = ? WHERE id = ?`)
+    .run(playlistInfo.name, playlistInfo.url, playlistInfo.host, playlistInfo.login, playlistInfo.password, playlistId);
+  return true;
+});
+
+ipcMain.handle('refresh-playlist', async (_, playlistId: number) => {
+  const playlist = db.prepare(`SELECT * FROM playlists WHERE id = ?`).get(playlistId) as any;
+  if (!playlist || playlist.isFile) return { success: false };
+
+  // Cache per-channel metadata keyed by name
+  const existing = db.prepare(`SELECT name, isBlocked, isHidden, isFavourite, currentTime, duration FROM channels WHERE playlistId = ?`).all(playlistId) as any[];
+  const cache: Record<string, { isBlocked: number; isHidden: number; isFavourite: number; currentTime: number; duration: number }> = {};
+  for (const ch of existing) {
+    cache[ch.name] = { isBlocked: ch.isBlocked, isHidden: ch.isHidden, isFavourite: ch.isFavourite, currentTime: ch.currentTime, duration: ch.duration };
+  }
+
+  let data: string;
+  try {
+    const response = await fetch(playlist.url);
+    if (!response.ok) return { success: false };
+    data = await response.text();
+  } catch {
+    return { success: false };
+  }
+
+  const channels = parseM3U(data);
+
+  db.prepare(`DELETE FROM channels WHERE playlistId = ?`).run(playlistId);
+
+  const insertChannel = db.prepare(`
+    INSERT INTO channels
+    (name, tvgId, tvgName, logo, category, url, type, show, season, episode, duration, isBlocked, isHidden, isFavourite, currentTime, playlistId)
+    VALUES
+    (@name, @tvgId, @tvgName, @logo, @category, @url, @type, @show, @season, @episode, @duration, @isBlocked, @isHidden, @isFavourite, @currentTime, ${playlistId})
+  `);
+
+  const insertMany = db.transaction((chs: any[]) => {
+    for (const ch of chs) {
+      const c = cache[ch.name];
+      insertChannel.run({
+        name: ch.name, tvgId: ch.tvgId, tvgName: ch.tvgName, logo: ch.logo,
+        category: ch.category, url: ch.url, type: ch.type,
+        show: ch.show, season: ch.season, episode: ch.episode,
+        duration: c?.duration ?? 0,
+        isBlocked: c?.isBlocked ?? 0,
+        isHidden: c?.isHidden ?? 0,
+        isFavourite: c?.isFavourite ?? 0,
+        currentTime: c?.currentTime ?? 0,
+      });
+    }
+  });
+
+  insertMany(channels);
+  return { success: true };
 });
 
 ipcMain.handle('save-playlist', async (_, playlistInfo, data) => {
@@ -560,6 +622,21 @@ ipcMain.handle('download-epg', async (_, playlistId: number) => {
     const xml = await res.text();
     fs.writeFileSync(epgPath(playlistId), xml, 'utf-8');
     db.prepare(`UPDATE playlists SET epg_last_downloaded = ? WHERE id = ?`).run(now, playlistId);
+  } catch { /* silent */ }
+});
+
+ipcMain.handle('force-download-epg', async (_, playlistId: number) => {
+  const playlist = db.prepare(`SELECT host, login, password, isFile FROM playlists WHERE id = ?`).get(playlistId) as any;
+  if (!playlist || playlist.isFile) return;
+  const host = (playlist.host ?? '').replace(/\/$/, '');
+  if (!host || !playlist.login || !playlist.password) return;
+  const url = `${host}/xmltv.php?username=${playlist.login}&password=${playlist.password}`;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return;
+    const xml = await res.text();
+    fs.writeFileSync(epgPath(playlistId), xml, 'utf-8');
+    db.prepare(`UPDATE playlists SET epg_last_downloaded = ? WHERE id = ?`).run(Date.now(), playlistId);
   } catch { /* silent */ }
 });
 

@@ -49,6 +49,9 @@ declare global {
       getEpgPrograms(playlistId: number): Promise<Record<string, EpgProgram> | null>;
       getEpgDay(playlistId: number, channelKey: string): Promise<EpgEntry[] | null>;
       favouriteChannel(channelId: number, isFavourite: boolean): Promise<void>;
+      updatePlaylist(playlistId: number, playlistInfo: any): Promise<boolean>;
+      refreshPlaylist(playlistId: number): Promise<{ success: boolean }>;
+      forceDownloadEpg(playlistId: number): Promise<void>;
     };
   }
 }

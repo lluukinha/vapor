@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { BehaviorSubject, combineLatest, firstValueFrom, map, Subject, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
-import { TranslocoModule } from '@jsverse/transloco';
+import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { Router } from '@angular/router';
 import { GamepadService } from '../../services/gamepad.service';
 import { SystemService } from '../../services/system.service';
@@ -23,6 +23,7 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
   private _cdr = inject(ChangeDetectorRef);
   private _dialog = inject(MatDialog);
   private _dialogService = inject(DialogService);
+  private _transloco = inject(TranslocoService);
 
   private readonly _destroy$ = new Subject<void>();
   private readonly _canInput$ = new BehaviorSubject<boolean>(true);
@@ -87,7 +88,7 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
             break;
           case 'start':
             if (this.activeIndex < this._latestPlaylists.length) {
-              this.openOptions(this._latestPlaylists[this.activeIndex].id);
+              this.openOptions(this._latestPlaylists[this.activeIndex]);
             }
             break;
           case 'cancel':
@@ -112,18 +113,41 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
     this._canInput$.next(true);
   }
 
-  async openOptions(playlistId: number) {
+  async openOptions(playlist: any) {
     this._canInput$.next(false);
+    const isFile = !!playlist.isFile;
     const options = [
-      { name: 'Delete', callback: async () => {} },
+      { name: this._transloco.translate('playlists.update'), disabled: false, callback: async () => {} },
+      { name: this._transloco.translate('playlists.refresh'), disabled: isFile, callback: async () => {} },
+      { name: this._transloco.translate('playlists.refreshEpg'), disabled: isFile, callback: async () => {} },
+      { name: this._transloco.translate('common.delete'), disabled: false, callback: async () => {} },
     ];
-    const result = await this._dialogService.openMultiChoice('Options', null, options);
+    const result = await this._dialogService.openMultiChoice(playlist.name, null, options);
     this._canInput$.next(true);
     if (result === null) return;
+
     if (result === 0) {
-      const confirmed = await this._dialogService.openConfirm('Delete this playlist?');
+      const ref = this._dialog.open(ImportPlaylistDialog, {
+        width: '560px',
+        maxWidth: 'none',
+        data: { mode: 'edit', playlistId: playlist.id, playlist },
+      });
+      await firstValueFrom(ref.afterClosed());
+    } else if (result === 1) {
+      const confirmed = await this._dialogService.openConfirm(this._transloco.translate('playlists.refreshConfirm'));
       if (!confirmed) return;
-      await this._system.deletePlaylist(playlistId);
+      this._canInput$.next(false);
+      const res = await this._system.refreshPlaylist(playlist.id);
+      this._canInput$.next(true);
+      if (!res?.success) {
+        await this._dialogService.openConfirm(this._transloco.translate('playlists.refreshError'));
+      }
+    } else if (result === 2) {
+      await this._system.forceDownloadEpg(playlist.id);
+    } else if (result === 3) {
+      const confirmed = await this._dialogService.openConfirm(this._transloco.translate('playlists.deleteConfirm'));
+      if (!confirmed) return;
+      await this._system.deletePlaylist(playlist.id);
     }
   }
 
