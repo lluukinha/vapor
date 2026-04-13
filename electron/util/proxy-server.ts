@@ -23,22 +23,30 @@ const isVod = (url: string): boolean => {
   return VIDEO_EXTENSIONS.some(ext => lower.endsWith(ext));
 }
 
-const getFfmpegPath = () => {
+const getFfmpegPath = (): string => {
   const isDev = !app.isPackaged;
 
+  let resolved: string;
+
   if (process.platform === 'darwin') {
-    return isDev
+    resolved = isDev
       ? path.join(process.cwd(), 'resources', 'ffmpeg-mac', 'ffmpeg')
       : path.join(process.resourcesPath, 'ffmpeg-mac', 'ffmpeg');
-  }
-
-  if (process.platform === 'win32') {
-    return isDev
+  } else if (process.platform === 'win32') {
+    resolved = isDev
       ? path.join(process.cwd(), 'resources', 'ffmpeg-win', 'bin', 'ffmpeg.exe')
       : path.join(process.resourcesPath, 'ffmpeg-win', 'ffmpeg.exe');
+  } else {
+    resolved = isDev
+      ? path.join(process.cwd(), 'resources', 'ffmpeg-linux', 'ffmpeg')
+      : path.join(process.resourcesPath, 'ffmpeg-linux', 'ffmpeg');
   }
 
-  return "ffmpeg";
+  if (!fs.existsSync(resolved)) {
+    throw new Error(`FFmpeg binary not found at: ${resolved}`);
+  }
+
+  return resolved;
 }
 
 const handleDurationEndpoint = async (req: http.IncomingMessage, res: http.ServerResponse) => {

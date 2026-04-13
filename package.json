@@ -13,14 +13,20 @@
         "AppImage",
         "dir"
       ],
-      "category": "Video"
+      "category": "Video",
+      "extraResources": [
+        { "from": "resources/ffmpeg-linux", "to": "ffmpeg-linux" }
+      ]
     },
     "mac": {
       "icon": "build/icons/icon.icns",
       "target": [
         "dmg"
       ],
-      "category": "public.app-category.entertainment"
+      "category": "public.app-category.entertainment",
+      "extraResources": [
+        { "from": "resources/ffmpeg-mac", "to": "ffmpeg-mac" }
+      ]
     },
     "win": {
       "icon": "build/icons/icon.ico",
@@ -31,21 +37,14 @@
             "x64"
           ]
         }
+      ],
+      "extraResources": [
+        { "from": "resources/ffmpeg-win/bin", "to": "ffmpeg-win" }
       ]
     },
     "files": [
       "dist-electron/**/*",
       "renderer/**/*"
-    ],
-    "extraResources": [
-      {
-        "from": "resources/ffmpeg-mac",
-        "to": "ffmpeg-mac"
-      },
-      {
-        "from": "resources/ffmpeg-win/bin",
-        "to": "ffmpeg-win"
-      }
     ]
   },
   "scripts": {
