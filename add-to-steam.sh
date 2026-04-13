@@ -3,6 +3,13 @@
 chmod +x "$0" 2>/dev/null
 
 # ---------------------------------------------------------------------------
+# Log file — always written next to this script
+# ---------------------------------------------------------------------------
+LOG_FILE="$(dirname "$(realpath "$0")")/add-to-steam.log"
+exec > >(tee -a "$LOG_FILE") 2>&1
+echo "--- $(date '+%Y-%m-%d %H:%M:%S') ---"
+
+# ---------------------------------------------------------------------------
 # If not running inside a terminal, re-launch inside one
 # ---------------------------------------------------------------------------
 if [ ! -t 1 ]; then
@@ -12,7 +19,7 @@ if [ ! -t 1 ]; then
     elif command -v gnome-terminal &>/dev/null; then exec gnome-terminal -- bash -c 'bash "$VAPOR_SCRIPT"; echo; read -rp "Press Enter to close..."'
     elif command -v xfce4-terminal &>/dev/null; then exec xfce4-terminal --hold -e bash -c 'bash "$VAPOR_SCRIPT"'
     else
-        bash "$VAPOR_SCRIPT" > "$(dirname "$VAPOR_SCRIPT")/add-to-steam.log" 2>&1
+        bash "$VAPOR_SCRIPT"
         exit $?
     fi
 fi
