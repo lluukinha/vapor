@@ -115,39 +115,49 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
 
   async openOptions(playlist: any) {
     this._canInput$.next(false);
-    const isFile = !!playlist.isFile;
-    const options = [
-      { name: this._transloco.translate('playlists.update'), disabled: false, callback: async () => {} },
-      { name: this._transloco.translate('playlists.refresh'), disabled: isFile, callback: async () => {} },
-      { name: this._transloco.translate('playlists.refreshEpg'), disabled: isFile, callback: async () => {} },
-      { name: this._transloco.translate('common.delete'), disabled: false, callback: async () => {} },
-    ];
-    const result = await this._dialogService.openMultiChoice(playlist.name, null, options);
-    this._canInput$.next(true);
-    if (result === null) return;
+    let confirmed_refresh = false;
+    try {
+      const isFile = !!playlist.isFile;
+      const options = [
+        { name: this._transloco.translate('playlists.update'), disabled: false, callback: async () => {} },
+        { name: this._transloco.translate('playlists.refresh'), disabled: isFile, callback: async () => {} },
+        { name: this._transloco.translate('playlists.refreshEpg'), disabled: isFile, callback: async () => {} },
+        { name: this._transloco.translate('common.delete'), disabled: false, callback: async () => {} },
+      ];
+      const result = await this._dialogService.openMultiChoice(playlist.name, null, options);
+      if (result === null) return;
 
-    if (result === 0) {
-      const ref = this._dialog.open(ImportPlaylistDialog, {
-        width: '560px',
-        maxWidth: 'none',
-        data: { mode: 'edit', playlistId: playlist.id, playlist },
-      });
-      await firstValueFrom(ref.afterClosed());
-    } else if (result === 1) {
-      const confirmed = await this._dialogService.openConfirm(this._transloco.translate('playlists.refreshConfirm'));
-      if (!confirmed) return;
-      this._canInput$.next(false);
-      const res = await this._system.refreshPlaylist(playlist.id);
-      this._canInput$.next(true);
-      if (!res?.success) {
-        await this._dialogService.openConfirm(this._transloco.translate('playlists.refreshError'));
+      if (result === 0) {
+        const ref = this._dialog.open(ImportPlaylistDialog, {
+          width: '560px',
+          maxWidth: 'none',
+          data: { mode: 'edit', playlistId: playlist.id, playlist },
+        });
+        await firstValueFrom(ref.afterClosed());
+      } else if (result === 1) {
+        const confirmed = await this._dialogService.openConfirm(this._transloco.translate('playlists.refreshConfirm'));
+        if (confirmed) confirmed_refresh = true;
+      } else if (result === 2) {
+        await this._system.forceDownloadEpg(playlist.id);
+      } else if (result === 3) {
+        const confirmed = await this._dialogService.openConfirm(this._transloco.translate('playlists.deleteConfirm'));
+        if (!confirmed) return;
+        await this._system.deletePlaylist(playlist.id);
       }
-    } else if (result === 2) {
-      await this._system.forceDownloadEpg(playlist.id);
-    } else if (result === 3) {
-      const confirmed = await this._dialogService.openConfirm(this._transloco.translate('playlists.deleteConfirm'));
-      if (!confirmed) return;
-      await this._system.deletePlaylist(playlist.id);
+    } finally {
+      this._canInput$.next(true);
+    }
+
+    if (confirmed_refresh) {
+      const res = await this._system.refreshPlaylist(playlist.id);
+      if (!res?.success) {
+        this._canInput$.next(false);
+        try {
+          await this._dialogService.openConfirm(this._transloco.translate('playlists.refreshError'));
+        } finally {
+          this._canInput$.next(true);
+        }
+      }
     }
   }
 
