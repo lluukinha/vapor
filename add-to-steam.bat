@@ -52,7 +52,7 @@ function Build-Entry([int]$index, [string]$exe, [string]$name, [string]$startDir
     $body += vStr "StartDir"             "`"$startDir`""
     $body += vStr "icon"                 $icon
     $body += vStr "ShortcutPath"         ""
-    $body += vStr "LaunchOptions"        ""
+    $body += vStr "LaunchOptions"        "--no-sandbox"
     $body += vU32 "IsHidden"             0
     $body += vU32 "AllowDesktopConfig"   1
     $body += vU32 "AllowOverlay"         1

@@ -3,13 +3,6 @@
 chmod +x "$0" 2>/dev/null
 
 # ---------------------------------------------------------------------------
-# Log file — always written next to this script
-# ---------------------------------------------------------------------------
-LOG_FILE="$(dirname "$(realpath "$0")")/add-to-steam.log"
-exec > >(tee -a "$LOG_FILE") 2>&1
-echo "--- $(date '+%Y-%m-%d %H:%M:%S') ---"
-
-# ---------------------------------------------------------------------------
 # If not running inside a terminal, re-launch inside one
 # ---------------------------------------------------------------------------
 if [ ! -t 1 ]; then
@@ -24,6 +17,13 @@ if [ ! -t 1 ]; then
     fi
 fi
 
+# ---------------------------------------------------------------------------
+# Log file — written next to this script (only after we are in a terminal)
+# ---------------------------------------------------------------------------
+LOG_FILE="$(dirname "$(realpath "$0")")/add-to-steam.log"
+exec > >(tee -a "$LOG_FILE") 2>&1
+echo "--- $(date '+%Y-%m-%d %H:%M:%S') ---"
+
 echo "================================================"
 echo "  Add My-tv to Steam"
 echo "================================================"
@@ -33,11 +33,10 @@ echo ""
 # Close Steam if it is running (remember to reopen it later)
 # ---------------------------------------------------------------------------
 STEAM_WAS_RUNNING=false
-if pgrep -x steam &>/dev/null || pgrep -f "steam.sh" &>/dev/null; then
+if pgrep -x steam &>/dev/null; then
     STEAM_WAS_RUNNING=true
     echo "[1/3] Closing Steam..."
-    pkill -x steam    2>/dev/null
-    pkill -f "steam.sh" 2>/dev/null
+    pkill -x steam 2>/dev/null
     for i in $(seq 1 10); do
         pgrep -x steam &>/dev/null || break
         sleep 1
@@ -78,7 +77,7 @@ def _build_entry(index, exe, name, start_dir, icon=""):
     body += _str_field("StartDir",      f'"{start_dir}"')
     body += _str_field("icon",          icon)
     body += _str_field("ShortcutPath",  "")
-    body += _str_field("LaunchOptions", "")
+    body += _str_field("LaunchOptions", "--no-sandbox")
     body += _uint32_field("IsHidden",           0)
     body += _uint32_field("AllowDesktopConfig",  1)
     body += _uint32_field("AllowOverlay",         1)
