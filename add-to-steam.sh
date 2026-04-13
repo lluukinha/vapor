@@ -14,16 +14,13 @@
 # If not running inside a terminal, re-launch inside one
 # ---------------------------------------------------------------------------
 if [ ! -t 1 ]; then
-    SELF="$(realpath "$0")"
-    if   command -v konsole      &>/dev/null; then exec konsole --hold -e bash "$SELF"
-    elif command -v xterm        &>/dev/null; then exec xterm -hold -e bash "$SELF"
-    elif command -v gnome-terminal &>/dev/null; then
-        exec gnome-terminal -- bash -c "bash '$SELF'; echo; read -rp 'Press Enter to close...'"
-    elif command -v xfce4-terminal &>/dev/null; then
-        exec xfce4-terminal --hold -e "bash '$SELF'"
+    export VAPOR_SCRIPT="$(realpath "$0")"
+    if   command -v konsole        &>/dev/null; then exec konsole --hold -e bash -c 'bash "$VAPOR_SCRIPT"'
+    elif command -v xterm          &>/dev/null; then exec xterm -hold -e bash -c 'bash "$VAPOR_SCRIPT"'
+    elif command -v gnome-terminal &>/dev/null; then exec gnome-terminal -- bash -c 'bash "$VAPOR_SCRIPT"; echo; read -rp "Press Enter to close..."'
+    elif command -v xfce4-terminal &>/dev/null; then exec xfce4-terminal --hold -e bash -c 'bash "$VAPOR_SCRIPT"'
     else
-        # Last resort — write output to a log file next to the script
-        bash "$SELF" > "$(dirname "$SELF")/add-to-steam.log" 2>&1
+        bash "$VAPOR_SCRIPT" > "$(dirname "$VAPOR_SCRIPT")/add-to-steam.log" 2>&1
         exit $?
     fi
 fi
@@ -142,39 +139,34 @@ def install_artwork(script_dir, app_id, grid_dir):
 
     return icon_dest
 
-# --- Find Vapor executable (unpacked binary or AppImage) ---
+# --- Find Vapor executable and artwork root ---
+# Expected layout:
+#   <script_dir>/
+#     add-to-steam.sh
+#     my-tv/
+#       Vapor
+#       steam-artwork/
+#
+# Returns (exe_path, artwork_root)
 
-def find_appimage(script_dir):
-    # 1. Unpacked binary next to script (fastest on Steam Deck)
-    for name in [APP_NAME, APP_NAME.lower()]:
-        p = os.path.join(script_dir, name)
-        if os.path.isfile(p) and os.access(p, os.X_OK):
-            return p
-
-    # 2. AppImage next to script
-    for pat in [f"{APP_NAME}-*.AppImage", f"{APP_NAME}.AppImage", "*.AppImage"]:
-        hits = sorted(glob.glob(os.path.join(script_dir, pat)))
-        if hits:
-            return hits[-1]
-
-    # 3. Fallback: dist/ subfolder (dev builds)
-    dist = os.path.join(script_dir, "dist")
-    if os.path.isdir(dist):
-        hits = sorted(glob.glob(os.path.join(dist, "*.AppImage")))
-        if hits:
-            return hits[-1]
-
-    return None
+def find_vapor(script_dir):
+    unpacked = os.path.join(script_dir, "my-tv")
+    if os.path.isdir(unpacked):
+        for name in [APP_NAME, APP_NAME.lower()]:
+            p = os.path.join(unpacked, name)
+            if os.path.isfile(p):
+                return p, unpacked
+    return None, None
 
 # --- Main ---
 
 # sys.argv[1] is the path to the .sh file itself (passed by bash above)
 script_dir = os.path.dirname(os.path.abspath(sys.argv[1]))
 
-exe = find_appimage(script_dir)
+exe, artwork_root = find_vapor(script_dir)
 if not exe:
-    print("ERROR: Could not find a Vapor AppImage.")
-    print(f"       Make sure this script is in the same folder as Vapor-*.AppImage")
+    print("ERROR: Could not find Vapor.")
+    print("       Expected my-tv/Vapor next to this script.")
     sys.exit(1)
 
 exe = os.path.abspath(exe)
@@ -201,15 +193,14 @@ for path in shortcut_files:
 
     if exe.encode() in data:
         print(f"[user {uid}] Already in Steam shortcuts — skipping.")
-        # Still update artwork in case it was missing
-        install_artwork(script_dir, app_id, grid_dir)
+        install_artwork(artwork_root, app_id, grid_dir)
         continue
 
     if os.path.exists(path):
         shutil.copy2(path, path + ".bak")
         print(f"[user {uid}] Backed up shortcuts.vdf → shortcuts.vdf.bak")
 
-    icon_path = install_artwork(script_dir, app_id, grid_dir) or ""
+    icon_path = install_artwork(artwork_root, app_id, grid_dir) or ""
     open(path, "wb").write(_inject(data, exe, APP_NAME, start_dir, icon_path))
     print(f"[user {uid}] Added Vapor to Steam shortcuts.")
     updated += 1
