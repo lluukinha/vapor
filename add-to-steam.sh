@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# add-to-steam.sh — Add Vapor to Steam as a non-Steam shortcut.
+# add-to-steam.sh — Add My-tv to Steam as a non-Steam shortcut.
+chmod +x "$0" 2>/dev/null
 #
 # HOW TO USE:
 #   Double-click this file in your file manager, or run: bash add-to-steam.sh
@@ -7,7 +8,7 @@
 # What it does:
 #   1. Opens a terminal window if needed (double-click friendly)
 #   2. Closes Steam if it is running
-#   3. Adds Vapor to your Steam library
+#   3. Adds My-tv to your Steam library
 #   4. Tells you to reopen Steam when done
 
 # ---------------------------------------------------------------------------
@@ -15,7 +16,8 @@
 # ---------------------------------------------------------------------------
 if [ ! -t 1 ]; then
     export VAPOR_SCRIPT="$(realpath "$0")"
-    if   command -v konsole        &>/dev/null; then exec konsole --hold -e bash -c 'bash "$VAPOR_SCRIPT"'
+    # --workdir "$HOME" overrides Konsole's profile initial directory (avoids "could not find..." warning)
+    if   command -v konsole        &>/dev/null; then exec konsole --hold --workdir "$HOME" -e bash -c 'bash "$VAPOR_SCRIPT"'
     elif command -v xterm          &>/dev/null; then exec xterm -hold -e bash -c 'bash "$VAPOR_SCRIPT"'
     elif command -v gnome-terminal &>/dev/null; then exec gnome-terminal -- bash -c 'bash "$VAPOR_SCRIPT"; echo; read -rp "Press Enter to close..."'
     elif command -v xfce4-terminal &>/dev/null; then exec xfce4-terminal --hold -e bash -c 'bash "$VAPOR_SCRIPT"'
@@ -47,7 +49,7 @@ fi
 python3 - "$0" <<'PYEOF'
 import binascii, glob, os, shutil, struct, sys
 
-APP_NAME = "Vapor"
+APP_NAME = "My-tv"
 
 # --- VDF binary helpers ---
 
@@ -139,44 +141,48 @@ def install_artwork(script_dir, app_id, grid_dir):
 
     return icon_dest
 
-# --- Find Vapor executable and artwork root ---
+# --- Find My-tv executable and artwork root ---
 # Expected layout:
 #   <script_dir>/
 #     add-to-steam.sh
 #     my-tv/
-#       Vapor
+#       My-tv
 #       steam-artwork/
 #
 # Returns (exe_path, artwork_root)
 
 def find_vapor(script_dir):
-    unpacked = os.path.join(script_dir, "my-tv")
-    if os.path.isdir(unpacked):
-        for name in [APP_NAME, APP_NAME.lower()]:
-            p = os.path.join(unpacked, name)
-            if os.path.isfile(p):
-                return p, unpacked
+    # Script lives inside linux-unpacked/ alongside the My-tv binary
+    for name in [APP_NAME, APP_NAME.lower()]:
+        p = os.path.join(script_dir, name)
+        if os.path.isfile(p):
+            return p, script_dir
     return None, None
 
 # --- Main ---
 
 # sys.argv[1] is the path to the .sh file itself (passed by bash above)
 script_dir = os.path.dirname(os.path.abspath(sys.argv[1]))
+print(f"Script dir : {script_dir}")
+print(f"Looking for: {os.path.join(script_dir, APP_NAME)}")
 
 exe, artwork_root = find_vapor(script_dir)
 if not exe:
-    print("ERROR: Could not find Vapor.")
-    print("       Expected my-tv/Vapor next to this script.")
+    print("ERROR: Could not find My-tv.")
+    print("       Expected My-tv binary in the same folder as this script.")
+    print(f"       Contents of script dir: {os.listdir(script_dir)}")
     sys.exit(1)
 
 exe = os.path.abspath(exe)
 start_dir = os.path.dirname(exe)
 app_id = _app_id(exe, APP_NAME)
-print(f"Found: {exe}")
+print(f"Found exe  : {exe}")
+print(f"Artwork dir: {artwork_root}")
 
 os.chmod(exe, os.stat(exe).st_mode | 0o111)
 
 shortcut_files = find_shortcut_files()
+print(f"Steam users: {shortcut_files if shortcut_files else 'NONE FOUND'}")
 if not shortcut_files:
     print("ERROR: Could not find a Steam installation.")
     print("       Make sure Steam is installed.")
@@ -202,14 +208,14 @@ for path in shortcut_files:
 
     icon_path = install_artwork(artwork_root, app_id, grid_dir) or ""
     open(path, "wb").write(_inject(data, exe, APP_NAME, start_dir, icon_path))
-    print(f"[user {uid}] Added Vapor to Steam shortcuts.")
+    print(f"[user {uid}] Added My-tv to Steam shortcuts.")
     updated += 1
 
 if updated == 0:
-    print("\nNothing to do — Vapor is already in all Steam accounts found.")
+    print("\nNothing to do — My-tv is already in all Steam accounts found.")
 else:
     print(f"\nDone! Added to {updated} Steam account(s).")
-    print("Open Steam and Vapor will appear in your library.")
+    print("Open Steam and My-tv will appear in your library.")
 PYEOF
 
 echo

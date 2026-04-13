@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# add-to-steam.command — Add Vapor to Steam as a non-Steam shortcut (macOS)
+# add-to-steam.command — Add My-tv to Steam as a non-Steam shortcut (macOS)
 #
 # HOW TO USE:
 #   Double-click this file in Finder (opens Terminal automatically).
@@ -7,7 +7,7 @@
 #
 # What it does:
 #   1. Closes Steam gracefully if it is running
-#   2. Adds Vapor to your Steam library
+#   2. Adds My-tv to your Steam library
 #   3. Tells you to reopen Steam when done
 
 # ---------------------------------------------------------------------------
@@ -33,7 +33,7 @@ fi
 python3 - "$0" <<'PYEOF'
 import binascii, glob, os, shutil, struct, sys
 
-APP_NAME = "Vapor"
+APP_NAME = "My-tv"
 
 # --- VDF binary helpers ---
 
@@ -119,7 +119,7 @@ def install_artwork(script_dir, app_id, grid_dir):
             icon_dest = dest
     return icon_dest
 
-# --- Find Vapor .app bundle ---
+# --- Find My-tv .app bundle ---
 
 def find_vapor_app(script_dir):
     # 1. Exact match next to script
@@ -144,8 +144,8 @@ script_dir = os.path.dirname(os.path.abspath(sys.argv[1]))
 app_bundle = find_vapor_app(script_dir)
 if not app_bundle:
     print(f"ERROR: Could not find {APP_NAME}.app")
-    print( "       Make sure this script is in the same folder as Vapor.app")
-    print( "       or that Vapor is installed in /Applications.")
+    print( "       Make sure this script is in the same folder as My-tv.app")
+    print( "       or that My-tv is installed in /Applications.")
     sys.exit(1)
 
 app_bundle = os.path.abspath(app_bundle)
@@ -184,14 +184,14 @@ for path in shortcut_files:
 
     icon_path = install_artwork(script_dir, app_id, grid_dir)
     open(path, "wb").write(_inject(data, app_bundle, APP_NAME, start_dir, icon_path))
-    print(f"[user {uid}] Added Vapor to Steam shortcuts.")
+    print(f"[user {uid}] Added My-tv to Steam shortcuts.")
     updated += 1
 
 if updated == 0:
-    print("\nNothing to do — Vapor is already in all Steam accounts found.")
+    print("\nNothing to do — My-tv is already in all Steam accounts found.")
 else:
     print(f"\nDone! Added to {updated} Steam account(s).")
-    print("Open Steam and Vapor will appear in your library.")
+    print("Open Steam and My-tv will appear in your library.")
 PYEOF
 
 echo

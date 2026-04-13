@@ -4,11 +4,12 @@
   "description": "MY-TV IPTV",
   "main": "dist-electron/main.js",
   "build": {
-    "appId": "com.vapor.iptv",
-    "productName": "Vapor",
+    "appId": "com.my-tv.iptv",
+    "productName": "My-tv",
     "icon": "build/icons/icon",
     "linux": {
       "icon": "build/icons",
+      "executableName": "my-tv",
       "target": [
         "dir"
       ],

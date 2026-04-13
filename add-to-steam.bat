@@ -2,13 +2,13 @@
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$f='%~f0'; $lines=Get-Content $f -Encoding UTF8; [ScriptBlock]::Create(($lines | Select-Object -Skip 1) -join \"`n\").Invoke()"
 goto :eof
 # ---- PowerShell starts here (line above is batch-only) ----
-# add-to-steam.bat — Add Vapor to Steam as a non-Steam shortcut (Windows)
+# add-to-steam.bat — Add My-tv to Steam as a non-Steam shortcut (Windows)
 #
 # HOW TO USE: Double-click this file. That's it.
 # Steam will be closed automatically if running.
-# Reopen Steam when done — Vapor will appear in your library.
+# Reopen Steam when done — My-tv will appear in your library.
 
-$APP_NAME = "Vapor"
+$APP_NAME = "My-tv"
 $ENC      = [System.Text.Encoding]::UTF8
 
 # ---------------------------------------------------------------------------
@@ -151,9 +151,9 @@ function Install-Artwork([string]$scriptDir, [uint32]$appId, [string]$gridDir) {
 }
 
 # ---------------------------------------------------------------------------
-# Find Vapor executable
+# Find My-tv executable
 # ---------------------------------------------------------------------------
-function Find-VaporExe([string]$scriptDir) {
+function Find-My-tvExe([string]$scriptDir) {
     foreach ($pat in @("$APP_NAME.exe", "$APP_NAME-*.exe", "*.exe")) {
         $hits = Get-ChildItem $scriptDir -Filter $pat -ErrorAction SilentlyContinue |
                 Sort-Object Name
@@ -189,10 +189,10 @@ if ($steamProc) {
 }
 
 # Find exe
-$exe = Find-VaporExe $scriptDir
+$exe = Find-My-tvExe $scriptDir
 if (-not $exe) {
-    Write-Host "ERROR: Could not find Vapor.exe."
-    Write-Host "       Make sure this script is in the same folder as Vapor.exe"
+    Write-Host "ERROR: Could not find My-tv.exe."
+    Write-Host "       Make sure this script is in the same folder as My-tv.exe"
     Read-Host "`nPress Enter to close"
     exit 1
 }
@@ -242,16 +242,16 @@ foreach ($path in $shortcutFiles) {
     $iconPath = Install-Artwork $scriptDir $appId $gridDir
     $newData  = Inject-Shortcut $data $exe $APP_NAME $startDir $iconPath
     [System.IO.File]::WriteAllBytes($path, $newData)
-    Write-Host "[user $uid] Added Vapor to Steam shortcuts."
+    Write-Host "[user $uid] Added My-tv to Steam shortcuts."
     $updated++
 }
 
 Write-Host ""
 if ($updated -eq 0) {
-    Write-Host "Nothing to do — Vapor is already in all Steam accounts found."
+    Write-Host "Nothing to do — My-tv is already in all Steam accounts found."
 } else {
     Write-Host "Done! Added to $updated Steam account(s)."
-    Write-Host "Open Steam and Vapor will appear in your library."
+    Write-Host "Open Steam and My-tv will appear in your library."
 }
 
 Read-Host "`nPress Enter to close"
