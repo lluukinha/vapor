@@ -6,14 +6,14 @@
 >
   <h3 class="text-sm font-semibold tracking-widest text-gray-400 uppercase">{{ heading }}</h3>
 
-  <!-- Text display -->
-  <div class="bg-gray-800 px-4 py-3 rounded-lg text-lg font-mono flex items-center min-h-12 gap-1">
-    <span class="truncate">{{ text }}</span>
-    <span class="inline-block w-0.5 h-5 bg-white animate-pulse"></span>
-  </div>
+  @if (isGamepad) {
+    <!-- Text display (gamepad mode) -->
+    <div class="bg-gray-800 px-4 py-3 rounded-lg text-lg font-mono flex items-center min-h-12 gap-1">
+      <span class="truncate">{{ text }}</span>
+      <span class="inline-block w-0.5 h-5 bg-white animate-pulse"></span>
+    </div>
 
-  <!-- QWERTY keyboard (gamepad only) -->
-  @if (hasGamepad$ | async) {
+    <!-- QWERTY keyboard (gamepad only) -->
     <div class="flex flex-col gap-1.5 mt-2">
       @for (row of rows; track $index; let ri = $index) {
         <div class="flex gap-1.5 justify-center">
@@ -36,6 +36,39 @@
           }
         </div>
       }
+    </div>
+  } @else {
+    <!-- Native input (keyboard/mouse mode) -->
+    <input
+      #nativeInput
+      cdkFocusInitial
+      type="search"
+      [value]="text"
+      [attr.maxlength]="maxLength"
+      class="bg-gray-800 px-4 py-3 rounded-lg text-lg font-mono min-h-12 text-white outline-none border border-gray-700 focus:border-gray-400 transition-colors"
+      (input)="onNativeInput($event)"
+      (keydown)="onNativeKeyDown($event)"
+    />
+
+    <div class="flex gap-3 justify-end mt-2">
+      <button
+        #cancelBtn
+        type="button"
+        class="px-5 py-2 rounded-lg bg-gray-700 hover:bg-gray-600 focus:bg-gray-600 text-white text-sm font-medium transition-colors outline-none"
+        (click)="cancel()"
+        (keydown)="onButtonKeyDown($event, 'cancel')"
+      >
+        Cancel
+      </button>
+      <button
+        #okBtn
+        type="button"
+        class="px-5 py-2 rounded-lg bg-white text-black text-sm font-medium hover:bg-gray-200 focus:bg-gray-200 transition-colors outline-none"
+        (click)="submit()"
+        (keydown)="onButtonKeyDown($event, 'ok')"
+      >
+        OK
+      </button>
     </div>
   }
 </div>

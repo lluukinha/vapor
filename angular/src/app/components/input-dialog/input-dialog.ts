@@ -1,17 +1,22 @@
 import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, inject, Inject, OnDestroy, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { A11yModule } from '@angular/cdk/a11y';
 import { Subject, takeUntil } from 'rxjs';
 import { GamepadService } from '../../services/gamepad.service';
 
 @Component({
   standalone: true,
   selector: 'app-input-dialog',
-  imports: [CommonModule],
+  imports: [CommonModule, A11yModule],
   templateUrl: './input-dialog.html',
 })
 export class InputDialog implements AfterViewInit, OnDestroy {
   @ViewChild('container', { static: true }) containerRef!: ElementRef<HTMLDivElement>;
+
+  @ViewChild('nativeInput') nativeInputRef?: ElementRef<HTMLInputElement>;
+  @ViewChild('cancelBtn') cancelBtnRef?: ElementRef<HTMLButtonElement>;
+  @ViewChild('okBtn') okBtnRef?: ElementRef<HTMLButtonElement>;
 
   private readonly _gamepad = inject(GamepadService);
   private readonly _cdr = inject(ChangeDetectorRef);
@@ -23,7 +28,7 @@ export class InputDialog implements AfterViewInit, OnDestroy {
   public caps = false;
   public activeRow = 0;
   public activeCol = 0;
-  public hasGamepad$ = this._gamepad.hasGamepad$;
+  public isGamepad = false;
 
   public readonly rows = [
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-'],
@@ -41,9 +46,17 @@ export class InputDialog implements AfterViewInit, OnDestroy {
     this.heading = data?.heading ?? 'Search';
     this.maxLength = data?.maxLength ?? null;
 
+    this._gamepad.hasGamepad$
+      .pipe(takeUntil(this._destroy$))
+      .subscribe(v => {
+        this.isGamepad = v;
+        this._cdr.markForCheck();
+      });
+
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
       .subscribe(button => {
+        if (!this.isGamepad) return;
         switch (button) {
           case 'up':    this._moveRow(-1); break;
           case 'down':  this._moveRow(1); break;
@@ -70,7 +83,12 @@ export class InputDialog implements AfterViewInit, OnDestroy {
   }
 
   ngAfterViewInit() {
-    this.containerRef.nativeElement.focus();
+    if (this.isGamepad) {
+      this.dialogRef.afterOpened()
+        .pipe(takeUntil(this._destroy$))
+        .subscribe(() => this.containerRef.nativeElement.focus());
+    }
+    // Non-gamepad: cdkFocusInitial on the native input handles focus automatically
   }
 
   private _moveRow(delta: number) {
@@ -95,7 +113,9 @@ export class InputDialog implements AfterViewInit, OnDestroy {
     this._cdr.markForCheck();
   }
 
+  // Gamepad mode: container keydown handler (keyboard fallback when no physical gamepad)
   onKeyDown(event: KeyboardEvent) {
+    if (!this.isGamepad) return;
     if (event.key === 'Backspace') {
       event.stopPropagation();
       this.text = this.text.slice(0, -1);
@@ -113,10 +133,50 @@ export class InputDialog implements AfterViewInit, OnDestroy {
         this._cdr.markForCheck();
       });
     } else if (event.key.length === 1) {
-      event.stopPropagation(); // prevents Space → gamepad 'confirm'
+      event.stopPropagation();
       if (this.maxLength === null || this.text.length < this.maxLength) this.text += event.key;
     }
     this._cdr.markForCheck();
+  }
+
+  // Native input mode: sync value on every input event (handles typing, backspace, arrows, paste natively)
+  onNativeInput(event: Event) {
+    const input = event.target as HTMLInputElement;
+    this.text = this.maxLength !== null ? input.value.slice(0, this.maxLength) : input.value;
+    this._cdr.markForCheck();
+  }
+
+  // Native input mode: only intercept Enter / Escape / ArrowDown
+  onNativeKeyDown(event: KeyboardEvent) {
+    event.stopPropagation();
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      this.submit();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      this.cancel();
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.cancelBtnRef?.nativeElement.focus();
+    }
+  }
+
+  // Button row navigation
+  onButtonKeyDown(event: KeyboardEvent, btn: 'cancel' | 'ok') {
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.nativeInputRef?.nativeElement.focus();
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      if (btn === 'cancel') this.okBtnRef?.nativeElement.focus();
+      else this.cancelBtnRef?.nativeElement.focus();
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (btn === 'cancel') this.cancel(); else this.submit();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      this.cancel();
+    }
   }
 
   submit() {
