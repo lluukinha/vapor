@@ -6,16 +6,23 @@
   "build": {
     "appId": "com.vapor.iptv",
     "productName": "Vapor",
-    "icon": "build/icon.ico",
+    "icon": "build/icons/icon",
     "linux": {
-      "icon": "build/icon.png",
+      "icon": "build/icons",
       "target": [
         "AppImage"
       ],
       "category": "Video"
     },
+    "mac": {
+      "icon": "build/icons/icon.icns",
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.entertainment"
+    },
     "win": {
-      "icon": "build/icon.ico",
+      "icon": "build/icons/icon.ico",
       "target": [
         {
           "target": "portable",
@@ -27,8 +34,7 @@
     },
     "files": [
       "dist-electron/**/*",
-      "renderer/**/*",
-      "build/icon.ico"
+      "renderer/**/*"
     ],
     "extraResources": [
       {
@@ -42,6 +48,7 @@
     ]
   },
   "scripts": {
+    "build:icons": "electron-icon-builder --input=steam-artwork/logo.png --output=build --flatten",
     "electron:build": "tsc",
     "electron:start": "npm run electron:build && electron .",
     "build": "tsc",
@@ -51,10 +58,10 @@
     "build:ng": "cd angular && npx ng build --configuration production --base-href ./ --deploy-url ./",
     "copy:renderer": "node scripts/copy-renderer.js",
     "build:renderer": "npm run build:ng && npm run copy:renderer",
-    "dist:win": "npm run build && npm run build:renderer && electron-builder --win",
-    "dist:linux": "npm run build && npm run build:renderer && electron-builder --linux",
-    "dist:linux64": "npm run build && npm run build:renderer && electron-builder --linux --x64",
-    "dist:mac": "npm run build && npm run build:renderer && electron-builder --mac",
+    "dist:win": "npm run build && npm run build:renderer && electron-builder --win && node scripts/copy-steam-assets.js win",
+    "dist:linux": "npm run build && npm run build:renderer && electron-builder --linux && node scripts/copy-steam-assets.js linux",
+    "dist:linux64": "npm run build && npm run build:renderer && electron-builder --linux --x64 && node scripts/copy-steam-assets.js linux",
+    "dist:mac": "npm run build && npm run build:renderer && electron-builder --mac && node scripts/copy-steam-assets.js mac",
     "test": "echo \"Error: no test specified\" && exit 1",
     "rebuild": "electron-rebuild -f -w better-sqlite3"
   },

@@ -84,9 +84,9 @@ def _build_entry(index, exe, name, start_dir, icon=""):
     body += b"\x00tags\x00\x08"
     return b"\x00" + str(index).encode() + b"\x00" + body + b"\x08"
 
-def _inject(data, exe, name, start_dir):
+def _inject(data, exe, name, start_dir, icon=""):
     index = data.count(b"\x01Exe\x00")
-    entry = _build_entry(index, exe, name, start_dir)
+    entry = _build_entry(index, exe, name, start_dir, icon)
     if data.endswith(b"\x08\x08"):
         return data[:-2] + entry + b"\x08\x08"
     return b"\x00shortcuts\x00" + entry + b"\x08\x08"
@@ -107,6 +107,40 @@ def find_shortcut_files():
             if uid.isdigit():
                 results.append(os.path.join(base, uid, "config", "shortcuts.vdf"))
     return results
+
+# --- Artwork ---
+
+# Maps source filename → Steam grid suffix
+ARTWORK = {
+    "portait.png":     "p",       # 600×900  portrait cover
+    "header-grid.png": "",        # 920×430  grid/header
+    "hero.png":        "_hero",   # 1920×620 hero banner
+    "logo.png":        "_logo",   # transparent logo
+    "icon.png":        "_icon",   # 256×256  icon
+}
+
+def install_artwork(script_dir, app_id, grid_dir):
+    artwork_dir = os.path.join(script_dir, "steam-artwork")
+    if not os.path.isdir(artwork_dir):
+        print("  (no steam-artwork folder found — skipping artwork)")
+        return None
+
+    os.makedirs(grid_dir, exist_ok=True)
+    icon_dest = None
+
+    for src_name, suffix in ARTWORK.items():
+        src = os.path.join(artwork_dir, src_name)
+        if not os.path.exists(src):
+            print(f"  WARNING: artwork file not found: {src_name}")
+            continue
+        ext = os.path.splitext(src_name)[1]          # .png
+        dest = os.path.join(grid_dir, f"{app_id}{suffix}{ext}")
+        shutil.copy2(src, dest)
+        print(f"  Artwork: {src_name} → {os.path.basename(dest)}")
+        if src_name == "icon.png":
+            icon_dest = dest
+
+    return icon_dest
 
 # --- Find Vapor AppImage ---
 
@@ -135,6 +169,7 @@ if not exe:
 
 exe = os.path.abspath(exe)
 start_dir = os.path.dirname(exe)
+app_id = _app_id(exe, APP_NAME)
 print(f"Found: {exe}")
 
 os.chmod(exe, os.stat(exe).st_mode | 0o111)
@@ -148,19 +183,24 @@ if not shortcut_files:
 updated = 0
 for path in shortcut_files:
     uid = os.path.basename(os.path.dirname(os.path.dirname(path)))
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    config_dir = os.path.dirname(path)
+    grid_dir = os.path.join(config_dir, "grid")
+    os.makedirs(config_dir, exist_ok=True)
 
     data = open(path, "rb").read() if os.path.exists(path) else b"\x00shortcuts\x00\x08\x08"
 
     if exe.encode() in data:
         print(f"[user {uid}] Already in Steam shortcuts — skipping.")
+        # Still update artwork in case it was missing
+        install_artwork(script_dir, app_id, grid_dir)
         continue
 
     if os.path.exists(path):
         shutil.copy2(path, path + ".bak")
         print(f"[user {uid}] Backed up shortcuts.vdf → shortcuts.vdf.bak")
 
-    open(path, "wb").write(_inject(data, exe, APP_NAME, start_dir))
+    icon_path = install_artwork(script_dir, app_id, grid_dir) or ""
+    open(path, "wb").write(_inject(data, exe, APP_NAME, start_dir, icon_path))
     print(f"[user {uid}] Added Vapor to Steam shortcuts.")
     updated += 1
 
