@@ -8,11 +8,12 @@ import { GamepadService } from '../../services/gamepad.service';
 import { VodPlayerComponent } from '../../components/vod-player/vod-player';
 import { SystemService } from '../../services/system.service';
 import { DialogService } from '../../services/dialog.service';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 @Component({
   standalone: true,
   selector: 'app-series',
-  imports: [CommonModule, VodPlayerComponent, TranslocoModule],
+  imports: [CommonModule, VodPlayerComponent, TranslocoModule, MatProgressSpinnerModule],
   templateUrl: './series.html',
   styleUrl: './series.scss',
 })
@@ -57,6 +58,9 @@ export class SeriesComponent implements OnInit, OnDestroy {
   public activeEpisodeIndex: number = 0;
   public activeSection: 'category' | 'series' | 'seasons' | 'episodes' = 'category';
   public selectedSeries: ISeriesShow | null = null;
+  public loadingSeriesName: string | null = null;
+  public selectedSeriesInfo: { cover: string; backdrop: string } | null = null;
+  private _seriesInfoMap: Record<string, { episodesFetched: number; [key: string]: any }> = {};
   public selectedSeason: ISeriesSeason | null = null;
   public selectedChannel: IChannel | null = null;
 
@@ -305,6 +309,13 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.loadData();
+    this._system.defaultPlaylistId$.pipe(
+      filter(id => !!id),
+      takeUntil(this._destroy$)
+    ).subscribe(async id => {
+      this._seriesInfoMap = await window.electronAPI.getSeriesInfoMap(id!);
+      this._cdr.markForCheck();
+    });
 
     this.filteredCategories$
       .pipe(takeUntil(this._destroy$))
@@ -627,7 +638,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
     return (this.selectedSeries?.seasons?.length ?? 0) === 1;
   }
 
-  selectSeries(series: ISeriesShow, index?: number) {
+  async selectSeries(series: ISeriesShow, index?: number) {
     if (index !== undefined) this.activeSeriesIndex = index;
     this.selectedSeries = series;
     this.activeSeasonIndex = 0;
@@ -635,6 +646,54 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.selectedSeason = null;
     this.selectedChannel = null;
     if (this.isContinueWatching) return;
+
+    const seriesInfo = this._seriesInfoMap[series.name];
+    this.selectedSeriesInfo = seriesInfo
+      ? { cover: seriesInfo['cover'] ?? '', backdrop: seriesInfo['backdrop'] ?? '' }
+      : null;
+    const needsFetch = seriesInfo && seriesInfo.episodesFetched === 0;
+
+    if (needsFetch) {
+      const placeholder = series.seasons[0]?.episodes[0];
+      if (!placeholder) return;
+
+      this._canInput$.next(false);
+      this.loadingSeriesName = series.name;
+      this._cdr.markForCheck();
+
+      const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+      const result = await window.electronAPI.fetchSeriesEpisodes(playlistId, placeholder.id);
+
+      this.loadingSeriesName = null;
+
+      if (result?.success) {
+        this._seriesInfoMap[series.name] = { ...seriesInfo, episodesFetched: 1 };
+        this.loadData();
+        const updated = await firstValueFrom(this.series$.pipe(skip(1)));
+        const fresh = updated.find(s => s.name === series.name);
+        if (fresh) {
+          this.selectedSeries = fresh;
+          if (fresh.seasons.length === 1) {
+            this.selectedSeason = fresh.seasons[0];
+            this.activeSection = 'episodes';
+            this.scrollEpisodesIntoView();
+          } else {
+            this.activeSection = 'seasons';
+            this.scrollSeasonsIntoView();
+          }
+        }
+      } else {
+        this.selectedSeries = null;
+        this.selectedSeason = null;
+        this.activeSection = 'category';
+        this.scrollCategoryIntoView();
+      }
+
+      this._canInput$.next(true);
+      this._cdr.markForCheck();
+      return;
+    }
+
     if (series.seasons?.length === 1) {
       this.selectedSeason = series.seasons[0];
       this.activeSection = 'episodes';

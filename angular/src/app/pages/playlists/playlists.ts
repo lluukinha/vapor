@@ -8,11 +8,12 @@ import { SystemService } from '../../services/system.service';
 import { MatDialog } from '@angular/material/dialog';
 import { ImportPlaylistDialog } from '../../components/import-playlist-dialog/import-playlist-dialog';
 import { DialogService } from '../../services/dialog.service';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 @Component({
   standalone: true,
   selector: 'app-playlists',
-  imports: [CommonModule, TranslocoModule],
+  imports: [CommonModule, TranslocoModule, MatProgressSpinnerModule],
   templateUrl: './playlists.html',
   styleUrl: './playlists.scss',
 })
@@ -30,6 +31,7 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
   private _latestPlaylists: any[] = [];
 
   public activeIndex = 0;
+  public refreshingId: number | null = null;
   public systemName$ = this._system.systemName$;
   public viewData$ = combineLatest([this._system.playlists$, this._system.defaultPlaylistId$]).pipe(
     map(([playlists, defaultId]) => ({ playlists, defaultId }))
@@ -116,6 +118,7 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
   async openOptions(playlist: any) {
     this._canInput$.next(false);
     let confirmed_refresh = false;
+    let confirmed_epg_refresh = false;
     try {
       const isFile = !!playlist.isFile;
       const options = [
@@ -138,7 +141,7 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
         const confirmed = await this._dialogService.openConfirm(this._transloco.translate('playlists.refreshConfirm'));
         if (confirmed) confirmed_refresh = true;
       } else if (result === 2) {
-        await this._system.forceDownloadEpg(playlist.id);
+        confirmed_epg_refresh = true;
       } else if (result === 3) {
         const confirmed = await this._dialogService.openConfirm(this._transloco.translate('playlists.deleteConfirm'));
         if (!confirmed) return;
@@ -148,15 +151,19 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
       this._canInput$.next(true);
     }
 
-    if (confirmed_refresh) {
-      const res = await this._system.refreshPlaylist(playlist.id);
-      if (!res?.success) {
-        this._canInput$.next(false);
-        try {
+    if (confirmed_refresh || confirmed_epg_refresh) {
+      this._canInput$.next(false);
+      this.refreshingId = playlist.id;
+      this._cdr.markForCheck();
+      try {
+        const res = await (confirmed_refresh ? this._system.refreshPlaylist(playlist.id) : this._system.forceDownloadEpg(playlist.id));
+        if (!res?.success) {
           await this._dialogService.openConfirm(this._transloco.translate('playlists.refreshError'));
-        } finally {
-          this._canInput$.next(true);
         }
+      } finally {
+        this.refreshingId = null;
+        this._canInput$.next(true);
+        this._cdr.markForCheck();
       }
     }
   }

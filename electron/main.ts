@@ -3,6 +3,8 @@ import path from 'path';
 import fs from 'fs';
 import { killGlobalProcess, proxyServer } from './util/proxy-server';
 import { saveUserData } from './util/file-storage';
+import { parseM3U } from './util/m3u-parser';
+import { fetchXtreamChannels, parseXtreamJSON } from './util/xtream';
 import Database from 'better-sqlite3';
 
 const SESSION_FILE = 'session.json';
@@ -17,7 +19,7 @@ let win: BrowserWindow | null = null;
 function createWindow() {
   const isDev = !app.isPackaged;
   win = new BrowserWindow({
-    fullscreen: true,
+    fullscreen: !isDev,
     autoHideMenuBar: true,
     title: 'MT-TV IPTV',
     icon: path.join(__dirname, '..', 'logo.ico'),
@@ -37,7 +39,9 @@ function createWindow() {
   }
 
   // Keep the app fullscreen at all times
-  win.on('leave-full-screen', () => win?.setFullScreen(true));
+  if (!isDev) {
+      win.on('leave-full-screen', () => win?.setFullScreen(true));
+  }
 
   // Prevent F11 from toggling fullscreen
   win.webContents.on('before-input-event', (event, input) => {
@@ -147,7 +151,7 @@ ipcMain.handle('get-playlists', () => {
       p.login,
       p.password,
       COUNT(CASE WHEN c.type = 'live' THEN 1 END) as liveCount,
-      COUNT(CASE WHEN c.type = 'series' THEN 1 END) as seriesCount,
+      (SELECT COUNT(1) FROM series_info s WHERE s.playlistId = p.id) AS seriesCount,
       COUNT(CASE WHEN c.type = 'vod' THEN 1 END) as vodCount,
       COUNT(CASE WHEN c.type = 'radio' THEN 1 END) as radioCount
     FROM playlists p
@@ -221,7 +225,7 @@ ipcMain.handle('get-channels', (_, playlistId: number, type: string, category: s
     SELECT * FROM channels
     WHERE playlistId = @playlistId
     AND type = @type
-    AND category = @category
+    ${type !== 'radio' ? 'AND category = @category' : ''}
     ${hasFilter ? 'AND LOWER(name) LIKE @filter' : ''}
   `).all({ playlistId, type, category, ...(hasFilter && { filter: `%${filter.toLowerCase()}%` })});
 });
@@ -234,6 +238,95 @@ ipcMain.handle('get-show-episodes', (_, playlistId: number, showName: string) =>
     AND show = @showName
     ORDER BY season, episode
   `).all({ playlistId, showName });
+});
+
+const upsertSeriesInfo = (playlistId: number, seriesList: any[]) => {
+  const stmt = db.prepare(`
+    INSERT INTO series_info (playlistId, seriesId, name, cover, backdrop, plot, cast, director, genre, releaseDate, rating, episodesFetched)
+    VALUES (@playlistId, @seriesId, @name, @cover, @backdrop, @plot, @cast, @director, @genre, @releaseDate, @rating, 0)
+    ON CONFLICT(playlistId, seriesId) DO UPDATE SET
+      name = excluded.name, cover = excluded.cover, backdrop = excluded.backdrop,
+      plot = excluded.plot, cast = excluded.cast, director = excluded.director,
+      genre = excluded.genre, releaseDate = excluded.releaseDate, rating = excluded.rating
+  `);
+  db.transaction(() => {
+    for (const s of seriesList) {
+      stmt.run({
+        playlistId,
+        seriesId: s.series_id,
+        name: s.name ?? '',
+        cover: s.cover ?? '',
+        backdrop: (s.backdrop_path?.[0]) ?? '',
+        plot: s.plot ?? '',
+        cast: s.cast ?? '',
+        director: s.director ?? '',
+        genre: s.genre ?? '',
+        releaseDate: s.releaseDate ?? '',
+        rating: s.rating ?? '',
+      });
+    }
+  })();
+};
+
+ipcMain.handle('get-series-info-map', (_, playlistId: number) => {
+  const rows = db.prepare(`SELECT * FROM series_info WHERE playlistId = ?`).all(playlistId) as any[];
+  const map: Record<string, any> = {};
+  for (const r of rows) map[r.name] = r;
+  return map;
+});
+
+ipcMain.handle('fetch-series-episodes', async (_, playlistId: number, channelId: number) => {
+  const playlist = db.prepare(`SELECT * FROM playlists WHERE id = ?`).get(playlistId) as any;
+  const channel = db.prepare(`SELECT * FROM channels WHERE id = ?`).get(channelId) as any;
+  if (!playlist || !channel) return { success: false };
+
+  const seriesId = channel.url?.split('/').pop();
+  if (!seriesId) return { success: false };
+
+  const base = (playlist.host ?? '').replace(/\/$/, '');
+  const url = `${base}/player_api.php?username=${playlist.login}&password=${playlist.password}&action=get_series_info&series_id=${seriesId}`;
+
+  let info: any;
+  try {
+    const res = await fetch(url, { headers: { 'User-Agent': 'okhttp/4.9.2' } });
+    if (!res.ok) return { success: false };
+    info = await res.json();
+  } catch {
+    return { success: false };
+  }
+
+  if (!info?.episodes) return { success: false };
+
+  const insertChannel = db.prepare(`
+    INSERT INTO channels
+    (name, tvgId, tvgName, logo, category, url, type, show, season, episode, duration, isBlocked, isHidden, isFavourite, playlistId)
+    VALUES
+    (@name, @tvgId, @tvgName, @logo, @category, @url, @type, @show, @season, @episode, 0, 0, 0, 0, ${playlistId})
+  `);
+
+  db.transaction(() => {
+    db.prepare(`DELETE FROM channels WHERE id = ?`).run(channelId);
+    for (const eps of Object.values(info.episodes) as any[][]) {
+      for (const ep of eps) {
+        const ext = ep.container_extension ?? 'mkv';
+        insertChannel.run({
+          name: ep.title || `${channel.show} S${String(ep.season).padStart(2, '0')}E${String(ep.episode_num).padStart(2, '0')}`,
+          tvgId: '',
+          tvgName: channel.show,
+          logo: channel.logo ?? '',
+          category: channel.category ?? '',
+          url: `${base}/series/${playlist.login}/${playlist.password}/${ep.id}.${ext}`,
+          type: 'series',
+          show: channel.show,
+          season: ep.season ?? 0,
+          episode: ep.episode_num ?? 0,
+        });
+      }
+    }
+    db.prepare(`UPDATE series_info SET episodesFetched = 1 WHERE playlistId = ? AND name = ?`).run(playlistId, channel.show);
+  })();
+
+  return { success: true };
 });
 
 ipcMain.handle('update-channel-duration', (_, channelId: number, duration: number) => {
@@ -342,16 +435,56 @@ ipcMain.handle('refresh-playlist', async (_, playlistId: number) => {
     cache[ch.name] = { isBlocked: ch.isBlocked, isHidden: ch.isHidden, isFavourite: ch.isFavourite, currentTime: ch.currentTime, duration: ch.duration };
   }
 
-  let data: string;
+  let channels: any[] | null = null;
   try {
-    const response = await fetch(playlist.url);
-    if (!response.ok) return { success: false };
-    data = await response.text();
-  } catch {
+    if (playlist.host && playlist.login) {
+      console.log(`[refresh-playlist] trying Xtream API for ${playlist.host}`);
+      const result = await fetchXtreamChannels(playlist.host, playlist.login, playlist.password);
+      if (result) {
+        channels = result.channels;
+        upsertSeriesInfo(playlistId, result.seriesInfo);
+        console.log(`[refresh-playlist] Xtream API: ${channels.length} channels`);
+      } else {
+        console.error(`[refresh-playlist] Xtream API failed — falling back to direct URL`);
+      }
+    }
+
+    if (!channels) {
+      console.log(`[refresh-playlist] fetching direct URL: ${playlist.url}`);
+      const response = await fetch(playlist.url, { headers: { 'User-Agent': 'okhttp/4.9.2' } });
+      console.log(`[refresh-playlist] response status: ${response.status}`);
+      if (response.ok) {
+        const data = await response.text();
+        console.log(`[refresh-playlist] got ${data.length} bytes`);
+        if (data.trimStart().startsWith('#EXTM3U')) {
+          channels = parseM3U(data);
+          console.log(`[refresh-playlist] parsed M3U: ${channels.length} channels`);
+        } else {
+          try {
+            const json = JSON.parse(data);
+            if (Array.isArray(json)) {
+              channels = parseXtreamJSON(json, playlist.host, playlist.login, playlist.password, 'live');
+              console.log(`[refresh-playlist] parsed Xtream JSON: ${channels.length} channels`);
+            } else {
+              console.error(`[refresh-playlist] response is not an array:`, json);
+            }
+          } catch (e) {
+            console.error(`[refresh-playlist] failed to parse response as JSON:`, e);
+          }
+        }
+      } else {
+        console.error(`[refresh-playlist] direct URL failed with status ${response.status}`);
+      }
+    }
+  } catch (e) {
+    console.error(`[refresh-playlist] unexpected error:`, e);
     return { success: false };
   }
 
-  const channels = parseM3U(data);
+  if (!channels) {
+    console.error(`[refresh-playlist] no channels resolved — aborting`);
+    return { success: false };
+  }
 
   db.prepare(`DELETE FROM channels WHERE playlistId = ?`).run(playlistId);
 
@@ -382,19 +515,64 @@ ipcMain.handle('refresh-playlist', async (_, playlistId: number) => {
   return { success: true };
 });
 
+
 ipcMain.handle('save-playlist', async (_, playlistInfo, data) => {
+  let channels: any[] | null = null;
+  let xtreamSeriesInfo: any[] = [];
+
   if (!playlistInfo.isFile) {
-    const response = await fetch(playlistInfo.url);
-    if (response.ok) {
-      data = await response.text();
+    try {
+      if (playlistInfo.host && playlistInfo.login) {
+        console.log(`[save-playlist] trying Xtream API for ${playlistInfo.host}`);
+        const result = await fetchXtreamChannels(playlistInfo.host, playlistInfo.login, playlistInfo.password);
+        if (result) {
+          channels = result.channels;
+          xtreamSeriesInfo = result.seriesInfo;
+          console.log(`[save-playlist] Xtream API: ${channels.length} channels`);
+        } else {
+          console.error(`[save-playlist] Xtream API failed — falling back to direct URL`);
+        }
+      }
+
+      if (!channels) {
+        console.log(`[save-playlist] fetching direct URL: ${playlistInfo.url}`);
+        const response = await fetch(playlistInfo.url, { headers: { 'User-Agent': 'okhttp/4.9.2' } });
+        console.log(`[save-playlist] response status: ${response.status}`);
+        if (response.ok) {
+          data = await response.text();
+          console.log(`[save-playlist] got ${data.length} bytes`);
+          if (data.trimStart().startsWith('#EXTM3U')) {
+            channels = parseM3U(data);
+            console.log(`[save-playlist] parsed M3U: ${channels.length} channels`);
+          } else {
+            try {
+              const json = JSON.parse(data);
+              if (Array.isArray(json)) {
+                channels = parseXtreamJSON(json, playlistInfo.host, playlistInfo.login, playlistInfo.password, 'live');
+                console.log(`[save-playlist] parsed Xtream JSON: ${channels.length} channels`);
+              } else {
+                console.error(`[save-playlist] response is not an array:`, json);
+              }
+            } catch (e) {
+              console.error(`[save-playlist] failed to parse response as JSON:`, e);
+            }
+          }
+        } else {
+          console.error(`[save-playlist] direct URL failed with status ${response.status}`);
+        }
+      }
+    } catch (e) {
+      console.error(`[save-playlist] unexpected error:`, e);
     }
   }
 
-  if (!data) {
-    return null;
+  if (!channels) {
+    if (!data) {
+      console.error(`[save-playlist] no channels and no raw data — aborting`);
+      return null;
+    }
+    channels = parseM3U(data);
   }
-
-  const channels = parseM3U(data);
 
   const stmt = db.prepare(`
     INSERT INTO playlists
@@ -444,6 +622,10 @@ ipcMain.handle('save-playlist', async (_, playlistInfo, data) => {
   });
 
   insertManyChannels(channels);
+
+  if (xtreamSeriesInfo.length > 0) {
+    upsertSeriesInfo(playlistId as number, xtreamSeriesInfo);
+  }
 
   return playlistId;
 });
@@ -500,6 +682,26 @@ app.whenReady().then(() => {
   try { db.prepare(`ALTER TABLE playlists ADD COLUMN epg_last_downloaded INTEGER DEFAULT NULL`).run(); } catch {}
   try { db.prepare(`ALTER TABLE channels ADD COLUMN isFavourite INTEGER NOT NULL DEFAULT 0`).run(); } catch {}
   db.prepare(`
+    CREATE TABLE IF NOT EXISTS series_info (
+      id INTEGER PRIMARY KEY,
+      playlistId INTEGER NOT NULL,
+      seriesId INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      cover TEXT DEFAULT '',
+      backdrop TEXT DEFAULT '',
+      plot TEXT DEFAULT '',
+      cast TEXT DEFAULT '',
+      director TEXT DEFAULT '',
+      genre TEXT DEFAULT '',
+      releaseDate TEXT DEFAULT '',
+      rating TEXT DEFAULT '',
+      episodesFetched INTEGER NOT NULL DEFAULT 0,
+      UNIQUE(playlistId, seriesId),
+      FOREIGN KEY(playlistId) REFERENCES playlists(id)
+    )
+  `).run();
+
+  db.prepare(`
     CREATE TABLE IF NOT EXISTS settings
     (
       id INTEGER PRIMARY KEY,
@@ -527,22 +729,6 @@ app.whenReady().then(() => {
   createWindow();
 });
 
-const extract = (text: string, regex: RegExp): string | undefined => {
-  const match = text.match(regex);
-  return match ? match[1] : undefined;
-}
-
-const getName = (extinf: string): string => {
-  const parts = extinf.split(',');
-  return parts.length > 1 ? parts[parts.length - 1].trim() : 'Unknown';
-}
-
-const VIDEO_EXTENSIONS = ['.mp4', '.mkv', '.avi', '.mov', '.webm'];
-
-const isRadio = (category: string): boolean => {
-  const c = category.trim().toLowerCase();
-  return c === 'radio' || c === 'radios';
-}
 
 // ─── EPG ─────────────────────────────────────────────────────────────────────
 
@@ -612,32 +798,59 @@ ipcMain.handle('download-epg', async (_, playlistId: number) => {
   const playlist = db.prepare(`SELECT host, login, password, isFile, epg_last_downloaded FROM playlists WHERE id = ?`).get(playlistId) as any;
   if (!playlist || playlist.isFile) return;
   const now = Date.now();
-  if (playlist.epg_last_downloaded && (now - playlist.epg_last_downloaded) < 24 * 60 * 60 * 1000) return;
+  if (playlist.epg_last_downloaded && (now - playlist.epg_last_downloaded) < 24 * 60 * 60 * 1000) {
+    console.log(`[download-epg] skipping — last downloaded ${Math.round((now - playlist.epg_last_downloaded) / 3600000)}h ago (cache valid for 24h)`);
+    return;
+  }
   const host = (playlist.host ?? '').replace(/\/$/, '');
-  if (!host || !playlist.login || !playlist.password) return;
+  if (!host || !playlist.login || !playlist.password) {
+    console.error(`[download-epg] missing host/login/password for playlist ${playlistId}`);
+    return;
+  }
   const url = `${host}/xmltv.php?username=${playlist.login}&password=${playlist.password}`;
+  console.log(`[download-epg] fetching ${url}`);
   try {
-    const res = await fetch(url);
-    if (!res.ok) return;
+    const res = await fetch(url, { headers: { 'User-Agent': 'okhttp/4.9.2' } });
+    console.log(`[download-epg] response status: ${res.status}`);
+    if (!res.ok) {
+      console.error(`[download-epg] failed with status ${res.status}`);
+      return;
+    }
     const xml = await res.text();
+    console.log(`[download-epg] got ${xml.length} bytes, saving to ${epgPath(playlistId)}`);
     fs.writeFileSync(epgPath(playlistId), xml, 'utf-8');
     db.prepare(`UPDATE playlists SET epg_last_downloaded = ? WHERE id = ?`).run(now, playlistId);
-  } catch { /* silent */ }
+    console.log(`[download-epg] done`);
+  } catch (e) {
+    console.error(`[download-epg] unexpected error:`, e);
+  }
 });
 
 ipcMain.handle('force-download-epg', async (_, playlistId: number) => {
   const playlist = db.prepare(`SELECT host, login, password, isFile FROM playlists WHERE id = ?`).get(playlistId) as any;
   if (!playlist || playlist.isFile) return;
   const host = (playlist.host ?? '').replace(/\/$/, '');
-  if (!host || !playlist.login || !playlist.password) return;
+  if (!host || !playlist.login || !playlist.password) {
+    console.error(`[force-download-epg] missing host/login/password for playlist ${playlistId}`);
+    return;
+  }
   const url = `${host}/xmltv.php?username=${playlist.login}&password=${playlist.password}`;
+  console.log(`[force-download-epg] fetching ${url}`);
   try {
-    const res = await fetch(url);
-    if (!res.ok) return;
+    const res = await fetch(url, { headers: { 'User-Agent': 'okhttp/4.9.2' } });
+    console.log(`[force-download-epg] response status: ${res.status}`);
+    if (!res.ok) {
+      console.error(`[force-download-epg] failed with status ${res.status}`);
+      return;
+    }
     const xml = await res.text();
+    console.log(`[force-download-epg] got ${xml.length} bytes, saving to ${epgPath(playlistId)}`);
     fs.writeFileSync(epgPath(playlistId), xml, 'utf-8');
     db.prepare(`UPDATE playlists SET epg_last_downloaded = ? WHERE id = ?`).run(Date.now(), playlistId);
-  } catch { /* silent */ }
+    console.log(`[force-download-epg] done`);
+  } catch (e) {
+    console.error(`[force-download-epg] unexpected error:`, e);
+  }
 });
 
 ipcMain.handle('get-epg-programs', (_, playlistId: number) => {
@@ -681,77 +894,3 @@ ipcMain.handle('get-epg-day', (_, playlistId: number, channelKey: string) => {
   }
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-
-const isVod = (url: string): boolean => {
-  const lower = url.toLowerCase();
-  return VIDEO_EXTENSIONS.some(ext => lower.endsWith(ext));
-}
-
-const isSeries = (name: string): boolean => {
-  const n = name.toLowerCase();
-  return (
-    /s\d{1,2}e\d{1,2}/i.test(n) ||   // S01E01, S1E1
-    /s\d{1,2} e\d{1,2}/i.test(n) ||   // S01 E01, S1 E1
-    /\d{1,2}x\d{1,2}/i.test(n) ||    // 1x01
-    /season\s?\d+/i.test(n)          // Season 1
-  );
-}
-
-const parseSeriesInfo = (name: string): { show: string; season: number; episode: number; } | null => {
-  const match =
-    name.match(/(.+?)\s*[Ss](\d{1,2})[Ee](\d{1,2})/) ||
-    name.match(/(.+?)\s*[Ss](\d{1,2}) [Ee](\d{1,2})/) ||
-    name.match(/(.+?)\s*(\d{1,2})x(\d{1,2})/);
-
-  if (!match) return null;
-
-  return {
-    show: match[1].trim(),
-    season: Number(match[2]),
-    episode: Number(match[3])
-  };
-}
-
-const parseM3U = (text: string) => {
-  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
-
-  const channels = [];
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (!line.startsWith('#EXTINF')) continue;
-    const url = lines[i + 1];
-    if (!url || url.startsWith('#')) continue;
-
-    const tvgId = extract(line, /tvg-id="([^"]*)"/);
-    const logo = extract(line, /tvg-logo="([^"]*)"/) || '';
-    const name = getName(line);
-    const category = extract(line, /group-title="([^"]*)"/) || 'Outros';
-    const tvgName = extract(line, /tvg-name="([^"]*)"/);
-    let type = null;
-
-    let show: string = "";
-    let season: number = 0;
-    let episode: number = 0;
-
-    if (isRadio(category)) {
-      type = "radio";
-    } else if (isSeries(name)) {
-      type = "series";
-      const info = parseSeriesInfo(name);
-      show = info!.show;
-      season = info!.season;
-      episode = info!.episode;
-    } else if (isVod(url)) {
-      type = "vod";
-    } else {
-      type = "live";
-    }
-
-    const channel = { name, tvgId, tvgName, logo, category, url, type, show, season, episode };
-    channels.push(channel);
-  }
-
-  return channels;
-}

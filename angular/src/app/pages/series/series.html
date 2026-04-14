@@ -133,6 +133,7 @@
         <div
           class="border-r border-white/10 overflow-auto w-3/12"
           [class.opacity-50]="activeSection !== 'series'"
+          [class.pointer-events-none]="!!loadingSeriesName"
         >
           @for (series of series$ | async; track series.name) {
             <div
@@ -161,12 +162,24 @@
           }
         </div>
 
-        <div class="flex flex-col w-9/12">
-          <div class="chosen-channel px-4 py-4">
+        <div class="flex flex-col w-9/12 relative bg-cover bg-center bg-no-repeat"
+          [style.background-image]="selectedSeriesInfo && (selectedSeriesInfo.backdrop || selectedSeriesInfo.cover)
+            ? 'url(' + (selectedSeriesInfo.backdrop || selectedSeriesInfo.cover) + ')'
+            : null">
+          @if (selectedSeriesInfo && (selectedSeriesInfo.backdrop || selectedSeriesInfo.cover)) {
+            <div class="absolute inset-0 bg-black/70 pointer-events-none"></div>
+          }
+          @if (loadingSeriesName) {
+            <div class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-black/70">
+              <mat-spinner diameter="40" />
+              <span class="text-sm text-white/70">{{ loadingSeriesName }}</span>
+            </div>
+          }
+          <div class="chosen-channel px-4 py-4 relative z-10">
             <span class="text-2xl">{{ selectedSeries?.name }}</span>
           </div>
 
-          <div class="w-full h-auto overflow-auto">
+          <div class="w-full h-auto overflow-auto relative z-10">
             @for (season of selectedSeries?.seasons; track season.season) {
               <div class="flex flex-col">
                 <!-- Season header (hidden when only one season) -->

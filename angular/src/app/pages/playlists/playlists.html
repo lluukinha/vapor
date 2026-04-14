@@ -17,13 +17,19 @@
     @for (playlist of data.playlists; track playlist.id) {
     <div class="w-1/4 p-3 cursor-pointer" (click)="openOptions(playlist)">
       <div
-        class="rounded-xl p-5 flex flex-col justify-between h-48 transition-all duration-200 border"
+        class="relative rounded-xl p-5 flex flex-col justify-between h-48 transition-all duration-200 border"
         [class.border-white]="activeIndex === $index"
         [class.shadow-lg]="activeIndex === $index"
         [class.border-gray-600]="activeIndex !== $index"
         [class.bg-gray-700]="playlist.id === data.defaultId"
         [class.bg-gray-800]="playlist.id !== data.defaultId"
       >
+        @if (refreshingId === playlist.id) {
+          <div class="absolute inset-0 rounded-xl flex flex-col items-center justify-center gap-3 bg-black/60 z-10">
+            <mat-spinner diameter="32" />
+          </div>
+        }
+
         <div class="flex items-start justify-between gap-2">
           <span class="text-lg font-semibold uppercase leading-tight line-clamp-2">{{ playlist.name }}</span>
           @if (playlist.id === data.defaultId) {

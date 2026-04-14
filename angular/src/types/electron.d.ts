@@ -32,6 +32,8 @@ declare global {
       getCategories(playlistId: number, type: string, filter?: string): Observable<{ name: string, quantity: number, isFullyLocked: number, isFullyHidden: number }[]>;
       getChannels(playlistId: number, type: string, category: string, filter?: string): Observable<IChannel[]>;
       getShowEpisodes(playlistId: number, showName: string): Promise<IChannel[]>;
+      fetchSeriesEpisodes(playlistId: number, channelId: number): Promise<{ success: boolean }>;
+      getSeriesInfoMap(playlistId: number): Promise<Record<string, { seriesId: number; name: string; cover: string; backdrop: string; plot: string; cast: string; director: string; genre: string; releaseDate: string; rating: string; episodesFetched: number }>>;
       getResumeChannels(playlistId: number, type: string): Observable<IChannel[]>;
       hideCategory(playlistId: number, type: string, category: string, isHidden: boolean): any;
       blockCategory(playlistId: number, type: string, category: string, isBlocked: boolean): any;

@@ -31,6 +31,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getCategories: (playlistId: number, type: string, filter?: string) => ipcRenderer.invoke('get-categories', playlistId, type, filter),
   getChannels: (playlistId: number, type: string, category: string, filter?: string) => ipcRenderer.invoke('get-channels', playlistId, type, category, filter),
   getShowEpisodes: (playlistId: number, showName: string) => ipcRenderer.invoke('get-show-episodes', playlistId, showName),
+  fetchSeriesEpisodes: (playlistId: number, channelId: number) => ipcRenderer.invoke('fetch-series-episodes', playlistId, channelId),
+  getSeriesInfoMap: (playlistId: number) => ipcRenderer.invoke('get-series-info-map', playlistId),
   getResumeChannels: (playlistId: number, type: string) => ipcRenderer.invoke('get-resume-channels', playlistId, type),
   hideCategory: (playlistId: number, type: string, category: string, isHidden: boolean) => ipcRenderer.invoke('hide-category', playlistId, type, category, isHidden),
   blockCategory: (playlistId: number, type: string, category: string, isBlocked: boolean) => ipcRenderer.invoke('block-category', playlistId, type, category, isBlocked),
