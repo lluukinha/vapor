@@ -185,7 +185,8 @@ export class VodComponent implements OnInit, OnDestroy {
         callback: async (_channel: IChannel | null) => {
           if (!await this._requirePin()) return;
           const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
-          await window.electronAPI.blockCategory(playlistId, MediaTypeEnum.VOD, this.selectedCategory$.value!, false);
+          const categories = await firstValueFrom(this.filteredCategories$);
+          await window.electronAPI.blockCategory(playlistId, MediaTypeEnum.VOD, categories[this.activeCategoryIndex].name, false);
           this.loadData();
         }
       },
@@ -193,7 +194,8 @@ export class VodComponent implements OnInit, OnDestroy {
         name: t('options.makeAllInvisible'),
         callback: async (_channel: IChannel | null) => {
           const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
-          await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.VOD, this.selectedCategory$.value!, true);
+          const categories = await firstValueFrom(this.filteredCategories$);
+          await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.VOD, categories[this.activeCategoryIndex].name, true);
           this.loadData();
         }
       },
@@ -202,6 +204,7 @@ export class VodComponent implements OnInit, OnDestroy {
         callback: async (_channel: IChannel | null) => {
           if (!await this._requirePin()) return;
           const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+          const categories = await firstValueFrom(this.filteredCategories$);
           await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.VOD, this.selectedCategory$.value!, false);
           this.loadData();
         }

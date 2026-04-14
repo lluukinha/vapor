@@ -207,8 +207,9 @@ export class SeriesComponent implements OnInit, OnDestroy {
         name: t('options.unlockAll'),
         callback: async (_channel: IChannel | null) => {
           if (!await this._requirePin()) return;
+          const categories = await firstValueFrom(this.filteredCategories$);
           const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
-          await window.electronAPI.blockCategory(playlistId, MediaTypeEnum.SERIES, this.selectedCategory$.value!, false);
+          await window.electronAPI.blockCategory(playlistId, MediaTypeEnum.SERIES, categories[this.activeCategoryIndex].name, false);
           this.loadData();
         }
       },
@@ -216,7 +217,8 @@ export class SeriesComponent implements OnInit, OnDestroy {
         name: t('options.makeAllInvisible'),
         callback: async (_channel: IChannel | null) => {
           const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
-          await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.SERIES, this.selectedCategory$.value!, true);
+          const categories = await firstValueFrom(this.filteredCategories$);
+          await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.SERIES, categories[this.activeCategoryIndex].name, true);
           this.loadData();
         }
       },
@@ -224,8 +226,9 @@ export class SeriesComponent implements OnInit, OnDestroy {
         name: t('options.makeAllVisible'),
         callback: async (_channel: IChannel | null) => {
           if (!await this._requirePin()) return;
+          const categories = await firstValueFrom(this.filteredCategories$);
           const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
-          await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.SERIES, this.selectedCategory$.value!, false);
+          await window.electronAPI.hideCategory(playlistId, MediaTypeEnum.SERIES, categories[this.activeCategoryIndex].name, false);
           this.loadData();
         }
       },
