@@ -5,12 +5,14 @@ import { Observable, Subject, takeUntil } from 'rxjs';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { SystemService } from './services/system.service';
 import { MatDialogModule } from '@angular/material/dialog';
+import { GamepadService } from './services/gamepad.service';
+import { TranslocoModule } from '@jsverse/transloco';
 
 const IMAGE_EXTS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'];
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, CommonModule, MatDialogModule],
+  imports: [RouterOutlet, CommonModule, MatDialogModule, TranslocoModule],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -30,11 +32,13 @@ export class App implements OnInit, OnDestroy {
   private readonly _router = inject(Router);
   private readonly _system = inject(SystemService);
   private readonly _cdr = inject(ChangeDetectorRef);
+  private readonly _gamepad = inject(GamepadService);
 
   private _isBrowser: boolean = false;
 
   public isLoaded$: Observable<boolean> = this._system.isLoaded$;
   public isHome$: Observable<boolean> = this._system.isHome$;
+  public hasGamepad$ = this._gamepad.hasGamepad$;
 
   public bgUrl: string = 'assets/videos/bg1.mp4';
   public bgIsVideo: boolean = true;

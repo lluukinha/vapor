@@ -124,5 +124,9 @@
     "playNextEpisode": "Play next episode?",
     "confirm": "✓ Confirm",
     "skip": "✗ Skip"
+  },
+  "gamepad": {
+    "Found": "Gamepad connected",
+    "NotFound": "Gamepad not found"
   }
 }

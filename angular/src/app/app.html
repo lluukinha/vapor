@@ -21,6 +21,13 @@
       class="w-full h-full object-cover"
       [class.hidden]="bgIsVideo"
     />
+    <span class="absolute inset-0 flex items-end justify-end">
+      @if (hasGamepad$ | async) {
+        {{ 'gamepad.Found' | transloco }}
+      } @else {
+        {{ 'gamepad.NotFound' | transloco }}
+      }
+    </span>
   </div>
 
   <router-outlet />

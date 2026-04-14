@@ -38,10 +38,10 @@
     "seriesEpisodes": "{{ count }} episódios de séries",
     "importPlaylist": "Importar playlist",
     "hint": "← → Navegar · A Definir padrão · Start Opções · B Voltar",
-    "update": "Atualizar",
-    "refresh": "Atualizar canais",
-    "refreshEpg": "Atualizar EPG",
-    "refreshConfirm": "Rebuscar esta playlist? As configurações de canais serão preservadas.",
+    "update": "Editar",
+    "refresh": "Recarregar lista",
+    "refreshEpg": "Atualizar programação",
+    "refreshConfirm": "Recarregar esta playlist? As configurações de canais serão preservadas.",
     "refreshError": "Falha ao atualizar. Verifique sua conexão e tente novamente.",
     "deleteConfirm": "Excluir esta playlist?"
   },
@@ -111,8 +111,8 @@
     "makeAllVisible": "Tornar tudo visível",
     "lock": "Bloquear",
     "unlock": "Desbloquear",
-    "makeInvisible": "Tornar invisível",
-    "makeVisible": "Tornar visível",
+    "makeInvisible": "Esconder",
+    "makeVisible": "Mostrar",
     "clearProgress": "Limpar histórico",
     "clearAllProgress": "Limpar todo o histórico",
     "removeFromHistory": "Remover do histórico de assistidos",
@@ -124,5 +124,9 @@
     "playNextEpisode": "Reproduzir próximo episódio?",
     "confirm": "✓ Confirmar",
     "skip": "✗ Pular"
+  },
+  "gamepad": {
+    "Found": "Controle conectado",
+    "NotFound": "Nenhum controle conectado"
   }
 }
