@@ -188,6 +188,11 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
             }
             break;
 
+          case 'secondary': {
+            this.toggleFit();
+          }
+          break;
+
           case 'confirm': {
             if (this._activeRow === 'top') {
               this._openCloseConfirm();

@@ -400,11 +400,10 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
           case 'down': {
             switch (this.activeSection) {
-              case 'category':
-                if (this.activeCategoryIndex < categories.length - 1) {
-                  this.activeCategoryIndex += 1;
-                  this.scrollCategoryIntoView();
-                }
+              case 'category': {
+                this.activeCategoryIndex = this.activeCategoryIndex < categories.length - 1 ? this.activeCategoryIndex + 1 : 0;
+                this.scrollCategoryIntoView();
+              }
                 break;
               case 'series':
                 if (this.isContinueWatching) {
@@ -414,8 +413,8 @@ export class SeriesComponent implements OnInit, OnDestroy {
                     this.activeSeriesIndex = nextIndex;
                     this.scrollSeriesIntoView();
                   }
-                } else if (this.activeSeriesIndex < (series || []).length - 1) {
-                  this.activeSeriesIndex += 1;
+                } else {
+                  this.activeSeriesIndex = this.activeSeriesIndex < series.length - 1 ? this.activeSeriesIndex + 1 : 0;
                   this.scrollSeriesIntoView();
                 }
                 break;
@@ -447,20 +446,19 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
           case 'up': {
             switch (this.activeSection) {
-              case 'category':
-                if (this.activeCategoryIndex > 0) {
-                  this.activeCategoryIndex -= 1;
-                  this.scrollCategoryIntoView();
-                }
-                break;
+              case 'category': {
+                this.activeCategoryIndex = this.activeCategoryIndex > 0 ? this.activeCategoryIndex - 1 : categories.length - 1;
+                this.scrollCategoryIntoView();
+              }
+              break;
               case 'series':
                 if (this.isContinueWatching) {
                   if (this.activeSeriesIndex >= 4) {
                     this.activeSeriesIndex -= 4;
                     this.scrollSeriesIntoView();
                   }
-                } else if (this.activeSeriesIndex > 0) {
-                  this.activeSeriesIndex -= 1;
+                } else {
+                  this.activeSeriesIndex = this.activeSeriesIndex > 0 ? this.activeSeriesIndex - 1 : series.length - 1;
                   this.scrollSeriesIntoView();
                 }
                 break;

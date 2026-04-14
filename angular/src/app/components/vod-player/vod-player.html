@@ -124,7 +124,7 @@
           class="absolute right-0 flex flex-col items-center gap-1 transition-colors"
           [class.text-white]="isButtonActive('fit') || videoFit === 'contain'"
           [class.scale-125]="isButtonActive('fit')"
-          [class.text-white/50]="!isButtonActive('fit') && videoFit === 'cover'"
+          [class.text-white/40]="!isButtonActive('fit')"
         >
           @if (videoFit === 'cover') {
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-7">

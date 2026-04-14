@@ -371,12 +371,15 @@ export class VodComponent implements OnInit, OnDestroy {
             }
             break;
 
-          case 'start':
-            this.showMultiChoiceDialog(
-              this.selectedCategory$.value ?? '',
-              this.activeSection === 'channels' ? channels[this.activeChannelIndex] : null
-            );
-            break;
+          case 'start': {
+            if (this.activeSection === 'category') {
+              this.showMultiChoiceDialog(categories[this.activeCategoryIndex]?.name ?? '', null);
+            } else {
+              const activeChannel = channels[this.activeChannelIndex] ?? null;
+              this.showMultiChoiceDialog(activeChannel?.category ?? this.selectedCategory$.value!, activeChannel);
+            }
+          }
+          break;
 
           case 'select':
             this.showMultiChoiceDialog('global actions', null, true);

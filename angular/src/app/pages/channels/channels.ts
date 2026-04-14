@@ -41,6 +41,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
     isSessionUnlockedAll: false,
   }
 
+  public videoFit: 'cover' | 'contain' = 'contain';
   private _unlockedChannelIds = new Set<number>();
   private _unlockedCategoryNames = new Set<string>();
 
@@ -416,6 +417,13 @@ export class ChannelsComponent implements OnInit, OnDestroy {
           case 'select':
             this.showMultiChoiceDialog('global actions', null, true);
             break;
+
+          case 'secondary': {
+            if (this.isPlayerFullscreen) {
+              this.videoFit = this.videoFit === 'cover' ? 'contain' : 'cover';
+            }
+          }
+          break;
         }
 
         this._cdr.markForCheck();
