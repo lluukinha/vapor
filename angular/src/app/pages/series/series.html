@@ -1,54 +1,100 @@
 <div class="flex h-full">
 
     <!-- Sidebar -->
-    <aside class="w-72 bg-gray-950 border-r border-white/10 flex flex-col overflow-hidden">
-      <div class="text-white font-bold text-2xl px-5 py-4 shrink-0">
+    <aside class="bg-gray-950 border-r border-white/10 flex flex-col overflow-hidden transition-all duration-300"
+      [class.w-72]="activeSection === 'category'"
+      [class.w-14]="activeSection !== 'category'">
+      <div class="text-white font-bold text-2xl px-5 py-4 shrink-0 overflow-hidden transition-all duration-300"
+        [class.opacity-0]="activeSection !== 'category'"
+        [class.h-0]="activeSection !== 'category'"
+        [class.py-0]="activeSection !== 'category'">
         {{ systemName$ | async }}
       </div>
 
-      <nav class="flex-1 overflow-auto px-3 pb-3 space-y-1" [class.opacity-50]="activeSection !== 'category'">
-        @for (cat of filteredCategories$ | async; track cat.name) {
-          <div
-            #categoryItem
-            role="button"
-            class="group relative flex items-center gap-2 rounded-lg px-3 py-2.5 select-none transition-all duration-150 cursor-pointer"
-            [ngClass]="{
-              'bg-white/15 text-white': (selectedCategory$ | async) === cat.name,
-              'text-white/55 hover:bg-white/8 hover:text-white/80': (selectedCategory$ | async) !== cat.name,
-              'bg-white/20 text-white/80': activeCategoryIndex === $index && activeSection === 'category' && (selectedCategory$ | async) !== cat.name
-            }"
-            (click)="selectCategory(cat, $index)"
-            (auxclick)="performCategoryRightClick($index)"
-          >
-            @if ((selectedCategory$ | async) === cat.name) {
-              <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-full bg-white"></span>
-            }
-
-            <span class="flex items-center gap-2 pl-2 w-full">
-              @if (cat.name === CONTINUE_WATCHING) {
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3.5 text-white shrink-0">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 0 1 0 .656l-5.603 3.113a.375.375 0 0 1-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112Z" />
+      <nav class="flex-1 overflow-auto pb-3 space-y-1 transition-all duration-300"
+        [class.px-3]="activeSection === 'category'"
+        [class.px-1]="activeSection !== 'category'">
+        @let selectedCat = selectedCategory$ | async;
+        @for (item of _displayItems; track item.isGroup ? item.groupName : item.data.name) {
+          @if (item.isGroup) {
+            <!-- Group header -->
+            <div
+              #categoryItem
+              role="button"
+              class="flex items-center rounded-lg py-2.5 select-none transition-all duration-150 cursor-pointer overflow-hidden"
+              [class.gap-2]="activeSection === 'category'"
+              [class.px-3]="activeSection === 'category'"
+              [class.justify-center]="activeSection !== 'category'"
+              [ngClass]="{
+                'bg-white/20 text-white/80': activeCategoryIndex === $index && activeSection === 'category',
+                'text-white/55 hover:bg-white/8 hover:text-white/80': activeCategoryIndex !== $index
+              }"
+              (click)="toggleGroup(item.groupName)"
+            >
+              @if (activeSection === 'category') {
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
+                  class="size-3 shrink-0 transition-transform duration-150"
+                  [ngClass]="{ 'rotate-90': item.isExpanded }">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
                 </svg>
+                <span class="flex-1 text-sm font-semibold truncate">{{ item.groupName }}</span>
               }
-              @else if (isCategoryLocked(cat)) {
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3.5 text-white shrink-0">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
-                </svg>
+              <span class="text-xs px-1.5 py-0.5 rounded-full bg-white/8 text-white/40 shrink-0">{{ item.totalCount }}</span>
+            </div>
+          } @else {
+            <!-- Category item -->
+            <div
+              #categoryItem
+              role="button"
+              class="group relative flex items-center rounded-lg py-2.5 select-none transition-all duration-150 cursor-pointer overflow-hidden"
+              [class.gap-2]="activeSection === 'category'"
+              [class.px-3]="activeSection === 'category'"
+              [class.justify-center]="activeSection !== 'category'"
+              [ngClass]="{
+                'bg-white/15 text-white': selectedCat === item.data.name,
+                'text-white/55 hover:bg-white/8 hover:text-white/80': selectedCat !== item.data.name,
+                'bg-white/20 text-white/80': activeCategoryIndex === $index && activeSection === 'category' && selectedCat !== item.data.name
+              }"
+              (click)="selectCategory(item.data, $index)"
+              (auxclick)="performCategoryRightClick($index)"
+            >
+              @if (selectedCat === item.data.name) {
+                <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-full bg-white"></span>
               }
-              @else if (isCategoryUnlocked(cat)) {
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3.5 text-white shrink-0">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 1 1 9 0v3.75M3.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H3.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
-                </svg>
+              @if (activeSection === 'category') {
+                <span class="flex items-center gap-2 pl-2 w-full">
+                  @if (item.data.name === CONTINUE_WATCHING) {
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3.5 text-white shrink-0">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 0 1 0 .656l-5.603 3.113a.375.375 0 0 1-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112Z" />
+                    </svg>
+                  }
+                  @else if (isCategoryLocked(item.data)) {
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3.5 text-white shrink-0">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                    </svg>
+                  }
+                  @else if (isCategoryUnlocked(item.data)) {
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3.5 text-white shrink-0">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 1 1 9 0v3.75M3.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H3.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                    </svg>
+                  }
+                  <span class="flex-1 text-sm font-medium truncate">{{ item.data.name === CONTINUE_WATCHING ? ('common.continueWatching' | transloco) : stripGroupPrefix(item.data.name) }}</span>
+                  <span class="text-xs px-1.5 py-0.5 rounded-full shrink-0"
+                    [ngClass]="{
+                      'bg-white/20 text-white': selectedCat === item.data.name,
+                      'bg-white/8 text-white/40': selectedCat !== item.data.name
+                    }">{{ item.data.quantity }}</span>
+                </span>
+              } @else {
+                <span class="text-xs px-1.5 py-0.5 rounded-full shrink-0"
+                  [ngClass]="{
+                    'bg-white/20 text-white': selectedCat === item.data.name,
+                    'bg-white/8 text-white/40': selectedCat !== item.data.name
+                  }">{{ item.data.quantity }}</span>
               }
-              <span class="flex-1 text-sm font-medium truncate">{{ cat.name === CONTINUE_WATCHING ? ('common.continueWatching' | transloco) : cat.name }}</span>
-              <span class="text-xs px-1.5 py-0.5 rounded-full shrink-0"
-                [ngClass]="{
-                  'bg-white/20 text-white': (selectedCategory$ | async) === cat.name,
-                  'bg-white/8 text-white/40': (selectedCategory$ | async) !== cat.name
-                }">{{ cat.quantity }}</span>
-            </span>
-          </div>
+            </div>
+          }
         }
       </nav>
     </aside>

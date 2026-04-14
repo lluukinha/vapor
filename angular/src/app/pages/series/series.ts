@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
 import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, from, map, Observable, of, ReplaySubject, shareReplay, skip, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { IChannel, ISeriesSeason, ISeriesShow, MediaTypeEnum, SeriesCategory } from '../../models/channel.model';
+import { buildCategoryDisplayItems, CategoryDisplayItem, stripGroupPrefix } from '../../utils/category-group';
 import { CommonModule } from '@angular/common';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { Router } from '@angular/router';
@@ -61,6 +62,9 @@ export class SeriesComponent implements OnInit, OnDestroy {
   public loadingSeriesName: string | null = null;
   public selectedSeriesInfo: { cover: string; backdrop: string } | null = null;
   private _seriesInfoMap: Record<string, { episodesFetched: number; [key: string]: any }> = {};
+  public _displayItems: CategoryDisplayItem<SeriesCategory>[] = [];
+  private _expandedGroups = new Set<string>();
+  public stripGroupPrefix = stripGroupPrefix;
   public selectedSeason: ISeriesSeason | null = null;
   public selectedChannel: IChannel | null = null;
 
@@ -319,7 +323,10 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
     this.filteredCategories$
       .pipe(takeUntil(this._destroy$))
-      .subscribe(cats => this._latestCategories = cats);
+      .subscribe(cats => {
+        this._latestCategories = cats;
+        this._rebuildDisplayItems();
+      });
 
     this.series$
       .pipe(takeUntil(this._destroy$))
@@ -334,7 +341,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
       .subscribe(async ([button]) => {
         if (!this._canInput$.value || button === null) return;
 
-        const categories = this._latestCategories;
         const series = this._latestSeries;
 
         switch (button) {
@@ -415,7 +421,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
           case 'down': {
             switch (this.activeSection) {
               case 'category': {
-                this.activeCategoryIndex = this.activeCategoryIndex < categories.length - 1 ? this.activeCategoryIndex + 1 : 0;
+                this.activeCategoryIndex = this.activeCategoryIndex < this._displayItems.length - 1 ? this.activeCategoryIndex + 1 : 0;
                 this.scrollCategoryIntoView();
               }
                 break;
@@ -461,7 +467,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
           case 'up': {
             switch (this.activeSection) {
               case 'category': {
-                this.activeCategoryIndex = this.activeCategoryIndex > 0 ? this.activeCategoryIndex - 1 : categories.length - 1;
+                this.activeCategoryIndex = this.activeCategoryIndex > 0 ? this.activeCategoryIndex - 1 : this._displayItems.length - 1;
                 this.scrollCategoryIntoView();
               }
               break;
@@ -499,9 +505,12 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
           case 'confirm': {
             switch (this.activeSection) {
-              case 'category':
-                this.selectCategory(categories[this.activeCategoryIndex]);
+              case 'category': {
+                const item = this._displayItems[this.activeCategoryIndex];
+                if (item?.isGroup) this.toggleGroup(item.groupName);
+                else if (item) this.selectCategory(item.data);
                 break;
+              }
               case 'series':
                 if (this.isContinueWatching) {
                   this.playResumeSeries(series[this.activeSeriesIndex]);
@@ -584,9 +593,22 @@ export class SeriesComponent implements OnInit, OnDestroy {
   }
 
   async performCategoryRightClick(categoryIndex: number) {
+    const item = this._displayItems[categoryIndex];
+    if (!item || item.isGroup) return;
     this.activeSection = 'category';
     this.activeCategoryIndex = categoryIndex;
-    return this.showMultiChoiceDialog(this._latestCategories[categoryIndex]?.name ?? '', null, false);
+    return this.showMultiChoiceDialog(item.data.name, null, false);
+  }
+
+  toggleGroup(groupName: string) {
+    if (this._expandedGroups.has(groupName)) this._expandedGroups.delete(groupName);
+    else this._expandedGroups.add(groupName);
+    this._rebuildDisplayItems();
+  }
+
+  private _rebuildDisplayItems() {
+    this._displayItems = buildCategoryDisplayItems(this._latestCategories, this._expandedGroups);
+    this._cdr.markForCheck();
   }
 
   async showMultiChoiceDialog(categoryName: string, channel: IChannel | null = null, isGlobalOptions: boolean = false) {

@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
 import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, from, map, Observable, of, ReplaySubject, shareReplay, skip, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { ChannelCategory, IChannel, MediaTypeEnum } from '../../models/channel.model';
+import { buildCategoryDisplayItems, CategoryDisplayItem, stripGroupPrefix } from '../../utils/category-group';
 import { CommonModule } from '@angular/common';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { Router } from '@angular/router';
@@ -36,6 +37,9 @@ export class VodComponent implements OnInit, OnDestroy {
   private _unlockedCategoryNames = new Set<string>();
   private _latestCategories: ChannelCategory[] = [];
   private _latestChannels: IChannel[] = [];
+  public _displayItems: CategoryDisplayItem<ChannelCategory>[] = [];
+  private _expandedGroups = new Set<string>();
+  public stripGroupPrefix = stripGroupPrefix;
 
   public Math = Math;
   public systemConfig = {
@@ -285,7 +289,10 @@ export class VodComponent implements OnInit, OnDestroy {
 
     this.filteredCategories$
       .pipe(takeUntil(this._destroy$))
-      .subscribe(cats => this._latestCategories = cats);
+      .subscribe(cats => {
+        this._latestCategories = cats;
+        this._rebuildDisplayItems();
+      });
 
     this.visibleChannels$
       .pipe(takeUntil(this._destroy$))
@@ -300,7 +307,6 @@ export class VodComponent implements OnInit, OnDestroy {
       .subscribe(([button]) => {
         if (!this._canInput$.value || button === null) return;
 
-        const categories = this._latestCategories;
         const channels = this._latestChannels;
 
         switch (button) {
@@ -334,7 +340,7 @@ export class VodComponent implements OnInit, OnDestroy {
 
           case 'down':
             if (this.activeSection === 'category') {
-              this.activeCategoryIndex = this.activeCategoryIndex < categories.length - 1
+              this.activeCategoryIndex = this.activeCategoryIndex < this._displayItems.length - 1
                 ? this.activeCategoryIndex + 1 : 0;
               this.scrollCategoryIntoView();
             } else if (this.activeSection === 'channels') {
@@ -348,7 +354,7 @@ export class VodComponent implements OnInit, OnDestroy {
           case 'up':
             if (this.activeSection === 'category') {
               this.activeCategoryIndex = this.activeCategoryIndex > 0
-                ? this.activeCategoryIndex - 1 : categories.length - 1;
+                ? this.activeCategoryIndex - 1 : this._displayItems.length - 1;
               this.scrollCategoryIntoView();
             } else if (this.activeSection === 'channels') {
               if (this.activeChannelIndex >= 5) {
@@ -360,7 +366,9 @@ export class VodComponent implements OnInit, OnDestroy {
 
           case 'confirm':
             if (this.activeSection === 'category') {
-              this.selectCategory(categories[this.activeCategoryIndex]);
+              const item = this._displayItems[this.activeCategoryIndex];
+              if (item?.isGroup) this.toggleGroup(item.groupName);
+              else if (item) this.selectCategory(item.data);
             } else if (this.activeSection === 'channels') {
               this._confirmAndPlay(channels[this.activeChannelIndex]);
             }
@@ -376,7 +384,8 @@ export class VodComponent implements OnInit, OnDestroy {
 
           case 'start': {
             if (this.activeSection === 'category') {
-              this.showMultiChoiceDialog(categories[this.activeCategoryIndex]?.name ?? '', null);
+              const startItem = this._displayItems[this.activeCategoryIndex];
+              if (!startItem?.isGroup) this.showMultiChoiceDialog(startItem?.data.name ?? '', null);
             } else {
               const activeChannel = channels[this.activeChannelIndex] ?? null;
               this.showMultiChoiceDialog(activeChannel?.category ?? this.selectedCategory$.value!, activeChannel);
@@ -398,9 +407,23 @@ export class VodComponent implements OnInit, OnDestroy {
   }
 
   async performCategoryRightClick(categoryIndex: number) {
+    const item = this._displayItems[categoryIndex];
+    if (!item || item.isGroup) return;
     this.activeSection = 'category';
     this.activeCategoryIndex = categoryIndex;
-    return this.showMultiChoiceDialog(this._latestCategories[categoryIndex]?.name ?? '', null, false);
+    return this.showMultiChoiceDialog(item.data.name, null, false);
+  }
+
+  toggleGroup(groupName: string) {
+    if (this._expandedGroups.has(groupName)) this._expandedGroups.delete(groupName);
+    else this._expandedGroups.add(groupName);
+    this._rebuildDisplayItems();
+    this._cdr.markForCheck();
+  }
+
+  private _rebuildDisplayItems() {
+    this._displayItems = buildCategoryDisplayItems(this._latestCategories, this._expandedGroups);
+    this._cdr.markForCheck();
   }
 
   async showMultiChoiceDialog(categoryName: string, channel: IChannel | null = null, isGlobalOptions: boolean = false) {
