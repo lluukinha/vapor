@@ -4,3 +4,6 @@ dist-electron
 angular/dist
 renderer
 .DS_Store
+resources/ffmpeg-win/
+resources/ffmpeg-linux/
+resources/ffmpeg-mac/
