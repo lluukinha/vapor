@@ -10,14 +10,14 @@ import { TranslocoModule, TranslocoService } from "@jsverse/transloco";
 
 enum LoginTypeEnum { URL, USERNAME, FILE }
 
-type FieldId = 'name' | 'url' | 'host' | 'username' | 'password' | 'import';
+type FieldId = 'name' | 'url' | 'host' | 'username' | 'password' | 'cancel' | 'import';
 
 const TABS = [LoginTypeEnum.USERNAME, LoginTypeEnum.URL, LoginTypeEnum.FILE] as const;
 
 const FIELDS_BY_TAB: Record<LoginTypeEnum, FieldId[]> = {
-  [LoginTypeEnum.USERNAME]: ['name', 'host', 'username', 'password', 'import'],
-  [LoginTypeEnum.URL]:      ['name', 'url', 'import'],
-  [LoginTypeEnum.FILE]:     ['name', 'import'],
+  [LoginTypeEnum.USERNAME]: ['name', 'host', 'username', 'password', 'cancel', 'import'],
+  [LoginTypeEnum.URL]:      ['name', 'url', 'cancel', 'import'],
+  [LoginTypeEnum.FILE]:     ['name', 'cancel', 'import'],
 };
 
 @Component({
@@ -93,20 +93,36 @@ export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
             }
             break;
           case 'left': {
-            const idx = TABS.indexOf(this.loginType);
-            if (idx > 0) {
-              this.loginType = TABS[idx - 1];
-              this.activeFieldIndex = 0;
-              this._cdr.markForCheck();
+            const field = FIELDS_BY_TAB[this.loginType][this.activeFieldIndex];
+            if (field === 'cancel' || field === 'import') {
+              if (field === 'import') {
+                this.activeFieldIndex = FIELDS_BY_TAB[this.loginType].indexOf('cancel');
+                this._cdr.markForCheck();
+              }
+            } else {
+              const idx = TABS.indexOf(this.loginType);
+              if (idx > 0) {
+                this.loginType = TABS[idx - 1];
+                this.activeFieldIndex = 0;
+                this._cdr.markForCheck();
+              }
             }
             break;
           }
           case 'right': {
-            const idx = TABS.indexOf(this.loginType);
-            if (idx < TABS.length - 1) {
-              this.loginType = TABS[idx + 1];
-              this.activeFieldIndex = 0;
-              this._cdr.markForCheck();
+            const field = FIELDS_BY_TAB[this.loginType][this.activeFieldIndex];
+            if (field === 'cancel' || field === 'import') {
+              if (field === 'cancel') {
+                this.activeFieldIndex = FIELDS_BY_TAB[this.loginType].indexOf('import');
+                this._cdr.markForCheck();
+              }
+            } else {
+              const idx = TABS.indexOf(this.loginType);
+              if (idx < TABS.length - 1) {
+                this.loginType = TABS[idx + 1];
+                this.activeFieldIndex = 0;
+                this._cdr.markForCheck();
+              }
             }
             break;
           }
@@ -135,6 +151,8 @@ export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
     const field = FIELDS_BY_TAB[this.loginType][this.activeFieldIndex];
     if (field === 'import') {
       this.import();
+    } else if (field === 'cancel') {
+      this.closeDialog();
     } else {
       this._editField(field);
     }
