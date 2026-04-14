@@ -18,11 +18,11 @@
     <div class="w-1/4 p-3 cursor-pointer" (click)="openOptions(playlist)">
       <div
         class="rounded-xl p-5 flex flex-col justify-between h-48 transition-all duration-200 border"
-        [class.border-blue-400]="activeIndex === $index"
+        [class.border-white]="activeIndex === $index"
         [class.shadow-lg]="activeIndex === $index"
-        [class.border-white/10]="activeIndex !== $index"
-        [class.bg-indigo-950]="playlist.id === data.defaultId"
-        [class.bg-slate-800]="playlist.id !== data.defaultId"
+        [class.border-gray-600]="activeIndex !== $index"
+        [class.bg-gray-700]="playlist.id === data.defaultId"
+        [class.bg-gray-800]="playlist.id !== data.defaultId"
       >
         <div class="flex items-start justify-between gap-2">
           <span class="text-lg font-semibold uppercase leading-tight line-clamp-2">{{ playlist.name }}</span>
@@ -35,19 +35,19 @@
 
         <div class="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
           <div class="flex flex-col">
-            <span class="text-gray-500 uppercase tracking-wide text-[10px]">Live</span>
+            <span class="text-gray-400 uppercase tracking-wide text-[10px]">{{ 'playlists.labelLive' | transloco }}</span>
             <span class="text-white font-medium">{{ playlist.liveCount | number }}</span>
           </div>
           <div class="flex flex-col">
-            <span class="text-gray-500 uppercase tracking-wide text-[10px]">Movies</span>
+            <span class="text-gray-400 uppercase tracking-wide text-[10px]">{{ 'playlists.labelMovies' | transloco }}</span>
             <span class="text-white font-medium">{{ playlist.vodCount | number }}</span>
           </div>
           <div class="flex flex-col">
-            <span class="text-gray-500 uppercase tracking-wide text-[10px]">Series</span>
+            <span class="text-gray-400 uppercase tracking-wide text-[10px]">{{ 'playlists.labelSeries' | transloco }}</span>
             <span class="text-white font-medium">{{ playlist.seriesCount | number }}</span>
           </div>
           <div class="flex flex-col">
-            <span class="text-gray-500 uppercase tracking-wide text-[10px]">Radio</span>
+            <span class="text-gray-400 uppercase tracking-wide text-[10px]">{{ 'playlists.labelRadio' | transloco }}</span>
             <span class="text-white font-medium">{{ playlist.radioCount | number }}</span>
           </div>
         </div>
@@ -57,9 +57,9 @@
     <div class="w-1/4 p-3 cursor-pointer" (click)="importPlaylist()">
       <div
         class="rounded-xl border border-dashed p-5 flex flex-col justify-center items-center h-48 transition-all duration-200 gap-2"
-        [class.border-blue-400]="activeIndex === data.playlists.length"
-        [class.text-blue-400]="activeIndex === data.playlists.length"
-        [class.border-white/20]="activeIndex !== data.playlists.length"
+        [class.border-white]="activeIndex === data.playlists.length"
+        [class.text-white]="activeIndex === data.playlists.length"
+        [class.border-gray-600]="activeIndex !== data.playlists.length"
         [class.text-gray-500]="activeIndex !== data.playlists.length"
       >
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-8">
