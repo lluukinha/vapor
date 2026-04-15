@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
 import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, from, map, Observable, of, ReplaySubject, shareReplay, skip, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { ChannelCategory, IChannel, MediaTypeEnum } from '../../models/channel.model';
 import { buildCategoryDisplayItems, CategoryDisplayItem, stripGroupPrefix } from '../../utils/category-group';
@@ -16,6 +16,7 @@ import { DialogService } from '../../services/dialog.service';
   imports: [CommonModule, VodPlayerComponent, TranslocoModule],
   templateUrl: './vod.html',
   styleUrl: './vod.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VodComponent implements OnInit, OnDestroy {
   @ViewChildren('categoryItem') categoryItems!: QueryList<ElementRef<HTMLElement>>;
@@ -37,7 +38,7 @@ export class VodComponent implements OnInit, OnDestroy {
   private _unlockedCategoryNames = new Set<string>();
   private _latestCategories: ChannelCategory[] = [];
   private _latestChannels: IChannel[] = [];
-  public _displayItems: CategoryDisplayItem<ChannelCategory>[] = [];
+  public displayItems: CategoryDisplayItem<ChannelCategory>[] = [];
   private _expandedGroups = new Set<string>();
   public stripGroupPrefix = stripGroupPrefix;
 
@@ -133,9 +134,13 @@ export class VodComponent implements OnInit, OnDestroy {
     return !!channel.isBlocked && (this.systemConfig.isSessionUnlockedAll || this._unlockedChannelIds.has(channel.id));
   }
 
+  private get _t() {
+    return (k: string) => this._transloco.translate(k) as string;
+  }
+
   // Session-only toggles — no DB changes
   private get _pageSelectOptions() {
-    const t = (k: string) => this._transloco.translate(k) as string;
+    const t = this._t;
     return [
       {
         name: t('options.showAllInvisibleChannels'),
@@ -173,7 +178,7 @@ export class VodComponent implements OnInit, OnDestroy {
 
   // Category-level DB operations
   private get _categoryStartOptions() {
-    const t = (k: string) => this._transloco.translate(k) as string;
+    const t = this._t;
     return [
       {
         name: t('options.lockAll'),
@@ -218,7 +223,7 @@ export class VodComponent implements OnInit, OnDestroy {
 
   // Per-channel DB operations
   private get _channelStartOptions() {
-    const t = (k: string) => this._transloco.translate(k) as string;
+    const t = this._t;
     return [
       {
         name: t('options.lock'),
@@ -292,6 +297,7 @@ export class VodComponent implements OnInit, OnDestroy {
       .subscribe(cats => {
         this._latestCategories = cats;
         this._rebuildDisplayItems();
+        this._cdr.markForCheck();
       });
 
     this.visibleChannels$
@@ -308,98 +314,107 @@ export class VodComponent implements OnInit, OnDestroy {
         if (!this._canInput$.value || button === null) return;
 
         const channels = this._latestChannels;
+        let changed = false;
 
         switch (button) {
-          case 'tertiary':
-            this._openSearch();
-            break;
-
-          case 'left':
-            if (this.activeSection === 'channels') {
-              if (this.activeChannelIndex % 5 === 0) {
-                this.activeSection = 'category';
-              } else {
-                this.activeChannelIndex--;
-                this.scrollChannelIntoView();
-              }
-            }
-            break;
-
-          case 'right':
-            if (this.activeSection === 'category' && !!this.selectedCategory$.value) {
-              this.activeSection = 'channels';
-            } else if (this.activeSection === 'channels') {
-              const notLastInRow = (this.activeChannelIndex + 1) % 5 !== 0;
-              const notLast = this.activeChannelIndex < channels.length - 1;
-              if (notLastInRow && notLast) {
-                this.activeChannelIndex++;
-                this.scrollChannelIntoView();
-              }
-            }
-            break;
-
-          case 'down':
-            if (this.activeSection === 'category') {
-              this.activeCategoryIndex = this.activeCategoryIndex < this._displayItems.length - 1
-                ? this.activeCategoryIndex + 1 : 0;
-              this.scrollCategoryIntoView();
-            } else if (this.activeSection === 'channels') {
-              if (this.activeChannelIndex + 5 < channels.length) {
-                this.activeChannelIndex += 5;
-                this.scrollChannelIntoView();
-              }
-            }
-            break;
-
-          case 'up':
-            if (this.activeSection === 'category') {
-              this.activeCategoryIndex = this.activeCategoryIndex > 0
-                ? this.activeCategoryIndex - 1 : this._displayItems.length - 1;
-              this.scrollCategoryIntoView();
-            } else if (this.activeSection === 'channels') {
-              if (this.activeChannelIndex >= 5) {
-                this.activeChannelIndex -= 5;
-                this.scrollChannelIntoView();
-              }
-            }
-            break;
-
-          case 'confirm':
-            if (this.activeSection === 'category') {
-              const item = this._displayItems[this.activeCategoryIndex];
-              if (item?.isGroup) this.toggleGroup(item.groupName);
-              else if (item) this.selectCategory(item.data);
-            } else if (this.activeSection === 'channels') {
-              this._confirmAndPlay(channels[this.activeChannelIndex]);
-            }
-            break;
-
-          case 'cancel':
-            if (this.activeSection === 'channels') {
-              this.activeSection = 'category';
-            } else {
-              this.goHome();
-            }
-            break;
-
-          case 'start': {
-            if (this.activeSection === 'category') {
-              const startItem = this._displayItems[this.activeCategoryIndex];
-              if (!startItem?.isGroup) this.showMultiChoiceDialog(startItem?.data.name ?? '', null);
-            } else {
-              const activeChannel = channels[this.activeChannelIndex] ?? null;
-              this.showMultiChoiceDialog(activeChannel?.category ?? this.selectedCategory$.value!, activeChannel);
-            }
-          }
-          break;
-
-          case 'select':
-            this.showMultiChoiceDialog('global actions', null, true);
-            break;
+          case 'tertiary': this._openSearch(); changed = true;                      break;
+          case 'left':     changed = this._handleGamepadLeft(channels);             break;
+          case 'right':    changed = this._handleGamepadRight(channels);            break;
+          case 'down':     changed = this._handleGamepadDown(channels);             break;
+          case 'up':       changed = this._handleGamepadUp(channels);               break;
+          case 'confirm':  changed = this._handleGamepadConfirm(channels);          break;
+          case 'cancel':   changed = this._handleGamepadCancel();                   break;
+          case 'start':    changed = this._handleGamepadStart(channels);            break;
+          case 'select':   this.showMultiChoiceDialog('global actions', null, true); changed = true; break;
         }
 
-        this._cdr.markForCheck();
+        if (changed) this._cdr.markForCheck();
       });
+  }
+
+  private _handleGamepadLeft(channels: IChannel[]): boolean {
+    if (this.activeSection !== 'channels') return false;
+    if (this.activeChannelIndex % 5 === 0) {
+      this.activeSection = 'category';
+    } else {
+      this.activeChannelIndex--;
+      this.scrollChannelIntoView();
+    }
+    return true;
+  }
+
+  private _handleGamepadRight(channels: IChannel[]): boolean {
+    if (this.activeSection === 'category' && !!this.selectedCategory$.value) {
+      this.activeSection = 'channels';
+      return true;
+    }
+    if (this.activeSection === 'channels') {
+      const notLastInRow = (this.activeChannelIndex + 1) % 5 !== 0;
+      const notLast = this.activeChannelIndex < channels.length - 1;
+      if (notLastInRow && notLast) {
+        this.activeChannelIndex++;
+        this.scrollChannelIntoView();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private _handleGamepadDown(channels: IChannel[]): boolean {
+    if (this.activeSection === 'category') {
+      this._updateCategoryIndex(true);
+      return true;
+    }
+    if (this.activeSection === 'channels' && this.activeChannelIndex + 5 < channels.length) {
+      this.activeChannelIndex += 5;
+      this.scrollChannelIntoView();
+      return true;
+    }
+    return false;
+  }
+
+  private _handleGamepadUp(channels: IChannel[]): boolean {
+    if (this.activeSection === 'category') {
+      this._updateCategoryIndex(false);
+      return true;
+    }
+    if (this.activeSection === 'channels' && this.activeChannelIndex >= 5) {
+      this.activeChannelIndex -= 5;
+      this.scrollChannelIntoView();
+      return true;
+    }
+    return false;
+  }
+
+  private _handleGamepadConfirm(channels: IChannel[]): boolean {
+    if (this.activeSection === 'category') {
+      const item = this.displayItems[this.activeCategoryIndex];
+      if (item?.isGroup) this.toggleGroup(item.groupName);
+      else if (item) this.selectCategory(item.data);
+    } else if (this.activeSection === 'channels') {
+      this._confirmAndPlay(channels[this.activeChannelIndex]);
+    }
+    return true;
+  }
+
+  private _handleGamepadCancel(): boolean {
+    if (this.activeSection === 'channels') {
+      this.activeSection = 'category';
+    } else {
+      this.goHome();
+    }
+    return true;
+  }
+
+  private _handleGamepadStart(channels: IChannel[]): boolean {
+    if (this.activeSection === 'category') {
+      const item = this.displayItems[this.activeCategoryIndex];
+      if (!item?.isGroup) this.showMultiChoiceDialog(item?.data.name ?? '', null);
+    } else {
+      const activeChannel = channels[this.activeChannelIndex] ?? null;
+      this.showMultiChoiceDialog(activeChannel?.category ?? this.selectedCategory$.value!, activeChannel);
+    }
+    return true;
   }
 
   performChannelRightClick(channel: IChannel) {
@@ -407,7 +422,7 @@ export class VodComponent implements OnInit, OnDestroy {
   }
 
   async performCategoryRightClick(categoryIndex: number) {
-    const item = this._displayItems[categoryIndex];
+    const item = this.displayItems[categoryIndex];
     if (!item || item.isGroup) return;
     this.activeSection = 'category';
     this.activeCategoryIndex = categoryIndex;
@@ -422,8 +437,7 @@ export class VodComponent implements OnInit, OnDestroy {
   }
 
   private _rebuildDisplayItems() {
-    this._displayItems = buildCategoryDisplayItems(this._latestCategories, this._expandedGroups);
-    this._cdr.markForCheck();
+    this.displayItems = buildCategoryDisplayItems(this._latestCategories, this._expandedGroups);
   }
 
   async showMultiChoiceDialog(categoryName: string, channel: IChannel | null = null, isGlobalOptions: boolean = false) {
@@ -444,14 +458,8 @@ export class VodComponent implements OnInit, OnDestroy {
 
   async updateFilter(newFilter: string | Event) {
     if (!(typeof newFilter === 'string')) return;
-
     this._filter$.next(newFilter);
     this.resetIndexes();
-    const categories = await firstValueFrom(this.filteredCategories$.pipe(skip(1)));
-    const target = newFilter.trim()
-      ? categories.find(c => c.name !== this.CONTINUE_WATCHING) ?? categories[0]
-      : categories[0];
-    if (target) this.selectCategory(target);
   }
 
   async selectCategory(category: ChannelCategory, index?: number) {
@@ -542,6 +550,17 @@ export class VodComponent implements OnInit, OnDestroy {
     this.scrollCategoryIntoView();
   }
 
+  private _updateCategoryIndex(isDown: boolean) {
+    if (isDown) {
+      this.activeCategoryIndex = this.activeCategoryIndex < this.displayItems.length - 1
+        ? this.activeCategoryIndex + 1 : 0;
+    } else {
+      this.activeCategoryIndex = this.activeCategoryIndex > 0
+        ? this.activeCategoryIndex - 1 : this.displayItems.length - 1;
+    }
+    this.scrollCategoryIntoView();
+  }
+
   private scrollCategoryIntoView() {
     const el = this.categoryItems?.get(this.activeCategoryIndex);
     el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -550,17 +569,6 @@ export class VodComponent implements OnInit, OnDestroy {
   private scrollChannelIntoView() {
     const el = this.channelItems?.get(this.activeChannelIndex);
     el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }
-
-  private _updateChannelIndex(isPositive: boolean, channels: IChannel[]) {
-    if (!isPositive) {
-      this.activeChannelIndex = this.activeChannelIndex > 0
-        ? this.activeChannelIndex - 1 : channels.length - 1;
-    } else {
-      this.activeChannelIndex = this.activeChannelIndex < channels.length - 1
-        ? this.activeChannelIndex + 1 : 0;
-    }
-    this.scrollChannelIntoView();
   }
 
   ngOnDestroy(): void {

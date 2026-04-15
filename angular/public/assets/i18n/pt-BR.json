@@ -58,7 +58,10 @@
   },
   "series": {
     "season": "Temporada {{ n }}",
-    "episodes": "{{ count }} episódios"
+    "episodes": "{{ count }} episódios",
+    "fetchError": "Não foi possível carregar os episódios de {{ name }}",
+    "director": "Diretor",
+    "cast": "Elenco"
   },
   "channels": {
     "live": "AO VIVO",

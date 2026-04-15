@@ -36,7 +36,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   private _latestCategories: ChannelCategory[] = [];
   private _latestChannels: IChannel[] = [];
-  public _displayItems: CategoryDisplayItem<ChannelCategory>[] = [];
+  public displayItems: CategoryDisplayItem<ChannelCategory>[] = [];
   private _expandedGroups = new Set<string>();
   public stripGroupPrefix = stripGroupPrefix;
 
@@ -111,9 +111,13 @@ export class ChannelsComponent implements OnInit, OnDestroy {
       shareReplay(1)
     );
 
+  private get _t() {
+    return (k: string) => this._transloco.translate(k) as string;
+  }
+
   // Session-only toggles — no DB changes
   private get _pageSelectOptions() {
-    const t = (k: string) => this._transloco.translate(k) as string;
+    const t = this._t;
     return [
       {
         name: t('options.showAllInvisibleChannels'),
@@ -143,7 +147,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   // Category-level DB operations
   private _categoryStartOptions(categoryName: string) {
-    const t = (k: string) => this._transloco.translate(k) as string;
+    const t = this._t;
     return [
       {
         name: t('options.lockAll'),
@@ -184,7 +188,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   // Per-channel DB operations
   private _channelStartOptions(channel: IChannel | null) {
-    const t = (k: string) => this._transloco.translate(k) as string;
+    const t = this._t;
     return [
       {
         name: channel?.isFavourite ? t('options.removeFromFavourites') : t('options.addToFavourites'),
@@ -257,7 +261,8 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   readonly EPG_WINDOW_MS = 2 * 60 * 60 * 1000;
   readonly EPG_PAST_MS   = 30 * 60 * 1000;
 
-  // EPG_PAST_MS/EPG_WINDOW_MS = 0.25 of EPG col (2/3 of row) + 1/3 = exactly 50% — constant
+  // The channel name column takes 1/3 of the row; the EPG timeline takes 2/3.
+  // Within the timeline, "now" is EPG_PAST_MS into the EPG_WINDOW_MS window.
   readonly nowLineLeft = (1 / 3 + (this.EPG_PAST_MS / this.EPG_WINDOW_MS) * (2 / 3)) * 100;
 
   private readonly _timeFmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -340,6 +345,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
       .subscribe(cats => {
         this._latestCategories = cats;
         this._rebuildDisplayItems();
+        this._cdr.markForCheck();
       });
 
     this.visibleChannels$
@@ -352,91 +358,101 @@ export class ChannelsComponent implements OnInit, OnDestroy {
         if (!this._canInput$.value || button === null) return;
 
         const channels = this._latestChannels;
+        let changed = false;
 
         switch (button) {
-          case 'left':
-            if (!this.isPlayerFullscreen && this.activeSection === 'channels') {
-              this.activeSection = 'category';
-            }
-            break;
-
-          case 'right':
-            if (!this.isPlayerFullscreen && this.activeSection === 'category' && !!this.selectedCategory$.value) {
-              this.activeSection = 'channels';
-            }
-            break;
-
-          case 'down':
-            if (this.isPlayerFullscreen) {
-              this._updateChannelIndex(true, channels);
-              this.selectChannel(channels[this.activeChannelIndex]);
-            } else if (this.activeSection === 'category') {
-              this.activeCategoryIndex = this.activeCategoryIndex < this._displayItems.length - 1
-                ? this.activeCategoryIndex + 1 : 0;
-              this.scrollCategoryIntoView();
-            } else if (this.activeSection === 'channels') {
-              this._updateChannelIndex(true, channels);
-            }
-            break;
-
-          case 'up':
-            if (this.isPlayerFullscreen) {
-              this._updateChannelIndex(false, channels);
-              this.selectChannel(channels[this.activeChannelIndex]);
-            } else if (this.activeSection === 'category') {
-              this.activeCategoryIndex = this.activeCategoryIndex > 0
-                ? this.activeCategoryIndex - 1 : this._displayItems.length - 1;
-              this.scrollCategoryIntoView();
-            } else if (this.activeSection === 'channels') {
-              this._updateChannelIndex(false, channels);
-            }
-            break;
-
-          case 'confirm':
-            if (this.isPlayerFullscreen) break;
-            if (this.activeSection === 'category') {
-              const item = this._displayItems[this.activeCategoryIndex];
-              if (item?.isGroup) this.toggleGroup(item.groupName);
-              else if (item) this.selectCategory(item.data);
-            } else if (this.activeSection === 'channels') {
-              this.selectChannel(channels[this.activeChannelIndex]);
-            }
-            break;
-
-          case 'cancel':
-            if (this.isPlayerFullscreen) {
-              this.isPlayerFullscreen = false;
-            } else if (this.activeSection === 'channels') {
-              this.activeSection = 'category';
-            } else {
-              this.goHome();
-            }
-            break;
-
-          case 'start':
-            if (this.activeSection === 'category') {
-              const startItem = this._displayItems[this.activeCategoryIndex];
-              if (!startItem?.isGroup) this.showMultiChoiceDialog(startItem?.data.name ?? '', null);
-            } else {
-              const activeChannel = channels[this.activeChannelIndex] ?? null;
-              this.showMultiChoiceDialog(activeChannel?.category ?? this.selectedCategory$.value!, activeChannel);
-            }
-            break;
-
-          case 'select':
-            this.showMultiChoiceDialog('global actions', null, true);
-            break;
-
-          case 'secondary': {
+          case 'left':    changed = this._handleGamepadLeft();              break;
+          case 'right':   changed = this._handleGamepadRight();             break;
+          case 'down':    changed = this._handleGamepadDown(channels);      break;
+          case 'up':      changed = this._handleGamepadUp(channels);        break;
+          case 'confirm': changed = this._handleGamepadConfirm(channels);   break;
+          case 'cancel':  changed = this._handleGamepadCancel();            break;
+          case 'start':   changed = this._handleGamepadStart(channels);     break;
+          case 'select':  this.showMultiChoiceDialog('global actions', null, true); changed = true; break;
+          case 'secondary':
             if (this.isPlayerFullscreen) {
               this.videoFit = this.videoFit === 'cover' ? 'contain' : 'cover';
+              changed = true;
             }
-          }
-          break;
+            break;
         }
 
-        this._cdr.markForCheck();
+        if (changed) this._cdr.markForCheck();
       });
+  }
+
+  private _handleGamepadLeft(): boolean {
+    if (!this.isPlayerFullscreen && this.activeSection === 'channels') {
+      this.activeSection = 'category';
+      return true;
+    }
+    return false;
+  }
+
+  private _handleGamepadRight(): boolean {
+    if (!this.isPlayerFullscreen && this.activeSection === 'category' && !!this.selectedCategory$.value) {
+      this.activeSection = 'channels';
+      return true;
+    }
+    return false;
+  }
+
+  private _handleGamepadDown(channels: IChannel[]): boolean {
+    if (this.isPlayerFullscreen) {
+      this._updateChannelIndex(true, channels);
+      this.selectChannel(channels[this.activeChannelIndex]);
+    } else if (this.activeSection === 'category') {
+      this._updateCategoryIndex(true);
+    } else if (this.activeSection === 'channels') {
+      this._updateChannelIndex(true, channels);
+    }
+    return true;
+  }
+
+  private _handleGamepadUp(channels: IChannel[]): boolean {
+    if (this.isPlayerFullscreen) {
+      this._updateChannelIndex(false, channels);
+      this.selectChannel(channels[this.activeChannelIndex]);
+    } else if (this.activeSection === 'category') {
+      this._updateCategoryIndex(false);
+    } else if (this.activeSection === 'channels') {
+      this._updateChannelIndex(false, channels);
+    }
+    return true;
+  }
+
+  private _handleGamepadConfirm(channels: IChannel[]): boolean {
+    if (this.isPlayerFullscreen) return false;
+    if (this.activeSection === 'category') {
+      const item = this.displayItems[this.activeCategoryIndex];
+      if (item?.isGroup) this.toggleGroup(item.groupName);
+      else if (item) this.selectCategory(item.data);
+    } else if (this.activeSection === 'channels') {
+      this.selectChannel(channels[this.activeChannelIndex]);
+    }
+    return true;
+  }
+
+  private _handleGamepadCancel(): boolean {
+    if (this.isPlayerFullscreen) {
+      this.isPlayerFullscreen = false;
+    } else if (this.activeSection === 'channels') {
+      this.activeSection = 'category';
+    } else {
+      this.goHome();
+    }
+    return true;
+  }
+
+  private _handleGamepadStart(channels: IChannel[]): boolean {
+    if (this.activeSection === 'category') {
+      const item = this.displayItems[this.activeCategoryIndex];
+      if (!item?.isGroup) this.showMultiChoiceDialog(item?.data.name ?? '', null);
+    } else {
+      const activeChannel = channels[this.activeChannelIndex] ?? null;
+      this.showMultiChoiceDialog(activeChannel?.category ?? this.selectedCategory$.value!, activeChannel);
+    }
+    return true;
   }
 
   performChannelRightClick(channel: IChannel) {
@@ -444,7 +460,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   }
 
   async performCategoryRightClick(categoryIndex: number) {
-    const item = this._displayItems[categoryIndex];
+    const item = this.displayItems[categoryIndex];
     if (!item || item.isGroup) return;
     this.activeSection = 'category';
     this.activeCategoryIndex = categoryIndex;
@@ -459,8 +475,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   }
 
   private _rebuildDisplayItems() {
-    this._displayItems = buildCategoryDisplayItems(this._latestCategories, this._expandedGroups);
-    this._cdr.markForCheck();
+    this.displayItems = buildCategoryDisplayItems(this._latestCategories, this._expandedGroups);
   }
 
   async showMultiChoiceDialog(categoryName: string, channel: IChannel | null = null, isGlobalOptions: boolean = false) {
@@ -522,6 +537,17 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   private scrollChannelIntoView() {
     const el = this.channelItems?.get(this.activeChannelIndex);
     el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  private _updateCategoryIndex(isDown: boolean) {
+    if (isDown) {
+      this.activeCategoryIndex = this.activeCategoryIndex < this.displayItems.length - 1
+        ? this.activeCategoryIndex + 1 : 0;
+    } else {
+      this.activeCategoryIndex = this.activeCategoryIndex > 0
+        ? this.activeCategoryIndex - 1 : this.displayItems.length - 1;
+    }
+    this.scrollCategoryIntoView();
   }
 
   private _updateChannelIndex(isPositive: boolean, channels: IChannel[]) {

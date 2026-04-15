@@ -58,7 +58,10 @@
   },
   "series": {
     "season": "Season {{ n }}",
-    "episodes": "{{ count }} episodes"
+    "episodes": "{{ count }} episodes",
+    "fetchError": "Could not load episodes for {{ name }}",
+    "director": "Director",
+    "cast": "Cast"
   },
   "channels": {
     "live": "LIVE",
