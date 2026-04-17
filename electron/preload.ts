@@ -53,4 +53,5 @@ contextBridge.exposeInMainWorld('electronAPI', {
   updatePlaylist: (playlistId: number, playlistInfo: any) => ipcRenderer.invoke('update-playlist', playlistId, playlistInfo),
   refreshPlaylist: (playlistId: number) => ipcRenderer.invoke('refresh-playlist', playlistId),
   forceDownloadEpg: (playlistId: number) => ipcRenderer.invoke('force-download-epg', playlistId),
+  getVodInfo: (playlistId: number, vodUrl: string) => ipcRenderer.invoke('get-vod-info', playlistId, vodUrl),
 });

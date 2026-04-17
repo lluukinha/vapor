@@ -7,6 +7,10 @@ import { InputDialog } from '../components/input-dialog/input-dialog';
 import { MultiChoiceDialog } from '../components/multi-choice-dialog/multi-choice-dialog';
 import { ConfirmDialog } from '../components/confirm-dialog/confirm-dialog';
 import { EpgDayDialog } from '../components/epg-day-dialog/epg-day-dialog';
+import { VodInfoDialog, VodInfoDialogData, VodInfoDialogResult } from '../components/vod-info-dialog/vod-info-dialog';
+import { VodInfo } from '../../types/electron';
+
+export type { VodInfoDialogResult };
 
 export interface IDialogOption {
   name: string;
@@ -53,6 +57,18 @@ export class DialogService {
       data: { channel, playlistId },
     });
     await firstValueFrom(ref.afterClosed());
+  }
+
+  async openVodInfo(channel: IChannel, savedTime: number, infoPromise: Promise<VodInfo | null>): Promise<VodInfoDialogResult | null> {
+    const ref = this._dialog.open(VodInfoDialog, {
+      width: '100vw',
+      height: '100vh',
+      maxWidth: '100vw',
+      maxHeight: '100vh',
+      panelClass: 'vod-info-fullscreen',
+      data: { channel, savedTime, infoPromise } as VodInfoDialogData,
+    });
+    return firstValueFrom(ref.afterClosed());
   }
 
   async openConfirm(message: string): Promise<boolean> {

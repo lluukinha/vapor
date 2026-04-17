@@ -1,0 +1,134 @@
+<div
+  #container
+  tabindex="0"
+  class="outline-none relative w-screen h-screen bg-gray-950 text-white overflow-hidden select-none flex flex-col"
+  (keydown)="onKeyDown($event)"
+>
+
+  <!-- Loading state -->
+  @if (isLoading) {
+    <div class="flex-1 flex flex-col items-center justify-center gap-4">
+      <svg class="size-8 animate-spin text-white/30" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+          d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/>
+      </svg>
+      <span class="text-sm text-white/30">{{ channel.name }}</span>
+    </div>
+  }
+
+  <!-- Info state -->
+  @if (!isLoading && info) {
+
+    <!-- Backdrop -->
+    @if (backdrop) {
+      <div class="absolute inset-0">
+        <img [src]="backdrop" class="w-full h-full object-cover" />
+        <div class="absolute inset-0 bg-gradient-to-r from-gray-950 via-gray-950/80 to-gray-950/30"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-gray-950 via-transparent to-gray-950/60"></div>
+      </div>
+    }
+
+    <!-- Content -->
+    <div class="relative flex-1 flex items-center px-16 gap-10 overflow-hidden">
+
+      <!-- Poster -->
+      @if (poster) {
+        <div class="shrink-0 w-52 rounded-lg overflow-hidden shadow-2xl self-center">
+          <img [src]="poster" class="w-full object-cover" style="aspect-ratio: 2/3;" />
+        </div>
+      }
+
+      <!-- Info -->
+      <div class="flex-1 min-w-0 flex flex-col gap-4 py-12 overflow-hidden">
+
+        <h1 class="text-4xl font-bold leading-tight">{{ channel.name }}</h1>
+
+        <!-- Meta row -->
+        <div class="flex flex-wrap items-center gap-3 text-sm">
+          @if (year) {
+            <span class="text-white/60">{{ year }}</span>
+          }
+          @if (duration) {
+            <span class="text-white/30">•</span>
+            <span class="text-white/60">{{ duration }}</span>
+          }
+          @if (rating) {
+            <span class="text-white/30">•</span>
+            <span class="font-semibold text-yellow-400">★ {{ rating }}</span>
+          }
+          @if (info.country) {
+            <span class="text-white/30">•</span>
+            <span class="text-white/60">{{ info.country }}</span>
+          }
+        </div>
+
+        <!-- Genres -->
+        @if (info.genre) {
+          <div class="flex flex-wrap gap-2">
+            @for (g of info.genre.split(','); track g) {
+              <span class="text-xs px-2.5 py-1 rounded-full bg-white/10 text-white/70 border border-white/10">{{ g.trim() }}</span>
+            }
+          </div>
+        }
+
+        <!-- Plot -->
+        @if (plot) {
+          <p class="text-sm text-white/70 leading-relaxed max-w-2xl line-clamp-5">{{ plot }}</p>
+        }
+
+        <!-- Credits -->
+        <div class="flex flex-col gap-1.5">
+          @if (info.director) {
+            <div class="text-sm">
+              <span class="text-white/40">Director: </span>
+              <span class="text-white/75">{{ info.director }}</span>
+            </div>
+          }
+          @if (info.cast) {
+            <div class="text-sm">
+              <span class="text-white/40">Cast: </span>
+              <span class="text-white/75 line-clamp-2">{{ info.cast }}</span>
+            </div>
+          }
+        </div>
+
+        <!-- Action buttons -->
+        <div class="flex gap-3 mt-2">
+          <button
+            (click)="cancel()"
+            class="px-6 py-2.5 rounded-lg border text-sm font-medium transition-colors"
+            [class.border-white]="activeIndex === 0"
+            [class.text-white]="activeIndex === 0"
+            [class.bg-white/10]="activeIndex === 0"
+            [class.border-white/20]="activeIndex !== 0"
+            [class.text-white/50]="activeIndex !== 0"
+          >Cancel</button>
+
+          @if (hasResume) {
+            <button
+              (click)="play(savedTime)"
+              class="px-6 py-2.5 rounded-lg border text-sm font-medium transition-colors"
+              [class.border-white]="activeIndex === 1"
+              [class.text-white]="activeIndex === 1"
+              [class.bg-white/10]="activeIndex === 1"
+              [class.border-white/20]="activeIndex !== 1"
+              [class.text-white/50]="activeIndex !== 1"
+            >Resume ({{ formatTime(savedTime) }})</button>
+          }
+
+          <button
+            (click)="play(0)"
+            class="px-6 py-2.5 rounded-lg border text-sm font-medium transition-colors"
+            [class.border-red-500]="activeIndex === (hasResume ? 2 : 1)"
+            [class.bg-red-500]="activeIndex === (hasResume ? 2 : 1)"
+            [class.text-white]="activeIndex === (hasResume ? 2 : 1)"
+            [class.border-white/20]="activeIndex !== (hasResume ? 2 : 1)"
+            [class.text-red-400]="activeIndex !== (hasResume ? 2 : 1)"
+          >{{ hasResume ? 'Start from Beginning' : 'Play' }}</button>
+        </div>
+
+      </div>
+    </div>
+  }
+
+</div>

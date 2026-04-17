@@ -15,7 +15,11 @@
   @if (viewData$ | async; as data) {
   <div class="flex flex-wrap">
     @for (playlist of data.playlists; track playlist.id) {
-    <div class="w-1/4 p-3 cursor-pointer" (click)="openOptions(playlist)">
+    <div
+      class="w-1/4 p-3 cursor-pointer"
+      (click)="setDefaultPlaylist(playlist)"
+      (auxclick)="openOptions(playlist)"
+    >
       <div
         class="relative rounded-xl p-5 flex flex-col justify-between h-48 transition-all duration-200 border"
         [class.border-white]="activeIndex === $index"

@@ -412,8 +412,10 @@ ipcMain.handle('delete-playlist', (_, playlistId: number) => {
     db.prepare(`UPDATE settings SET defaultPlaylistId = (SELECT id FROM playlists WHERE id <> ? limit 1)`).run(playlistId);
   }
 
+  db.prepare("DELETE FROM series_info WHERE playlistId = ?").run(playlistId);
   db.prepare("DELETE FROM channels WHERE playlistId = ?").run(playlistId);
   db.prepare("DELETE FROM playlists WHERE id = ?").run(playlistId);
+  try { fs.unlinkSync(epgPath(playlistId)); } catch {}
 
   return true;
 });
@@ -850,6 +852,24 @@ ipcMain.handle('force-download-epg', async (_, playlistId: number) => {
     console.log(`[force-download-epg] done`);
   } catch (e) {
     console.error(`[force-download-epg] unexpected error:`, e);
+  }
+});
+
+ipcMain.handle('get-vod-info', async (_, playlistId: number, vodUrl: string) => {
+  const playlist = db.prepare(`SELECT host, login, password, isFile FROM playlists WHERE id = ?`).get(playlistId) as any;
+  if (!playlist || playlist.isFile || !playlist.host || !playlist.login) return null;
+  const filename = vodUrl.split('/').pop() ?? '';
+  const streamId = filename.split('.')[0];
+  if (!streamId || isNaN(Number(streamId))) return null;
+  const host = (playlist.host as string).replace(/\/$/, '');
+  const url = `${host}/player_api.php?username=${playlist.login}&password=${playlist.password}&action=get_vod_info&vod_id=${streamId}`;
+  try {
+    const res = await fetch(url, { headers: { 'User-Agent': 'okhttp/4.9.2' } });
+    if (!res.ok) return null;
+    const data = await res.json() as any;
+    return data?.info ?? null;
+  } catch {
+    return null;
   }
 });
 

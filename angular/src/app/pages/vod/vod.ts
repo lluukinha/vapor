@@ -479,6 +479,15 @@ export class VodComponent implements OnInit, OnDestroy {
     this._confirmAndPlay(channel);
   }
 
+  private async _isXtreamPlaylist(): Promise<boolean> {
+    const [playlists, playlistId] = await Promise.all([
+      firstValueFrom(this._system.playlists$),
+      firstValueFrom(this._system.defaultPlaylistId$),
+    ]);
+    const playlist = (playlists as any[]).find(p => p.id === playlistId);
+    return !!(playlist?.host && playlist?.login && playlist?.password && !playlist?.isFile);
+  }
+
   private async _confirmAndPlay(channel: IChannel) {
     if (!channel) return;
 
@@ -489,8 +498,33 @@ export class VodComponent implements OnInit, OnDestroy {
 
     this._canInput$.next(false);
     const savedTime = channel.currentTime ?? 0;
-    let startTime = 0;
 
+    const isXtream = await this._isXtreamPlaylist();
+
+    if (isXtream) {
+      const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+      const infoPromise = window.electronAPI.getVodInfo(playlistId, channel.url).then(info => {
+        if (info?.duration_secs && !channel.duration) {
+          channel.duration = info.duration_secs;
+          window.electronAPI.updateChannelDuration(channel.id, info.duration_secs);
+        }
+        return info;
+      });
+      const result = await this._dialogService.openVodInfo(channel, savedTime, infoPromise);
+      if (result === null) { this._canInput$.next(true); return; }
+      if ('fallback' in result) {
+        // info fetch failed — fall through to old dialog below
+      } else {
+        this._canInput$.next(true);
+        this.selectedChannel = channel;
+        this.currentPlayerTime = result.startTime;
+        this.isShowingPlayer$.next(true);
+        this._cdr.markForCheck();
+        return;
+      }
+    }
+
+    let startTime = 0;
     if (savedTime > 0) {
       const choice = await this._dialogService.openMultiChoice(channel.name, null, [
         { name: this._transloco.translate('options.resumeFrom', { time: this._formatTime(savedTime) }) as string, callback: () => {} },

@@ -6,6 +6,25 @@ export {};
 
 import { EpgEntry, EpgProgram } from '../app/models/channel.model';
 
+export interface VodInfo {
+  name?: string;
+  cover_big?: string;
+  movie_image?: string;
+  backdrop_path?: string[];
+  description?: string;
+  plot?: string;
+  cast?: string;
+  director?: string;
+  genre?: string;
+  releasedate?: string;
+  episode_run_time?: string;
+  rating?: string;
+  country?: string;
+  duration?: string;
+  duration_secs?: number;
+  tmdb_id?: string;
+}
+
 declare global {
   interface Window {
     electronAPI: {
@@ -54,6 +73,7 @@ declare global {
       updatePlaylist(playlistId: number, playlistInfo: any): Promise<boolean>;
       refreshPlaylist(playlistId: number): Promise<{ success: boolean }>;
       forceDownloadEpg(playlistId: number): Promise<void>;
+      getVodInfo(playlistId: number, vodUrl: string): Promise<VodInfo | null>;
     };
   }
 }
