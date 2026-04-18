@@ -208,9 +208,12 @@
                     }
                   </div>
 
-                  <!-- Episode name -->
-                  <div class="px-2.5 py-2">
+                  <!-- Episode name + plot -->
+                  <div class="px-2.5 py-2 flex flex-col gap-1">
                     <p class="text-xs font-medium text-white/80 truncate leading-tight">{{ episode.name }}</p>
+                    @if (episode.plot && activeEpisodeIndex === i && activeSeasonSection === 'episodes') {
+                      <p class="text-xs text-white/50 leading-snug line-clamp-2">{{ episode.plot }}</p>
+                    }
                   </div>
                 </div>
               }

@@ -299,9 +299,9 @@ ipcMain.handle('fetch-series-episodes', async (_, playlistId: number, channelId:
 
   const insertChannel = db.prepare(`
     INSERT INTO channels
-    (name, tvgId, tvgName, logo, category, url, type, show, season, episode, duration, isBlocked, isHidden, isFavourite, playlistId)
+    (name, tvgId, tvgName, logo, category, url, type, show, season, episode, duration, isBlocked, isHidden, isFavourite, plot, playlistId)
     VALUES
-    (@name, @tvgId, @tvgName, @logo, @category, @url, @type, @show, @season, @episode, 0, 0, 0, 0, ${playlistId})
+    (@name, @tvgId, @tvgName, @logo, @category, @url, @type, @show, @season, @episode, 0, 0, 0, 0, @plot, ${playlistId})
   `);
 
   db.transaction(() => {
@@ -313,13 +313,14 @@ ipcMain.handle('fetch-series-episodes', async (_, playlistId: number, channelId:
           name: ep.title || `${channel.show} S${String(ep.season).padStart(2, '0')}E${String(ep.episode_num).padStart(2, '0')}`,
           tvgId: '',
           tvgName: channel.show,
-          logo: channel.logo ?? '',
+          logo: ep.info?.movie_image || channel.logo || '',
           category: channel.category ?? '',
           url: `${base}/series/${playlist.login}/${playlist.password}/${ep.id}.${ext}`,
           type: 'series',
           show: channel.show,
           season: ep.season ?? 0,
           episode: ep.episode_num ?? 0,
+          plot: ep.info?.plot || null,
         });
       }
     }
@@ -675,6 +676,8 @@ app.whenReady().then(() => {
       currentTime INTEGER NOT NULL DEFAULT 0,
       isBlocked INTEGER DEFAULT 0,
       isHidden INTEGER DEFAULT 0,
+      isFavourite INTEGER NOT NULL DEFAULT 0,
+      plot TEXT,
       playlistId INTEGER,
       FOREIGN KEY(playlistId) REFERENCES playlists(id)
     )
@@ -682,7 +685,6 @@ app.whenReady().then(() => {
   try { db.prepare(`ALTER TABLE channels ADD COLUMN currentTime INTEGER NOT NULL DEFAULT 0`).run(); } catch {}
   try { db.prepare(`ALTER TABLE settings ADD COLUMN language TEXT NOT NULL DEFAULT 'en'`).run(); } catch {}
   try { db.prepare(`ALTER TABLE playlists ADD COLUMN epg_last_downloaded INTEGER DEFAULT NULL`).run(); } catch {}
-  try { db.prepare(`ALTER TABLE channels ADD COLUMN isFavourite INTEGER NOT NULL DEFAULT 0`).run(); } catch {}
   db.prepare(`
     CREATE TABLE IF NOT EXISTS series_info (
       id INTEGER PRIMARY KEY,

@@ -315,18 +315,29 @@ const getFlags = (url: string, seekTo: number) => {
 
   if (!isVod(url)) return liveFlags;
 
-  const vodFlags = [
-    '-hide_banner', '-loglevel', 'error',
-    '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5',
-  ];
+  const isMac = process.platform === 'darwin';
 
-  if (seekTo > 0) {
-    vodFlags.push(...['-ss', seekTo.toString()]);
+  // macOS FFmpeg (evermeet.cx): -reconnect_streamed causes a byte-range request on open
+  // that the server rejects, producing "Stream ends prematurely at 0". Leave it out on mac.
+  const preInputFlags = isMac
+    ? ['-hide_banner', '-loglevel', 'error', '-reconnect', '1', '-reconnect_delay_max', '5']
+    : ['-hide_banner', '-loglevel', 'error', '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5'];
+
+  // macOS: output seeking (-ss after -i) — avoids HTTP range request issues
+  // Linux/Windows: input seeking (-ss before -i) — faster, jumps to keyframe directly
+  if (seekTo > 0 && !isMac) {
+    preInputFlags.push('-ss', seekTo.toString());
+  }
+
+  const postInputFlags: string[] = [];
+  if (seekTo > 0 && isMac) {
+    postInputFlags.push('-ss', seekTo.toString());
   }
 
   return [
-    ...vodFlags,
+    ...preInputFlags,
     '-i', url,
+    ...postInputFlags,
     '-c:v', 'libx264',
     '-preset', 'ultrafast',
     '-profile:v', 'baseline',
@@ -372,8 +383,8 @@ const startNewFfmpeg = (target: string, res: http.ServerResponse, seekTo: number
     if (currentFfmpeg === ffmpeg) currentFfmpeg = null;
   });
 
-  ffmpeg.stderr.on('data', () => {
-    // console.log(data);
+  ffmpeg.stderr.on('data', (data) => {
+    if (process.platform === 'darwin') console.log('[ffmpeg]', data.toString());
   });
 }
 
@@ -408,10 +419,14 @@ const probeDuration = async (target: string): Promise<number> => {
 
     const ffmpegPath = getFfmpegPath();
 
+    const reconnectFlags = process.platform === 'darwin'
+      ? ['-reconnect', '1', '-reconnect_delay_max', '5']
+      : ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5'];
+
     const flags = [
       '-hide_banner',
       '-loglevel', 'info',
-      '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5',
+      ...reconnectFlags,
       '-i', target,
       '-t', '10',
       '-f', 'null',

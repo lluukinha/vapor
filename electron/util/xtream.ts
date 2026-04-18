@@ -92,6 +92,8 @@ export interface XtreamSeriesEpisode {
     duration_secs: number;
     duration: string;
     bitrate: number;
+    movie_image?: string;
+    plot?: string;
   };
 }
 
@@ -197,9 +199,6 @@ export const fetchXtreamChannels = async (
     const live = await liveRes.json() as XtreamLiveStream[];
     for (const s of live) {
       const category = liveCats[s.category_id] ?? 'Outros';
-      if (isRadio(category)) {
-        console.log(s);
-      }
       channels.push({
         name: s.name,
         tvgId: s.epg_channel_id,

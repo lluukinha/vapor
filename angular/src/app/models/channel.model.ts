@@ -18,6 +18,7 @@ export interface IChannel {
   season?: number;
   duration: number;
   currentTime?: number;
+  plot?: string;
   isHidden: boolean;
   isBlocked: boolean;
   isFavourite: boolean;
