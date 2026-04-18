@@ -128,6 +128,14 @@
     "startFromBeginning": "Start from beginning",
     "playConfirm": "Play \"{{ name }}\"?"
   },
+  "vodInfo": {
+    "cancel": "Go back",
+    "resume": "Resume ({{ time }})",
+    "play": "Play",
+    "startFromBeginning": "Start from Beginning",
+    "director": "Director",
+    "cast": "Cast"
+  },
   "vodPlayer": {
     "playNextEpisode": "Play next episode?",
     "confirm": "✓ Confirm",

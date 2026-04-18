@@ -128,6 +128,14 @@
     "startFromBeginning": "Começar do início",
     "playConfirm": "Reproduzir \"{{ name }}\"?"
   },
+  "vodInfo": {
+    "cancel": "Voltar",
+    "resume": "Continuar ({{ time }})",
+    "play": "Reproduzir",
+    "startFromBeginning": "Começar do início",
+    "director": "Diretor",
+    "cast": "Elenco"
+  },
   "vodPlayer": {
     "playNextEpisode": "Reproduzir próximo episódio?",
     "confirm": "✓ Confirmar",

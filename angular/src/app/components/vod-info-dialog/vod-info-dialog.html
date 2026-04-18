@@ -80,13 +80,13 @@
         <div class="flex flex-col gap-1.5">
           @if (info.director) {
             <div class="text-sm">
-              <span class="text-white/40">Director: </span>
+              <span class="text-white/40">{{ 'vodInfo.director' | transloco }}: </span>
               <span class="text-white/75">{{ info.director }}</span>
             </div>
           }
           @if (info.cast) {
             <div class="text-sm">
-              <span class="text-white/40">Cast: </span>
+              <span class="text-white/40">{{ 'vodInfo.cast' | transloco }}: </span>
               <span class="text-white/75 line-clamp-2">{{ info.cast }}</span>
             </div>
           }
@@ -102,7 +102,7 @@
             [class.bg-white/10]="activeIndex === 0"
             [class.border-white/20]="activeIndex !== 0"
             [class.text-white/50]="activeIndex !== 0"
-          >Cancel</button>
+          >{{ 'vodInfo.cancel' | transloco }}</button>
 
           @if (hasResume) {
             <button
@@ -113,7 +113,7 @@
               [class.bg-white/10]="activeIndex === 1"
               [class.border-white/20]="activeIndex !== 1"
               [class.text-white/50]="activeIndex !== 1"
-            >Resume ({{ formatTime(savedTime) }})</button>
+            >{{ 'vodInfo.resume' | transloco: { time: formatTime(savedTime) } }}</button>
           }
 
           <button
@@ -124,7 +124,7 @@
             [class.text-white]="activeIndex === (hasResume ? 2 : 1)"
             [class.border-white/20]="activeIndex !== (hasResume ? 2 : 1)"
             [class.text-red-400]="activeIndex !== (hasResume ? 2 : 1)"
-          >{{ hasResume ? 'Start from Beginning' : 'Play' }}</button>
+          >{{ (hasResume ? 'vodInfo.startFromBeginning' : 'vodInfo.play') | transloco }}</button>
         </div>
 
       </div>

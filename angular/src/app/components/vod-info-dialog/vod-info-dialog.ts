@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, inje
 import { CommonModule } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Subject, takeUntil } from 'rxjs';
+import { TranslocoModule } from '@jsverse/transloco';
 import { GamepadService } from '../../services/gamepad.service';
 import { IChannel } from '../../models/channel.model';
 import { VodInfo } from '../../../types/electron';
@@ -17,7 +18,7 @@ export type VodInfoDialogResult = { startTime: number } | { fallback: true };
 @Component({
   standalone: true,
   selector: 'app-vod-info-dialog',
-  imports: [CommonModule],
+  imports: [CommonModule, TranslocoModule],
   templateUrl: './vod-info-dialog.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
