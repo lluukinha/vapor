@@ -1,0 +1,225 @@
+<div
+  #container
+  tabindex="0"
+  class="outline-none relative w-screen h-screen bg-gray-950 text-white overflow-hidden select-none flex flex-col"
+  (keydown)="onKeyDown($event)"
+>
+
+  <!-- ── INFO VIEW ─────────────────────────────────────────────────── -->
+  @if (activeView === 'info') {
+
+    <!-- Backdrop -->
+    @if (backdrop) {
+      <div class="absolute inset-0">
+        <img [src]="backdrop" class="w-full h-full object-cover" />
+        <div class="absolute inset-0 bg-gradient-to-r from-gray-950 via-gray-950/80 to-gray-950/30"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-gray-950 via-transparent to-gray-950/60"></div>
+      </div>
+    }
+
+    <!-- Content -->
+    <div class="relative flex-1 flex items-center px-16 gap-10 overflow-hidden">
+
+      <!-- Poster -->
+      @if (poster) {
+        <div class="shrink-0 w-52 rounded-lg overflow-hidden shadow-2xl self-center">
+          <img [src]="poster" class="w-full object-cover" style="aspect-ratio: 2/3;" />
+        </div>
+      }
+
+      <!-- Info -->
+      <div class="flex-1 min-w-0 flex flex-col gap-4 py-12 overflow-hidden">
+
+        <h1 class="text-4xl font-bold leading-tight">{{ show.name }}</h1>
+
+        <!-- Meta row -->
+        <div class="flex flex-wrap items-center gap-3 text-sm">
+          @if (year) {
+            <span class="text-white/60">{{ year }}</span>
+          }
+          @if (rating) {
+            <span class="text-white/30">•</span>
+            <span class="font-semibold text-yellow-400">★ {{ rating }}</span>
+          }
+          @if (seriesInfo?.releaseDate && !year) {
+            <span class="text-white/60">{{ seriesInfo!.releaseDate }}</span>
+          }
+        </div>
+
+        <!-- Genres -->
+        @if (seriesInfo?.genre) {
+          <div class="flex flex-wrap gap-2">
+            @for (g of seriesInfo!.genre.split(','); track g) {
+              <span class="text-xs px-2.5 py-1 rounded-full bg-white/10 text-white/70 border border-white/10">{{ g.trim() }}</span>
+            }
+          </div>
+        }
+
+        <!-- Plot -->
+        @if (seriesInfo?.plot) {
+          <p class="text-sm text-white/70 leading-relaxed max-w-2xl line-clamp-5">{{ seriesInfo!.plot }}</p>
+        }
+
+        <!-- Credits -->
+        <div class="flex flex-col gap-1.5">
+          @if (seriesInfo?.director) {
+            <div class="text-sm">
+              <span class="text-white/40">{{ 'seriesInfo.director' | transloco }}: </span>
+              <span class="text-white/75">{{ seriesInfo!.director }}</span>
+            </div>
+          }
+          @if (seriesInfo?.cast) {
+            <div class="text-sm">
+              <span class="text-white/40">{{ 'seriesInfo.cast' | transloco }}: </span>
+              <span class="text-white/75 line-clamp-2">{{ seriesInfo!.cast }}</span>
+            </div>
+          }
+        </div>
+
+        <!-- Action buttons -->
+        <div class="flex gap-3 mt-2">
+
+          <!-- Back -->
+          <button
+            (click)="dialogRef.close(null)"
+            class="px-6 py-2.5 rounded-lg border text-sm font-medium transition-colors"
+            [class.border-white]="activeButtonIndex === 0"
+            [class.text-white]="activeButtonIndex === 0"
+            [class.bg-white/10]="activeButtonIndex === 0"
+            [class.border-white/20]="activeButtonIndex !== 0"
+            [class.text-white/50]="activeButtonIndex !== 0"
+          >{{ 'seriesInfo.back' | transloco }}</button>
+
+          <!-- Play / Continue (resume) -->
+          <button
+            (click)="hasResume ? continueWatching() : playFirst()"
+            class="px-6 py-2.5 rounded-lg border text-sm font-medium transition-colors"
+            [class.border-white]="activeButtonIndex === 1"
+            [class.text-white]="activeButtonIndex === 1"
+            [class.bg-white/10]="activeButtonIndex === 1"
+            [class.border-white/20]="activeButtonIndex !== 1"
+            [class.text-white/50]="activeButtonIndex !== 1"
+          >
+            @if (hasResume) {
+              {{ 'seriesInfo.continue' | transloco }}: {{ resumeLabel }}
+            } @else {
+              {{ 'seriesInfo.play' | transloco }}: S{{ firstEpisode?.season }}-EP{{ firstEpisode?.episode }}
+            }
+          </button>
+
+          <!-- Seasons -->
+          <button
+            (click)="openSeasons()"
+            class="px-6 py-2.5 rounded-lg border text-sm font-medium transition-colors"
+            [class.border-red-500]="activeButtonIndex === seasonsButtonIndex"
+            [class.bg-red-500]="activeButtonIndex === seasonsButtonIndex"
+            [class.text-white]="activeButtonIndex === seasonsButtonIndex"
+            [class.border-white/20]="activeButtonIndex !== seasonsButtonIndex"
+            [class.text-red-400]="activeButtonIndex !== seasonsButtonIndex"
+          >{{ 'seriesInfo.seasons' | transloco }}</button>
+
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ── SEASONS VIEW ───────────────────────────────────────────────── -->
+  @if (activeView === 'seasons') {
+    <div class="flex flex-col h-full">
+
+      <!-- Header -->
+      <div class="px-8 py-5 border-b border-white/10 flex items-center gap-4 shrink-0">
+        <button
+          (click)="goToInfo()"
+          class="text-white/60 hover:text-white transition-colors"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+          </svg>
+        </button>
+        <h2 class="text-xl font-bold truncate">{{ show.name }}</h2>
+      </div>
+
+      <!-- Seasons list + Episodes grid -->
+      <div class="flex flex-1 overflow-hidden">
+
+        <!-- Seasons sidebar (hidden for single season) -->
+        @if (!isSingleSeason) {
+          <div
+            class="w-52 border-r border-white/10 overflow-auto shrink-0 transition-opacity duration-150"
+            [class.opacity-50]="activeSeasonSection !== 'seasons'"
+          >
+            @for (season of show.seasons; track season.season; let i = $index) {
+              <div
+                #seasonItem
+                role="button"
+                class="px-5 py-3.5 cursor-pointer transition-colors text-sm select-none border-b border-white/5"
+                [ngClass]="{
+                  'bg-white/15 text-white font-semibold': selectedSeason?.season === season.season,
+                  'text-white/55 hover:bg-white/8 hover:text-white': selectedSeason?.season !== season.season,
+                  'ring-inset ring-2 ring-white/50': activeSeasonIndex === i && activeSeasonSection === 'seasons'
+                }"
+                (click)="selectSeason(season, i); activeSeasonSection = 'episodes'"
+              >
+                {{ 'series.season' | transloco: { n: season.season } }}
+                <span class="text-xs text-white/30 ml-2">{{ season.episodes.length }}</span>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Episodes grid -->
+        <div
+          class="flex-1 overflow-auto p-6 transition-opacity duration-150"
+          [class.opacity-40]="activeSeasonSection === 'seasons' && !isSingleSeason"
+        >
+          @if (!selectedSeason && !isSingleSeason) {
+            <div class="flex items-center justify-center h-full text-white/30 text-sm">
+              {{ 'seriesInfo.selectSeason' | transloco }}
+            </div>
+          } @else {
+            @let episodes = isSingleSeason ? (show.seasons[0]?.episodes ?? []) : (selectedSeason?.episodes ?? []);
+            <div class="grid grid-cols-3 gap-4">
+              @for (episode of episodes; track episode.id; let i = $index) {
+                <div
+                  #episodeItem
+                  role="button"
+                  class="flex flex-col rounded-lg overflow-hidden select-none cursor-pointer transition-all duration-150 border-2 bg-white/4 hover:bg-white/8"
+                  [ngClass]="{
+                    'border-white/20': activeEpisodeIndex !== i || activeSeasonSection !== 'episodes',
+                    'border-white/50 ring-4 ring-white/80': activeEpisodeIndex === i && activeSeasonSection === 'episodes'
+                  }"
+                  (click)="playEpisode(episode)"
+                >
+                  <!-- Thumbnail -->
+                  <div class="relative w-full">
+                    <img [src]="episode.logo" class="w-full aspect-video object-cover" />
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
+                    <span class="absolute bottom-1.5 left-2 text-xs font-medium text-white/80">Ep {{ episode.episode }}</span>
+
+                    <!-- Progress bar -->
+                    @if (episode.currentTime && episode.duration) {
+                      <div class="absolute inset-x-0 bottom-0 h-1 bg-white/20">
+                        <div
+                          class="h-full bg-red-500 rounded-r"
+                          [style.width.%]="Math.min((episode.currentTime / episode.duration) * 100, 100)"
+                        ></div>
+                      </div>
+                    }
+                  </div>
+
+                  <!-- Episode name -->
+                  <div class="px-2.5 py-2">
+                    <p class="text-xs font-medium text-white/80 truncate leading-tight">{{ episode.name }}</p>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+      </div>
+    </div>
+  }
+
+</div>

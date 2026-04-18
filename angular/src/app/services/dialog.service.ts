@@ -8,9 +8,10 @@ import { MultiChoiceDialog } from '../components/multi-choice-dialog/multi-choic
 import { ConfirmDialog } from '../components/confirm-dialog/confirm-dialog';
 import { EpgDayDialog } from '../components/epg-day-dialog/epg-day-dialog';
 import { VodInfoDialog, VodInfoDialogData, VodInfoDialogResult } from '../components/vod-info-dialog/vod-info-dialog';
+import { SeriesInfoDialog, SeriesInfoDialogData, SeriesInfoDialogResult } from '../components/series-info-dialog/series-info-dialog';
 import { VodInfo } from '../../types/electron';
 
-export type { VodInfoDialogResult };
+export type { VodInfoDialogResult, SeriesInfoDialogResult };
 
 export interface IDialogOption {
   name: string;
@@ -67,6 +68,18 @@ export class DialogService {
       maxHeight: '100vh',
       panelClass: 'vod-info-fullscreen',
       data: { channel, savedTime, infoPromise } as VodInfoDialogData,
+    });
+    return firstValueFrom(ref.afterClosed());
+  }
+
+  async openSeriesInfo(data: SeriesInfoDialogData): Promise<SeriesInfoDialogResult | null> {
+    const ref = this._dialog.open(SeriesInfoDialog, {
+      width: '100vw',
+      height: '100vh',
+      maxWidth: '100vw',
+      maxHeight: '100vh',
+      panelClass: 'vod-info-fullscreen',
+      data,
     });
     return firstValueFrom(ref.afterClosed());
   }

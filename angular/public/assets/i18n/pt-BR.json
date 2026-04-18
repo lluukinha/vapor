@@ -128,6 +128,15 @@
     "startFromBeginning": "Começar do início",
     "playConfirm": "Reproduzir \"{{ name }}\"?"
   },
+  "seriesInfo": {
+    "back": "Voltar",
+    "play": "Reproduzir",
+    "continue": "Continuar",
+    "seasons": "Temporadas",
+    "selectSeason": "Selecione uma temporada",
+    "director": "Diretor",
+    "cast": "Elenco"
+  },
   "vodInfo": {
     "cancel": "Voltar",
     "resume": "Continuar ({{ time }})",
@@ -138,6 +147,7 @@
   },
   "vodPlayer": {
     "playNextEpisode": "Reproduzir próximo episódio?",
+    "closePlayer": "Fechar o player?",
     "confirm": "✓ Confirmar",
     "skip": "✗ Pular"
   },

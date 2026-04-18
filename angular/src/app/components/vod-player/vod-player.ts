@@ -2,7 +2,7 @@ import { inject, Component, EventEmitter, Input, OnDestroy, OnInit, Output, View
 import { IChannel } from '../../models/channel.model';
 import { BehaviorSubject, Subject, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
-import { TranslocoModule } from '@jsverse/transloco';
+import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { PlayerComponent } from '../player/player';
 import { GamepadService } from '../../services/gamepad.service';
 import { DurationFormatPipe } from '../../pipes/duration-format-pipe';
@@ -50,6 +50,7 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
   private readonly _gamepad = inject(GamepadService);
   private readonly _cdr = inject(ChangeDetectorRef);
   private readonly _dialogService = inject(DialogService);
+  private readonly _transloco = inject(TranslocoService);
 
   private readonly _destroy$ = new Subject<void>();
   private readonly _canInput$ = new BehaviorSubject<boolean>(true);
@@ -293,7 +294,7 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
   async _openCloseConfirm() {
     this._canInput$.next(false);
     clearTimeout(this._hideTimeout);
-    const confirmed = await this._dialogService.openConfirm('Close the player?');
+    const confirmed = await this._dialogService.openConfirm(this._transloco.translate('vodPlayer.closePlayer'));
     this._canInput$.next(true);
     if (confirmed) {
       this.close.emit(this.playerRef.getLogicalCurrentTime());
