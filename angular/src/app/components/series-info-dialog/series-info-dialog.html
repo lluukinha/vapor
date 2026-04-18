@@ -101,7 +101,7 @@
             [class.text-white/50]="activeButtonIndex !== 1"
           >
             @if (hasResume) {
-              {{ 'seriesInfo.continue' | transloco }}: {{ resumeLabel }}
+              {{ 'seriesInfo.' + (!!resumeEpisode?.currentTime ? 'continue' : 'play') | transloco }}: {{ resumeLabel }}
             } @else {
               {{ 'seriesInfo.play' | transloco }}: S{{ firstEpisode?.season }}-EP{{ firstEpisode?.episode }}
             }

@@ -1,4 +1,4 @@
-import { inject, Component, EventEmitter, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectorRef } from '@angular/core';
+import { inject, Component, ElementRef, EventEmitter, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectorRef } from '@angular/core';
 import { IChannel } from '../../models/channel.model';
 import { BehaviorSubject, Subject, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
@@ -19,6 +19,7 @@ type ButtonType = 'prev' | 'pausePlay' | 'next' | 'fit';
 })
 export class VodPlayerComponent implements OnInit, OnDestroy {
   @ViewChild('player', { static: true }) playerRef!: PlayerComponent;
+  @ViewChild('episodeStrip') episodeStripRef?: ElementRef<HTMLElement>;
 
   @Output() close = new EventEmitter<number>();
   @Output() nextRequested = new EventEmitter<number>();
@@ -46,6 +47,12 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
   @Input() hasPrevious: boolean = false;
   @Input() showPausePlay: boolean = true;
   @Input() showNext: boolean = false;
+  @Input() plot: string | null = null;
+  @Input() episodeCount: number = 0;
+  @Input() currentEpisodeIndex: number = 0;
+  @Output() episodeSelected = new EventEmitter<number>();
+
+  public activeEpisodeIndex: number = 0;
 
   private readonly _gamepad = inject(GamepadService);
   private readonly _cdr = inject(ChangeDetectorRef);
@@ -70,7 +77,7 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
   public videoFit: 'cover' | 'contain' = 'contain';
   public videoDuration$ = new BehaviorSubject<number>(0);
   public currentTime = 0;
-  public _activeRow: 'top' | 'progress' | 'buttons' = 'progress';
+  public _activeRow: 'top' | 'progress' | 'buttons' | 'episodes' = 'progress';
   public _activeButtonIndex: number = 0;
 
   get displayProgressPercent(): number {
@@ -157,7 +164,10 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
 
         switch (button) {
           case 'up':
-            if (this._activeRow === 'buttons') {
+            if (this._activeRow === 'episodes') {
+              this._activeRow = 'buttons';
+              this._cdr.markForCheck();
+            } else if (this._activeRow === 'buttons') {
               this._activeRow = 'progress';
             } else if (this._activeRow === 'progress') {
               this._activeRow = 'top';
@@ -170,6 +180,11 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
             } else if (this._activeRow === 'progress' && this._showButtonsRow) {
               this._activeRow = 'buttons';
               this._activeButtonIndex = 0;
+            } else if (this._activeRow === 'buttons' && this.episodeCount > 0) {
+              this._activeRow = 'episodes';
+              this.activeEpisodeIndex = this.currentEpisodeIndex;
+              this._scrollEpisodeIntoView();
+              this._cdr.markForCheck();
             }
             break;
 
@@ -178,6 +193,8 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
               this._seekBy(-30);
             } else if (this._activeRow === 'buttons') {
               if (this._activeButtonIndex > 0) this._activeButtonIndex--;
+            } else if (this._activeRow === 'episodes') {
+              if (this.activeEpisodeIndex > 0) { this.activeEpisodeIndex--; this._scrollEpisodeIntoView(); this._cdr.markForCheck(); }
             }
             break;
 
@@ -186,6 +203,8 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
               this._seekBy(30);
             } else if (this._activeRow === 'buttons') {
               if (this._activeButtonIndex < this._enabledButtons.length - 1) this._activeButtonIndex++;
+            } else if (this._activeRow === 'episodes') {
+              if (this.activeEpisodeIndex < this.episodeCount - 1) { this.activeEpisodeIndex++; this._scrollEpisodeIntoView(); this._cdr.markForCheck(); }
             }
             break;
 
@@ -195,6 +214,10 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
           break;
 
           case 'confirm': {
+            if (this._activeRow === 'episodes') {
+              this.episodeSelected.emit(this.activeEpisodeIndex);
+              break;
+            }
             if (this._activeRow === 'top') {
               this._openCloseConfirm();
             } else if (this._activeRow === 'buttons') {
@@ -266,6 +289,13 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
   private _stopTick() {
     clearInterval(this._tickInterval);
     this._tickInterval = undefined;
+  }
+
+  private _scrollEpisodeIntoView() {
+    const strip = this.episodeStripRef?.nativeElement;
+    if (!strip) return;
+    const cardWidth = 288 + 12; // w-72 + gap-3
+    strip.scrollTo({ left: this.activeEpisodeIndex * cardWidth, behavior: 'smooth' });
   }
 
   private _seekBy(delta: number) {

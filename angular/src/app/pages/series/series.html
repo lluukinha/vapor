@@ -163,17 +163,51 @@
 
 @if (selectedChannel && (isShowingPlayer$ | async)) {
   <app-vod-player
+    #vodPlayer
     class="absolute inset-0 z-20"
     [currentPlayerTime]="(currentPlayerTime$ | async) || 0"
     [vod]="selectedChannel"
+    [plot]="selectedChannel.plot ?? null"
     [hasNext]="hasNextEpisode"
     [hasPrevious]="hasPreviousEpisode"
     [showPausePlay]="true"
     [showNext]="true"
+    [episodeCount]="selectedSeason?.episodes?.length ?? 0"
+    [currentEpisodeIndex]="currentEpisodeIndex"
+    (episodeSelected)="onEpisodeSelectedFromPlayer($event)"
     (nextRequested)="goToNextEpisode($event)"
     (previousRequested)="goToPreviousEpisode($event)"
     (close)="closePlayer($event)"
-  />
+  >
+    @for (ep of selectedSeason?.episodes ?? []; track ep.id; let i = $index) {
+      @let active = vodPlayer.activeEpisodeIndex === i && vodPlayer._activeRow === 'episodes';
+      <div
+        class="relative flex flex-col shrink-0 w-72 rounded-lg overflow-hidden border-2 transition-all duration-150 cursor-pointer"
+        [class.border-white]="active"
+        [class.ring-2]="active"
+        [class.ring-white]="active"
+        [class.border-white/20]="!active"
+        [class.bg-white/5]="!active"
+        [class.bg-white/25]="active"
+      >
+        <img [src]="ep.thumbnail || ep.logo" class="w-full aspect-video object-cover" />
+
+        <!-- Play icon overlay on active -->
+        @if (active) {
+          <div class="absolute inset-0 flex items-center justify-center bg-black/40">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white" class="size-8 drop-shadow-lg">
+              <path fill-rule="evenodd" d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z" clip-rule="evenodd"/>
+            </svg>
+          </div>
+        }
+
+        <div class="px-2.5 py-2">
+          <p class="text-sm leading-tight truncate" [class.text-white]="active" [class.text-white/80]="!active">{{ ep.name }}</p>
+          <p class="text-xs mt-1" [class.text-white/70]="active" [class.text-white/40]="!active">Ep {{ ep.episode }}</p>
+        </div>
+      </div>
+    }
+  </app-vod-player>
 }
 
 @if (hasFilter$ | async) {

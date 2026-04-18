@@ -627,6 +627,12 @@ export class SeriesComponent implements OnInit, OnDestroy {
     return seasonIdx > 0;
   }
 
+  get currentEpisodeIndex(): number {
+    if (!this.selectedSeason || !this.selectedChannel) return 0;
+    const idx = this.selectedSeason.episodes.findIndex(e => e.id === this.selectedChannel!.id);
+    return idx >= 0 ? idx : 0;
+  }
+
   get hasNextEpisode(): boolean {
     if (!this.selectedChannel || !this.selectedSeason || !this.selectedSeries) return false;
     const epIdx = this.selectedSeason.episodes.findIndex(e => e.id === this.selectedChannel!.id);
@@ -682,6 +688,15 @@ export class SeriesComponent implements OnInit, OnDestroy {
     if (!nextEpisode) return;
     this.currentPlayerTime$.next(0);
     this.selectedChannel = nextEpisode;
+    this._cdr.markForCheck();
+  }
+
+  onEpisodeSelectedFromPlayer(index: number) {
+    if (!this.selectedSeason) return;
+    const ep = this.selectedSeason.episodes[index];
+    if (!ep) return;
+    this.currentPlayerTime$.next(0);
+    this.selectedChannel = ep;
     this._cdr.markForCheck();
   }
 
