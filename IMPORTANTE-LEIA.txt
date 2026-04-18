@@ -1,0 +1,44 @@
+My-tv — Configuração no macOS
+==============================
+
+Antes de o app funcionar corretamente no macOS, você precisa permitir
+tanto o app quanto o binário FFmpeg embutido nas configurações de
+segurança do sistema.
+
+────────────────────────────────────────────────────────────────
+PASSO 1 — Abrir o app pela primeira vez
+────────────────────────────────────────────────────────────────
+1. Abra o .dmg e arraste o My-tv para a pasta Aplicativos.
+2. Dê dois cliques em My-tv para abrir.
+3. O macOS vai bloquear com uma mensagem como "não pode ser aberto
+   porque o desenvolvedor não pode ser verificado."
+4. Vá em: Configurações do Sistema → Privacidade e Segurança → role
+   até a seção Segurança → clique em "Abrir Mesmo Assim" ao lado
+   de My-tv.
+5. Abra o My-tv novamente e confirme clicando em "Abrir" no diálogo.
+
+────────────────────────────────────────────────────────────────
+PASSO 2 — Permitir o FFmpeg (necessário para reprodução de vídeo)
+────────────────────────────────────────────────────────────────
+Na primeira vez que você tentar reproduzir um canal ou vídeo, o macOS
+vai bloquear o FFmpeg embutido no app. Para liberar:
+
+1. Tente reproduzir qualquer canal ou vídeo no app.
+2. O macOS exibirá um alerta de segurança — clique em "OK" para fechar.
+3. Vá em: Configurações do Sistema → Privacidade e Segurança → role
+   até a seção Segurança → clique em "Abrir Mesmo Assim" ao lado
+   de ffmpeg.
+4. Volte ao app e tente reproduzir novamente — agora vai funcionar.
+
+────────────────────────────────────────────────────────────────
+OBSERVAÇÃO
+────────────────────────────────────────────────────────────────
+Você só precisa fazer isso uma vez. Após liberar o My-tv e o FFmpeg,
+tudo funcionará normalmente em todos os próximos usos.
+
+Se as Configurações do Sistema não exibirem o botão "Abrir Mesmo Assim",
+abra o Terminal e execute:
+
+  xattr -dr com.apple.quarantine /Applications/My-tv.app
+
+Em seguida, tente abrir o app novamente.

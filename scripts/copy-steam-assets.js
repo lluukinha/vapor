@@ -110,6 +110,20 @@ if (PLATFORM === 'linux') {
     fs.copyFileSync(scriptSrc, scriptDest);
   }
   console.log(`Copied ${SCRIPT_FOR[PLATFORM]} → dist/`);
+
+  if (PLATFORM === 'mac') {
+    for (const readme of ['README-mac.txt', 'IMPORTANTE-LEIA.txt']) {
+      const src  = path.join(ROOT, readme);
+      const dest = path.join(DIST, readme);
+      if (fs.existsSync(src)) {
+        fs.copyFileSync(src, dest);
+        console.log(`Copied ${readme} → dist/`);
+      } else {
+        console.warn(`${readme} not found in repo root — skipping.`);
+      }
+    }
+  }
+
   copyArtwork(DIST);
 }
 
