@@ -467,6 +467,9 @@ const probeDuration = async (target: string): Promise<number> => {
       }
     }, 10000);
 
-    ffmpeg.once('exit', () => clearTimeout(timeout));
+    ffmpeg.once('exit', (code) => {
+      clearTimeout(timeout);
+      if (!found) reject(new Error(`Probe exited with code ${code}`));
+    });
   });
 };

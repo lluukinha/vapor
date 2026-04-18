@@ -76,11 +76,23 @@ export class SeriesComponent implements OnInit, OnDestroy {
   }
 
   getResumeEpisode(show: ISeriesShow): IChannel | null {
+    let best: IChannel | null = null;
     for (const season of show.seasons) {
-      const ep = season.episodes.find(e => (e.currentTime ?? 0) > 0);
-      if (ep) return ep;
+      for (const ep of season.episodes) {
+        if ((ep.currentTime ?? 0) > 0) {
+          if (!best || ep.season! > best.season! || (ep.season === best.season && ep.episode! > best.episode!)) {
+            best = ep;
+          }
+        }
+      }
     }
-    return show.seasons[0]?.episodes[0] ?? null;
+    return best ?? show.seasons[0]?.episodes[0] ?? null;
+  }
+
+  private getNextEpisode(show: ISeriesShow, current: IChannel): IChannel | null {
+    const all = show.seasons.flatMap(s => s.episodes);
+    const idx = all.findIndex(e => e.id === current.id);
+    return idx >= 0 && idx < all.length - 1 ? all[idx + 1] : null;
   }
 
   resumeLabel(show: ISeriesShow): string {
@@ -328,7 +340,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
         switch (button) {
           case 'tertiary': this._openSearch(); changed = true;                                   break;
-          case 'left':     changed = this._handleGamepadLeft(series);                            break;
+          case 'left':     changed = this._handleGamepadLeft();                                  break;
           case 'right':    changed = this._handleGamepadRight(series);                           break;
           case 'down':     changed = this._handleGamepadDown(series);                            break;
           case 'up':       changed = this._handleGamepadUp(series);                              break;
@@ -343,10 +355,10 @@ export class SeriesComponent implements OnInit, OnDestroy {
   }
 
   private _cols(): number {
-    return this.isContinueWatching ? 4 : 5;
+    return 5;
   }
 
-  private _handleGamepadLeft(series: ISeriesShow[]): boolean {
+  private _handleGamepadLeft(): boolean {
     if (this.activeSection !== 'series') return false;
     if (this.activeSeriesIndex % this._cols() === 0) {
       this.activeSection = 'category';
@@ -425,6 +437,12 @@ export class SeriesComponent implements OnInit, OnDestroy {
       this.activeSection = 'category';
       return true;
     }
+
+    if (this._filter$.value.length > 0) {
+      this.updateFilter('');
+      return true;
+    }
+
     this.goHome();
     return true;
   }
@@ -552,9 +570,13 @@ export class SeriesComponent implements OnInit, OnDestroy {
       rating:      rawInfo['rating']      ?? '',
     } : null;
 
-    // Find resume episode
-    const resumeEpisode = this.getResumeEpisode(show);
-    const resumeTime = resumeEpisode?.currentTime ?? 0;
+    // Find resume episode; if nearly finished advance to the next one
+    let resumeEpisode = this.getResumeEpisode(show);
+    let resumeTime = resumeEpisode?.currentTime ?? 0;
+    if (resumeEpisode && resumeEpisode.duration > 0 && (resumeEpisode.duration - resumeTime) <= 50) {
+      const next = this.getNextEpisode(show, resumeEpisode);
+      if (next) { resumeEpisode = next; resumeTime = 0; }
+    }
 
     const result = await this._dialogService.openSeriesInfo({ show, seriesInfo, resumeEpisode, resumeTime });
     this._canInput$.next(true);

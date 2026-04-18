@@ -96,25 +96,35 @@
       class="flex-1 overflow-auto p-4"
       [class.opacity-50]="activeSection !== 'series'"
     >
-      @if (isContinueWatching) {
+      <div class="grid grid-cols-5 gap-4">
+        @for (series of series$ | async; track series.name; let i = $index) {
+          <div
+            #seriesItem
+            role="button"
+            class="group flex flex-col rounded-lg overflow-hidden border-2 cursor-pointer select-none transition-all duration-150 relative"
+            [ngClass]="{
+              'border-white/70': activeSeriesIndex === i && activeSection === 'series',
+              'border-transparent': activeSeriesIndex !== i || activeSection !== 'series',
+              'ring-2 ring-white/30': activeSeriesIndex === i && activeSection === 'series'
+            }"
+            (click)="selectSeries(series, i)"
+          >
+            <!-- Loading spinner overlay -->
+            @if (loadingSeriesIndex === i) {
+              <div class="absolute inset-0 z-10 flex items-center justify-center bg-black/60 rounded-lg">
+                <svg class="size-6 animate-spin text-white/60" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                    d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/>
+                </svg>
+              </div>
+            }
 
-        <!-- Continue watching: 4-col landscape grid -->
-        <div class="grid grid-cols-4 gap-4">
-          @for (series of series$ | async; track series.name; let i = $index) {
-            <div
-              #seriesItem
-              role="button"
-              class="group flex flex-col rounded-lg overflow-hidden select-none cursor-pointer transition-all duration-150 border-2 bg-white/4 hover:bg-white/8"
-              [ngClass]="{
-                'border-white/20': activeSeriesIndex !== i,
-                'border-white/50 ring-4 ring-white/80': activeSeriesIndex === i && activeSection === 'series'
-              }"
-              (click)="selectSeries(series, i)"
-            >
-              <div class="relative w-full">
-                <img [src]="series.logo" (error)="series.logo = notFoundImage" class="w-full aspect-video object-cover" />
-                <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
-                <span class="absolute bottom-1.5 left-2 text-xs font-medium text-white/80">
+            <div class="aspect-[2/3] bg-gray-800 flex items-center justify-center overflow-hidden relative">
+              <img [src]="series.logo" (error)="series.logo = notFoundImage" class="w-full h-full object-cover" />
+
+              <!-- Resume label (continue watching only) -->
+              @if (isContinueWatching) {
+                <span class="absolute top-1.5 left-2 text-xs font-medium text-white/80 bg-black/50 rounded px-1">
                   {{ resumeLabel(series) }}
                 </span>
 
@@ -137,53 +147,15 @@
                     </div>
                   }
                 }
-              </div>
-
-              <div class="px-2.5 py-2">
-                <p class="text-xs font-medium text-white/80 truncate leading-tight">{{ series.name }}</p>
-              </div>
-            </div>
-          }
-        </div>
-
-      } @else {
-
-        <!-- Normal: 5-col portrait grid (like VOD) -->
-        <div class="grid grid-cols-5 gap-4">
-          @for (series of series$ | async; track series.name; let i = $index) {
-            <div
-              #seriesItem
-              role="button"
-              class="flex flex-col rounded-lg overflow-hidden border-2 cursor-pointer select-none transition-all duration-150 relative"
-              [ngClass]="{
-                'border-white/70': activeSeriesIndex === i && activeSection === 'series',
-                'border-transparent': activeSeriesIndex !== i || activeSection !== 'series',
-                'ring-2 ring-white/30': activeSeriesIndex === i && activeSection === 'series'
-              }"
-              (click)="selectSeries(series, i)"
-            >
-              <!-- Loading spinner overlay -->
-              @if (loadingSeriesIndex === i) {
-                <div class="absolute inset-0 z-10 flex items-center justify-center bg-black/60 rounded-lg">
-                  <svg class="size-6 animate-spin text-white/60" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                      d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/>
-                  </svg>
-                </div>
               }
 
-              <div class="aspect-[2/3] bg-gray-800 flex items-center justify-center overflow-hidden relative">
-                <img [src]="series.logo" (error)="series.logo = notFoundImage" class="w-full h-full object-cover" />
-
-                <div class="bg-gradient-to-t from-black via-black/80 to-transparent px-2 pt-10 pb-3 flex items-center justify-between gap-1 absolute w-full bottom-0">
-                  <span class="text-sm text-white truncate leading-tight">{{ series.name }}</span>
-                </div>
+              <div class="bg-gradient-to-t from-black via-black/80 to-transparent px-2 pt-10 pb-3 flex items-center justify-between gap-1 absolute w-full bottom-0">
+                <span class="text-sm text-white truncate leading-tight">{{ series.name }}</span>
               </div>
             </div>
-          }
-        </div>
-
-      }
+          </div>
+        }
+      </div>
     </div>
 
   </main>

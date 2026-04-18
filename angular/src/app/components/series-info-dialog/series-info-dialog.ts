@@ -51,12 +51,13 @@ export class SeriesInfoDialog implements AfterViewInit, OnDestroy {
   public activeSeasonSection: 'seasons' | 'episodes' = 'seasons';
   public selectedSeason: ISeriesSeason | null = null;
   public Math = Math;
+  public notFoundImage = 'assets/images/not-found.png';
 
   get show(): ISeriesShow { return this._data.show; }
   get seriesInfo(): SeriesInfoData | null { return this._data.seriesInfo; }
   get resumeEpisode(): IChannel | null { return this._data.resumeEpisode; }
   get resumeTime(): number { return this._data.resumeTime; }
-  get hasResume(): boolean { return !!this.resumeEpisode && this.resumeTime > 0; }
+  get hasResume(): boolean { return !!this.resumeEpisode; }
 
   get poster(): string {
     return this.seriesInfo?.cover || this.show.logo || '';
@@ -92,7 +93,8 @@ export class SeriesInfoDialog implements AfterViewInit, OnDestroy {
 
   get resumeLabel(): string {
     if (!this.resumeEpisode) return '';
-    return `S${this.resumeEpisode.season}-EP${this.resumeEpisode.episode} (${this.formatTime(this.resumeTime)})`;
+    const base = `S${this.resumeEpisode.season}-EP${this.resumeEpisode.episode}`;
+    return this.resumeTime > 0 ? `${base} (${this.formatTime(this.resumeTime)})` : base;
   }
 
   formatTime(seconds: number): string {
@@ -178,8 +180,8 @@ export class SeriesInfoDialog implements AfterViewInit, OnDestroy {
         this._scrollSeasonIntoView();
       }
     } else {
-      if (this.activeEpisodeIndex >= 3) {
-        this.activeEpisodeIndex -= 3;
+      if (this.activeEpisodeIndex > 0) {
+        this.activeEpisodeIndex--;
         this._scrollEpisodeIntoView();
       } else if (!this.isSingleSeason) {
         this.activeSeasonSection = 'seasons';
@@ -196,42 +198,30 @@ export class SeriesInfoDialog implements AfterViewInit, OnDestroy {
         this._scrollSeasonIntoView();
       }
     } else {
-      const eps = this.selectedSeason?.episodes ?? [];
-      const lastRowStart = Math.floor((eps.length - 1) / 3) * 3;
-      if (this.activeEpisodeIndex < lastRowStart) {
-        this.activeEpisodeIndex = Math.min(this.activeEpisodeIndex + 3, eps.length - 1);
+      const eps = this._activeEpisodes();
+      if (this.activeEpisodeIndex < eps.length - 1) {
+        this.activeEpisodeIndex++;
         this._scrollEpisodeIntoView();
       }
     }
   }
 
   private _seasonsLeft() {
-    if (this.activeSeasonSection === 'episodes') {
-      if (this.activeEpisodeIndex % 3 === 0) {
-        if (!this.isSingleSeason) {
-          this.activeSeasonSection = 'seasons';
-        }
-      } else {
-        this.activeEpisodeIndex--;
-        this._scrollEpisodeIntoView();
-      }
+    if (this.activeSeasonSection === 'episodes' && !this.isSingleSeason) {
+      this.activeSeasonSection = 'seasons';
     }
   }
 
   private _seasonsRight() {
-    if (this.activeSeasonSection === 'seasons') {
-      if (this.selectedSeason) {
-        this.activeSeasonSection = 'episodes';
-      }
-    } else {
-      const eps = this.selectedSeason?.episodes ?? [];
-      const notLastInRow = (this.activeEpisodeIndex + 1) % 3 !== 0;
-      const notLast = this.activeEpisodeIndex < eps.length - 1;
-      if (notLastInRow && notLast) {
-        this.activeEpisodeIndex++;
-        this._scrollEpisodeIntoView();
-      }
+    if (this.activeSeasonSection === 'seasons' && this.selectedSeason) {
+      this.activeSeasonSection = 'episodes';
     }
+  }
+
+  private _activeEpisodes() {
+    return this.isSingleSeason
+      ? (this.show.seasons[0]?.episodes ?? [])
+      : (this.selectedSeason?.episodes ?? []);
   }
 
   private _seasonsConfirm() {
@@ -244,7 +234,7 @@ export class SeriesInfoDialog implements AfterViewInit, OnDestroy {
         this.activeSeasonSection = 'episodes';
       }
     } else {
-      const ep = this.selectedSeason?.episodes[this.activeEpisodeIndex];
+      const ep = this._activeEpisodes()[this.activeEpisodeIndex];
       if (ep) this.playEpisode(ep);
     }
   }

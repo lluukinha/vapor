@@ -19,6 +19,7 @@ export interface IChannel {
   duration: number;
   currentTime?: number;
   plot?: string;
+  thumbnail?: string;
   isHidden: boolean;
   isBlocked: boolean;
   isFavourite: boolean;

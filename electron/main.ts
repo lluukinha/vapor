@@ -299,9 +299,9 @@ ipcMain.handle('fetch-series-episodes', async (_, playlistId: number, channelId:
 
   const insertChannel = db.prepare(`
     INSERT INTO channels
-    (name, tvgId, tvgName, logo, category, url, type, show, season, episode, duration, isBlocked, isHidden, isFavourite, plot, playlistId)
+    (name, tvgId, tvgName, logo, category, url, type, show, season, episode, duration, isBlocked, isHidden, isFavourite, plot, thumbnail, playlistId)
     VALUES
-    (@name, @tvgId, @tvgName, @logo, @category, @url, @type, @show, @season, @episode, 0, 0, 0, 0, @plot, ${playlistId})
+    (@name, @tvgId, @tvgName, @logo, @category, @url, @type, @show, @season, @episode, @duration, 0, 0, 0, @plot, @thumbnail, ${playlistId})
   `);
 
   db.transaction(() => {
@@ -313,13 +313,15 @@ ipcMain.handle('fetch-series-episodes', async (_, playlistId: number, channelId:
           name: ep.title || `${channel.show} S${String(ep.season).padStart(2, '0')}E${String(ep.episode_num).padStart(2, '0')}`,
           tvgId: '',
           tvgName: channel.show,
-          logo: ep.info?.movie_image || channel.logo || '',
+          logo: channel.logo || '',
+          thumbnail: ep.info?.movie_image || null,
           category: channel.category ?? '',
           url: `${base}/series/${playlist.login}/${playlist.password}/${ep.id}.${ext}`,
           type: 'series',
           show: channel.show,
           season: ep.season ?? 0,
           episode: ep.episode_num ?? 0,
+          duration: ep.info?.duration_secs || 0,
           plot: ep.info?.plot || null,
         });
       }
@@ -678,6 +680,7 @@ app.whenReady().then(() => {
       isHidden INTEGER DEFAULT 0,
       isFavourite INTEGER NOT NULL DEFAULT 0,
       plot TEXT,
+      thumbnail TEXT,
       playlistId INTEGER,
       FOREIGN KEY(playlistId) REFERENCES playlists(id)
     )
