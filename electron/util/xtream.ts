@@ -11,7 +11,7 @@ export interface XtreamCategory {
 export interface XtreamLiveStream {
   num: number;
   name: string;
-  stream_type: 'live';
+  stream_type: 'live' | 'radio_streams';
   stream_id: number;
   stream_icon: string;
   epg_channel_id: string;
@@ -206,7 +206,7 @@ export const fetchXtreamChannels = async (
         logo: s.stream_icon,
         category: category,
         url: `${base}/${username}/${password}/${s.stream_id}`,
-        type: isRadio(category) ? 'radio' : 'live',
+        type: s.stream_type === 'radio_streams' || isRadio(category) ? 'radio' : 'live',
         show: '', season: 0, episode: 0,
       });
     }
