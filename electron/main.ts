@@ -12,6 +12,25 @@ const dbDir = app.getPath('userData');
 const dbPath = path.join(dbDir, 'app.db');
 fs.mkdirSync(dbDir, { recursive: true }); // usually already exists, but safe
 
+const errorLogsDir = path.join(dbDir, 'error-logs');
+fs.mkdirSync(errorLogsDir, { recursive: true });
+
+function logError(context: string, error: unknown, extra?: Record<string, string>) {
+  try {
+    const isTimeout = error instanceof Error && error.name === 'AbortError';
+    const message = error instanceof Error ? error.message : String(error);
+    const lines = [
+      `[${new Date().toISOString()}] ${context}`,
+      `Type   : ${isTimeout ? 'TIMEOUT' : 'ERROR'}`,
+      `Message: ${message}`,
+      ...(extra ? Object.entries(extra).map(([k, v]) => `${k.padEnd(7)}: ${v}`) : []),
+      '---',
+    ];
+    const logFile = path.join(errorLogsDir, `${new Date().toISOString().slice(0, 10)}.txt`);
+    fs.appendFileSync(logFile, lines.join('\n') + '\n');
+  } catch {}
+}
+
 const db = new Database(dbPath);
 
 let win: BrowserWindow | null = null;
@@ -247,7 +266,8 @@ const upsertSeriesInfo = (playlistId: number, seriesList: any[]) => {
     ON CONFLICT(playlistId, seriesId) DO UPDATE SET
       name = excluded.name, cover = excluded.cover, backdrop = excluded.backdrop,
       plot = excluded.plot, cast = excluded.cast, director = excluded.director,
-      genre = excluded.genre, releaseDate = excluded.releaseDate, rating = excluded.rating
+      genre = excluded.genre, releaseDate = excluded.releaseDate, rating = excluded.rating,
+      episodesFetched = 0
   `);
   db.transaction(() => {
     for (const s of seriesList) {
@@ -288,14 +308,21 @@ ipcMain.handle('fetch-series-episodes', async (_, playlistId: number, channelId:
 
   let info: any;
   try {
-    const res = await fetch(url, { headers: { 'User-Agent': 'okhttp/4.9.2' } });
+    const abort = new AbortController();
+    const timeout = setTimeout(() => abort.abort(), 15000);
+    const res = await fetch(url, { headers: { 'User-Agent': 'okhttp/4.9.2' }, signal: abort.signal });
+    clearTimeout(timeout);
     if (!res.ok) return { success: false };
     info = await res.json();
-  } catch {
+  } catch (e) {
+    logError('fetch-series-episodes', e, { url });
     return { success: false };
   }
 
-  if (!info?.episodes) return { success: false };
+  if (!info?.episodes) {
+    logError('fetch-series-episodes', new Error('no episodes in response'), { url, show: channel.show ?? '' });
+    return { success: false };
+  }
 
   const insertChannel = db.prepare(`
     INSERT INTO channels
@@ -304,30 +331,38 @@ ipcMain.handle('fetch-series-episodes', async (_, playlistId: number, channelId:
     (@name, @tvgId, @tvgName, @logo, @category, @url, @type, @show, @season, @episode, @duration, 0, 0, 0, @plot, @thumbnail, ${playlistId})
   `);
 
-  db.transaction(() => {
-    db.prepare(`DELETE FROM channels WHERE id = ?`).run(channelId);
-    for (const eps of Object.values(info.episodes) as any[][]) {
-      for (const ep of eps) {
-        const ext = ep.container_extension ?? 'mkv';
-        insertChannel.run({
-          name: ep.title || `${channel.show} S${String(ep.season).padStart(2, '0')}E${String(ep.episode_num).padStart(2, '0')}`,
-          tvgId: '',
-          tvgName: channel.show,
-          logo: channel.logo || '',
-          thumbnail: ep.info?.movie_image || null,
-          category: channel.category ?? '',
-          url: `${base}/series/${playlist.login}/${playlist.password}/${ep.id}.${ext}`,
-          type: 'series',
-          show: channel.show,
-          season: ep.season ?? 0,
-          episode: ep.episode_num ?? 0,
-          duration: ep.info?.duration_secs || 0,
-          plot: ep.info?.plot || null,
-        });
+  try {
+    db.transaction(() => {
+      db.prepare(`DELETE FROM channels WHERE id = ?`).run(channelId);
+      for (const [seasonKey, eps] of Object.entries(info.episodes) as [string, any[]][]) {
+        if (!Array.isArray(eps)) continue;
+        for (const ep of eps) {
+          const season = ep.season ?? (parseInt(seasonKey, 10) || 0);
+          const episode = ep.episode_num ?? ep.num ?? 0;
+          const ext = ep.container_extension ?? 'mkv';
+          insertChannel.run({
+            name: ep.title || `${channel.show} S${String(season).padStart(2, '0')}E${String(episode).padStart(2, '0')}`,
+            tvgId: '',
+            tvgName: channel.show,
+            logo: channel.logo || '',
+            thumbnail: ep.info?.movie_image || null,
+            category: channel.category ?? '',
+            url: `${base}/series/${playlist.login}/${playlist.password}/${ep.id}.${ext}`,
+            type: 'series',
+            show: channel.show,
+            season,
+            episode,
+            duration: ep.info?.duration_secs || 0,
+            plot: ep.info?.plot || null,
+          });
+        }
       }
-    }
-    db.prepare(`UPDATE series_info SET episodesFetched = 1 WHERE playlistId = ? AND name = ?`).run(playlistId, channel.show);
-  })();
+      db.prepare(`UPDATE series_info SET episodesFetched = 1 WHERE playlistId = ? AND name = ?`).run(playlistId, channel.show);
+    })();
+  } catch (e) {
+    logError('fetch-series-episodes:db', e, { url, show: channel.show ?? '', seriesId });
+    return { success: false };
+  }
 
   return { success: true };
 });
@@ -475,6 +510,7 @@ ipcMain.handle('refresh-playlist', async (_, playlistId: number) => {
             }
           } catch (e) {
             console.error(`[refresh-playlist] failed to parse response as JSON:`, e);
+            logError('refresh-playlist: JSON parse', e, { url: playlist.url });
           }
         }
       } else {
@@ -483,6 +519,7 @@ ipcMain.handle('refresh-playlist', async (_, playlistId: number) => {
     }
   } catch (e) {
     console.error(`[refresh-playlist] unexpected error:`, e);
+    logError('refresh-playlist', e, { url: playlist.url ?? '' });
     return { success: false };
   }
 
@@ -560,6 +597,7 @@ ipcMain.handle('save-playlist', async (_, playlistInfo, data) => {
               }
             } catch (e) {
               console.error(`[save-playlist] failed to parse response as JSON:`, e);
+              logError('save-playlist: JSON parse', e, { url: playlistInfo.url ?? '' });
             }
           }
         } else {
@@ -568,6 +606,7 @@ ipcMain.handle('save-playlist', async (_, playlistInfo, data) => {
       }
     } catch (e) {
       console.error(`[save-playlist] unexpected error:`, e);
+      logError('save-playlist', e, { url: playlistInfo.url ?? '' });
     }
   }
 
@@ -817,7 +856,10 @@ ipcMain.handle('download-epg', async (_, playlistId: number) => {
   const url = `${host}/xmltv.php?username=${playlist.login}&password=${playlist.password}`;
   console.log(`[download-epg] fetching ${url}`);
   try {
-    const res = await fetch(url, { headers: { 'User-Agent': 'okhttp/4.9.2' } });
+    const abort = new AbortController();
+    const timeout = setTimeout(() => abort.abort(), 120000);
+    const res = await fetch(url, { headers: { 'User-Agent': 'okhttp/4.9.2' }, signal: abort.signal });
+    clearTimeout(timeout);
     console.log(`[download-epg] response status: ${res.status}`);
     if (!res.ok) {
       console.error(`[download-epg] failed with status ${res.status}`);
@@ -830,6 +872,7 @@ ipcMain.handle('download-epg', async (_, playlistId: number) => {
     console.log(`[download-epg] done`);
   } catch (e) {
     console.error(`[download-epg] unexpected error:`, e);
+    logError('download-epg', e, { url });
   }
 });
 
@@ -844,7 +887,10 @@ ipcMain.handle('force-download-epg', async (_, playlistId: number) => {
   const url = `${host}/xmltv.php?username=${playlist.login}&password=${playlist.password}`;
   console.log(`[force-download-epg] fetching ${url}`);
   try {
-    const res = await fetch(url, { headers: { 'User-Agent': 'okhttp/4.9.2' } });
+    const abort = new AbortController();
+    const timeout = setTimeout(() => abort.abort(), 120000);
+    const res = await fetch(url, { headers: { 'User-Agent': 'okhttp/4.9.2' }, signal: abort.signal });
+    clearTimeout(timeout);
     console.log(`[force-download-epg] response status: ${res.status}`);
     if (!res.ok) {
       console.error(`[force-download-epg] failed with status ${res.status}`);
@@ -857,6 +903,7 @@ ipcMain.handle('force-download-epg', async (_, playlistId: number) => {
     console.log(`[force-download-epg] done`);
   } catch (e) {
     console.error(`[force-download-epg] unexpected error:`, e);
+    logError('force-download-epg', e, { url });
   }
 });
 
@@ -869,11 +916,15 @@ ipcMain.handle('get-vod-info', async (_, playlistId: number, vodUrl: string) => 
   const host = (playlist.host as string).replace(/\/$/, '');
   const url = `${host}/player_api.php?username=${playlist.login}&password=${playlist.password}&action=get_vod_info&vod_id=${streamId}`;
   try {
-    const res = await fetch(url, { headers: { 'User-Agent': 'okhttp/4.9.2' } });
+    const abort = new AbortController();
+    const timeout = setTimeout(() => abort.abort(), 15000);
+    const res = await fetch(url, { headers: { 'User-Agent': 'okhttp/4.9.2' }, signal: abort.signal });
+    clearTimeout(timeout);
     if (!res.ok) return null;
     const data = await res.json() as any;
     return data?.info ?? null;
-  } catch {
+  } catch (e) {
+    logError('get-vod-info', e, { url });
     return null;
   }
 });

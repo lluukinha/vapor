@@ -42,7 +42,6 @@
     "labelSeries": "Séries",
     "labelRadio": "Rádio",
     "importPlaylist": "Importar playlist",
-    "hint": "← → Navegar · A Definir padrão · Start Opções · B Voltar",
     "update": "Editar",
     "refresh": "Recarregar lista",
     "refreshEpg": "Atualizar programação",
@@ -76,7 +75,8 @@
     "series": "Séries",
     "radio": "Rádio",
     "settings": "Configurações",
-    "exit": "Sair"
+    "exit": "Sair",
+    "updating": "Atualizando canais..."
   },
   "importPlaylist": {
     "title": "Importar Playlist",
@@ -94,14 +94,12 @@
     "chooseFile": "Escolher arquivo",
     "cancel": "Cancelar",
     "import": "Importar",
-    "hint": "← → Aba · ↑↓ Navegar · A Editar · Start Importar",
     "errorImporting": "Erro ao importar playlist. Tente novamente."
   },
   "epgDay": {
     "title": "Programação do dia",
     "noPrograms": "Sem informações de programação para hoje",
-    "now": "AGORA",
-    "hint": "↑↓ Navegar · B Fechar"
+    "now": "AGORA"
   },
   "options": {
     "showEpg": "Mostrar programação do dia",
@@ -154,5 +152,8 @@
   "gamepad": {
     "Found": "Controle conectado",
     "NotFound": "Nenhum controle conectado"
+  },
+  "player": {
+    "streamError": "Erro encontrado no stream, por favor tente novamente ou escolha outro canal"
   }
 }

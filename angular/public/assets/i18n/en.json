@@ -42,7 +42,6 @@
     "labelSeries": "Series",
     "labelRadio": "Radio",
     "importPlaylist": "Import playlist",
-    "hint": "← → Navigate · A Set as default · Start Options · B Back",
     "update": "Update",
     "refresh": "Refresh",
     "refreshEpg": "Refresh EPG",
@@ -86,7 +85,6 @@
     "chooseFile": "Choose file",
     "cancel": "Cancel",
     "import": "Import",
-    "hint": "← → Tab · ↑↓ Navigate · A Edit · Start Import",
     "errorImporting": "Error importing playlist. Try again."
   },
   "home": {
@@ -95,13 +93,13 @@
     "series": "Series",
     "radio": "Radio",
     "settings": "Settings",
-    "exit": "Exit"
+    "exit": "Exit",
+    "updating": "Updating channels data..."
   },
   "epgDay": {
     "title": "Today's Schedule",
     "noPrograms": "No programme info for today",
-    "now": "NOW",
-    "hint": "↑↓ Navigate · B Close"
+    "now": "NOW"
   },
   "options": {
     "showEpg": "Show EPG",
@@ -154,5 +152,8 @@
   "gamepad": {
     "Found": "Gamepad connected",
     "NotFound": "Gamepad not found"
+  },
+  "player": {
+    "streamError": "Error found on stream, please try again or choose another channel"
   }
 }

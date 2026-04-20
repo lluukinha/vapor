@@ -529,7 +529,9 @@ export class SeriesComponent implements OnInit, OnDestroy {
       show = this.setSeasonsFromSeries(allEpisodes)[0] ?? series;
     } else {
       const rawInfo = this._seriesInfoMap[series.name];
-      const needsFetch = rawInfo && rawInfo['episodesFetched'] === 0;
+      const allEps = series.seasons.flatMap(s => s.episodes);
+      const isPlaceholderOnly = allEps.length === 1 && allEps[0].season === 0 && allEps[0].episode === 0;
+      const needsFetch = rawInfo && (rawInfo['episodesFetched'] === 0 || isPlaceholderOnly);
 
       if (needsFetch) {
         const placeholder = series.seasons[0]?.episodes[0];
@@ -539,7 +541,12 @@ export class SeriesComponent implements OnInit, OnDestroy {
         this._cdr.markForCheck();
 
         const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
-        const result = await window.electronAPI.fetchSeriesEpisodes(playlistId, placeholder.id);
+        let result: { success: boolean } | null = null;
+        try {
+          result = await window.electronAPI.fetchSeriesEpisodes(playlistId, placeholder.id);
+        } catch (e) {
+          console.error('[selectSeries] fetchSeriesEpisodes threw:', e);
+        }
 
         this.loadingSeriesIndex = null;
 

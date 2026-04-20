@@ -368,7 +368,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
           case 'confirm': changed = this._handleGamepadConfirm(channels);   break;
           case 'cancel':  changed = this._handleGamepadCancel();            break;
           case 'start':   changed = this._handleGamepadStart(channels);     break;
-          case 'select':  this.showMultiChoiceDialog('global actions', null, true); changed = true; break;
+          case 'select':  changed = this._handleGamepadSelect(); break;
           case 'secondary':
             if (this.isPlayerFullscreen) {
               this.videoFit = this.videoFit === 'cover' ? 'contain' : 'cover';
@@ -451,6 +451,13 @@ export class ChannelsComponent implements OnInit, OnDestroy {
     } else {
       const activeChannel = channels[this.activeChannelIndex] ?? null;
       this.showMultiChoiceDialog(activeChannel?.category ?? this.selectedCategory$.value!, activeChannel);
+    }
+    return true;
+  }
+
+  private _handleGamepadSelect() {
+    if (!this.isPlayerFullscreen) {
+      this.showMultiChoiceDialog('global actions', null, true);
     }
     return true;
   }

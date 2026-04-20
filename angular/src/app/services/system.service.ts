@@ -21,6 +21,7 @@ export class SystemService {
   private _loadPlaylists$ = new ReplaySubject<void>(1);
   private _isBrowser = false;
   public isLoaded$ = new BehaviorSubject<boolean>(false);
+  public isStartupLoading$ = new BehaviorSubject<boolean>(false);
   public isHome$: Observable<boolean>;
   public isRadioBackground$ = new BehaviorSubject<boolean>(false);
   public isShowingButtons$ = new BehaviorSubject<boolean>(false);
@@ -59,8 +60,16 @@ export class SystemService {
 
     this.defaultPlaylistId$
       .pipe(filter(id => !!id), distinctUntilChanged())
-      .subscribe(id => {
-        if (this._isBrowser) window.electronAPI.downloadEpg(id);
+      .subscribe(async id => {
+        if (!this._isBrowser) return;
+        this.isStartupLoading$.next(true);
+        try {
+          await Promise.all([
+            window.electronAPI.downloadEpg(id),
+            this.refreshPlaylist(id),
+          ]);
+        } catch {}
+        this.isStartupLoading$.next(false);
       });
 
     this.systemName$ = this.settings$

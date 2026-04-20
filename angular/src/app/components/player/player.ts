@@ -2,6 +2,7 @@ import { ChangeDetectorRef, Component, ElementRef, EventEmitter, inject, Input, 
 import { IChannel } from '../../models/channel.model';
 import { BehaviorSubject, distinctUntilChanged, firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
+import { TranslocoModule } from '@jsverse/transloco';
 import { IptvService } from '../../services/iptv.service';
 import { SystemService } from '../../services/system.service';
 
@@ -14,7 +15,7 @@ enum VideoStatus {
 @Component({
   standalone: true,
   selector: 'app-player',
-  imports: [CommonModule],
+  imports: [CommonModule, TranslocoModule],
   templateUrl: './player.html',
   styleUrl: './player.scss',
 })

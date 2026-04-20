@@ -4,7 +4,7 @@ import { GamepadService } from '../../services/gamepad.service';
 import { MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { TranslocoModule } from '@jsverse/transloco';
-import { firstValueFrom, map, Observable, of, shareReplay, Subject, switchMap, takeUntil } from 'rxjs';
+import { firstValueFrom, map, Observable, of, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { ElectronService } from '../../services/electron.service';
 import { SystemService } from '../../services/system.service';
 
@@ -26,6 +26,7 @@ export class HomeComponent implements OnDestroy {
   private _destroy$ = new Subject<void>();
   public isShowingLogo$ = this._system.isShowingLogo$;
   public isShowingButtons$ = this._system.isShowingButtons$;
+  public isStartupLoading$ = this._system.isStartupLoading$;
   public systemName$ = this._system.systemName$;
   public selectedSectionIndex = 0;
 
@@ -88,8 +89,12 @@ export class HomeComponent implements OnDestroy {
 
   constructor() {
     this._gamepad.buttonPressed$
-      .pipe(takeUntil(this._destroy$))
-      .subscribe(async button => {
+      .pipe(
+        withLatestFrom(this.isStartupLoading$),
+        takeUntil(this._destroy$)
+      )
+      .subscribe(async ([button, isLoading]) => {
+        if (isLoading) return;
         const sections = await firstValueFrom(this.sections$);
         switch (button) {
           case 'up':
