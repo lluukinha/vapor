@@ -44,6 +44,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   clearAllProgress: (playlistId: number, type: string) => ipcRenderer.invoke('clear-all-progress', playlistId, type),
   /* DB RELATED */
 
+  platform: process.platform,
   quit: () => ipcRenderer.invoke('quit'),
   openExternal: (url: string) => ipcRenderer.invoke('open-external', url),
   downloadEpg: (playlistId: number) => ipcRenderer.invoke('download-epg', playlistId),

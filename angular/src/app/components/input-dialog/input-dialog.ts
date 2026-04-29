@@ -29,6 +29,7 @@ export class InputDialog implements AfterViewInit, OnDestroy {
   public activeRow = 0;
   public activeCol = 0;
   public isGamepad = false;
+  public readonly isLinux = window.electronAPI.platform === 'linux';
 
   public readonly rows = [
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-'],
@@ -49,7 +50,7 @@ export class InputDialog implements AfterViewInit, OnDestroy {
     this._gamepad.hasGamepad$
       .pipe(takeUntil(this._destroy$))
       .subscribe(v => {
-        this.isGamepad = v;
+        this.isGamepad = v && !this.isLinux;
         this._cdr.markForCheck();
       });
 
@@ -141,9 +142,12 @@ export class InputDialog implements AfterViewInit, OnDestroy {
 
   // Native input mode: sync value on every input event (handles typing, backspace, arrows, paste natively)
   onNativeInput(event: Event) {
-    const input = event.target as HTMLInputElement;
-    this.text = this.maxLength !== null ? input.value.slice(0, this.maxLength) : input.value;
-    this._cdr.markForCheck();
+    const sync = () => {
+      const input = event.target as HTMLInputElement;
+      this.text = this.maxLength !== null ? input.value.slice(0, this.maxLength) : input.value;
+      this._cdr.markForCheck();
+    };
+    this.isLinux ? setTimeout(sync, 1) : sync();
   }
 
   // Native input mode: only intercept Enter / Escape / ArrowDown

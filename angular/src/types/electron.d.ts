@@ -64,6 +64,7 @@ declare global {
       clearAllProgress(playlistId: number, type: string): any;
       /* DB RELATED */
 
+      platform: string;
       quit(): void;
       openExternal(url: string): Promise<void>;
       downloadEpg(playlistId: number): Promise<void>;
