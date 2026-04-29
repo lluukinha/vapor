@@ -48,8 +48,7 @@ export class ControllerActionComponent {
   private readonly _gamepad = inject(GamepadService);
 
   protected readonly ControllerType = ControllerType;
-  // protected readonly controllerType$ = inject(GamepadService).controllerType$;
-  protected readonly controllerType$ = of(ControllerType.Keyboard);
+  protected readonly controllerType$ = this._gamepad.controllerType$;
 
   protected isFaceButton(): boolean {
     return FACE_BUTTONS.has(this.action);
