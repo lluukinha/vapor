@@ -3,17 +3,19 @@ import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { BehaviorSubject, firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { MediaTypeEnum } from '../../models/channel.model';
-import { GamepadService } from '../../services/gamepad.service';
+import { GamepadService, UiAction } from '../../services/gamepad.service';
 import { SystemService } from '../../services/system.service';
 import { DialogService } from '../../services/dialog.service';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
+import { ActionBarComponent } from "../../components/action-bar/action-bar";
+import { ControllerActionComponent } from "../../components/controller-action/controller-action";
 
 type NavItem = 'name' | 'pin' | 'language' | 'deleteMoviesHistory' | 'deleteSeriesHistory' | 'playlists' | 'chooseBg' | 'openFolder';
 
 @Component({
   standalone: true,
   selector: 'app-settings',
-  imports: [CommonModule, TranslocoModule],
+  imports: [CommonModule, TranslocoModule, ActionBarComponent, ControllerActionComponent],
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
 })
@@ -181,6 +183,10 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   goToPlaylists() {
     this._router.navigateByUrl('/playlists');
+  }
+
+  fakePress(action: UiAction) {
+    this._gamepad.setButtonPressed(action);
   }
 
   ngOnDestroy() {

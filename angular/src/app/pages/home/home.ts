@@ -1,17 +1,19 @@
 import { ChangeDetectorRef, Component, inject, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
-import { GamepadService } from '../../services/gamepad.service';
+import { GamepadService, UiAction } from '../../services/gamepad.service';
 import { MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { TranslocoModule } from '@jsverse/transloco';
 import { firstValueFrom, map, Observable, of, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { ElectronService } from '../../services/electron.service';
 import { SystemService } from '../../services/system.service';
+import { ActionBarComponent } from "../../components/action-bar/action-bar";
+import { ControllerActionComponent } from "../../components/controller-action/controller-action";
 
 @Component({
   standalone: true,
   selector: 'app-home',
-  imports: [CommonModule, TranslocoModule],
+  imports: [CommonModule, TranslocoModule, ActionBarComponent, ControllerActionComponent],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
@@ -160,6 +162,10 @@ export class HomeComponent implements OnDestroy {
 
   quit() {
     this._electron.quit();
+  }
+
+  fakePress(action: UiAction) {
+    this._gamepad.setButtonPressed(action);
   }
 
   ngOnDestroy() {

@@ -5,15 +5,17 @@ import { buildCategoryDisplayItems, CategoryDisplayItem, stripGroupPrefix } from
 import { CommonModule } from '@angular/common';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { Router } from '@angular/router';
-import { GamepadService } from '../../services/gamepad.service';
+import { GamepadService, UiAction } from '../../services/gamepad.service';
 import { VodPlayerComponent } from '../../components/vod-player/vod-player';
 import { SystemService } from '../../services/system.service';
 import { DialogService } from '../../services/dialog.service';
+import { ControllerActionComponent } from "../../components/controller-action/controller-action";
+import { ActionBarComponent } from "../../components/action-bar/action-bar";
 
 @Component({
   standalone: true,
   selector: 'app-vod',
-  imports: [CommonModule, VodPlayerComponent, TranslocoModule],
+  imports: [CommonModule, VodPlayerComponent, TranslocoModule, ControllerActionComponent, ActionBarComponent],
   templateUrl: './vod.html',
   styleUrl: './vod.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -573,6 +575,10 @@ export class VodComponent implements OnInit, OnDestroy {
   onChannelHover(index: number) {
     if (this.activeSection !== 'channels') return;
     this.activeChannelIndex = index;
+  }
+
+  fakePress(action: UiAction) {
+    this._gamepad.setButtonPressed(action);
   }
 
   private resetIndexes() {

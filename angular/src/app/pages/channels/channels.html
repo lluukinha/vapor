@@ -252,79 +252,40 @@
    </main>
  </div>
 
-<div class="w-full h-[56px] bg-black flex items-center justify-between border-t border-white/10">
-  <div class="flex items-center gap-2 h-full">
+<app-action-bar>
+  <ng-container left>
     <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('cancel')">
       <app-controller-action [action]="'cancel'" />
       <span class="text-white text-xs font-bold uppercase tracking-widest">
-        Back
+        @if (activeSection === 'category') {
+          Back
+        }
+        @if (activeSection === 'channels') {
+          Categories
+        }
       </span>
     </div>
 
-    @if (activeSection === 'category') {
-      @if (!!(selectedCategory$ | async)) {
-      <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('right')">
-        <app-controller-action [action]="'right'" />
-        <span class="text-white text-xs font-bold uppercase tracking-widest">
-          Channels
-        </span>
-      </div>
-      }
+    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3">
+      <app-controller-action [action]="'up'" />
+      <span class="text-white text-xs font-bold uppercase tracking-widest">Navigate</span>
+    </div>
+  </ng-container>
 
-      <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3">
-        <app-controller-action [action]="'up'" />
-        <span class="text-white text-xs font-bold uppercase tracking-widest">
-          Move categories
-        </span>
-      </div>
-    }
-
-    @if (activeSection === 'channels') {
-      <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('left')">
-        <app-controller-action [action]="'left'" />
-        <span class="text-white text-xs font-bold uppercase tracking-widest">
-          Categories
-        </span>
-      </div>
-
-      <div class="flex gap-2 items-center h-full cursor-default px-3">
-        <app-controller-action [action]="'up'" />
-        <span class="text-white text-xs font-bold uppercase tracking-widest">
-          Move channels
-        </span>
-      </div>
-    }
-
-  </div>
-
-  <div class="flex items-center gap-2 h-full">
+  <ng-container right>
     <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('select')">
       <app-controller-action [action]="'select'" />
-      <span class="text-white text-xs font-bold uppercase tracking-widest">
-        Global actions
-      </span>
+      <span class="text-white text-xs font-bold uppercase tracking-widest">Global actions</span>
     </div>
 
     <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('start')">
       <app-controller-action [action]="'start'" />
-      <span class="text-white text-xs font-bold uppercase tracking-widest">
-        Actions
-      </span>
-    </div>
-
-    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('tertiary')">
-      <app-controller-action [action]="'tertiary'" />
-      <span class="text-white text-xs font-bold uppercase tracking-widest">
-        Search
-      </span>
+      <span class="text-white text-xs font-bold uppercase tracking-widest">Actions</span>
     </div>
 
     <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('confirm')">
       <app-controller-action [action]="'confirm'" />
-      <span class="text-white text-xs font-bold uppercase tracking-widest">
-        Confirm
-      </span>
+      <span class="text-white text-xs font-bold uppercase tracking-widest">Select</span>
     </div>
-
-  </div>
-</div>
+  </ng-container>
+</app-action-bar>

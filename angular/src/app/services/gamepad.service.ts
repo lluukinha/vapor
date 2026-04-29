@@ -61,11 +61,11 @@ export class GamepadService {
       let buttonPressed: UiAction | null = null;
       switch (event.code) {
         case 'Space':
-          buttonPressed = 'confirm';
+          buttonPressed = 'start';
         break;
         case 'Enter':
         case 'NumpadEnter':
-          buttonPressed = 'start';
+          buttonPressed = 'confirm';
         break;
         case 'ControlLeft':
         case 'ControlRight':
@@ -73,7 +73,7 @@ export class GamepadService {
         break;
         case 'AltRight':
         case 'AltLeft':
-          // put some action here
+          buttonPressed = 'select';
         break;
         case 'ShiftLeft':
           buttonPressed = 'secondary';

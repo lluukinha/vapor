@@ -8,10 +8,10 @@ const FACE_BUTTONS = new Set<UiAction>(['confirm', 'cancel', 'secondary', 'terti
 const KEYBOARD_LABELS: Record<UiAction, string> = {
   confirm:   'SPACE',
   cancel:    'ESC',
-  secondary: 'SHIFT',
+  secondary: 'L.SHIFT',
   tertiary:  'CTRL',
   start:     'ENTER',
-  select:    'ALT',
+  select:    'R.Shift',
   left:      '',
   right:     '',
   up:        '',

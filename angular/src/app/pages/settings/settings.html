@@ -1,19 +1,7 @@
-<div class="flex h-full flex-col w-full p-8 gap-8">
+<div class="flex h-[calc(100%-56px)] flex-col w-full p-8 gap-8">
 
-  <div class="flex w-full items-center justify-between">
-    <button
-      (click)="goHome()"
-      class="text-gray-400 hover:text-white transition-colors flex items-center gap-2"
-    >
-      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
-      </svg>
-      {{ 'common.back' | transloco }}
-    </button>
+  <div class="flex w-full items-center justify-center">
     <span class="text-4xl font-semibold">{{ 'settings.title' | transloco }}</span>
-    <div class="text-white text-lg cursor-pointer" (click)="goHome()">
-      {{ systemName$ | async }}
-    </div>
   </div>
 
   <div class="flex flex-col items-center justify-center flex-1">
@@ -108,3 +96,26 @@
   </div>
 
 </div>
+
+<app-action-bar>
+  <ng-container left>
+    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('cancel')">
+      <app-controller-action [action]="'cancel'" />
+      <span class="text-white text-xs font-bold uppercase tracking-widest">
+        Back
+      </span>
+    </div>
+
+    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3">
+      <app-controller-action [action]="'up'" />
+      <span class="text-white text-xs font-bold uppercase tracking-widest">Navigate</span>
+    </div>
+  </ng-container>
+
+  <ng-container right>
+    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('confirm')">
+      <app-controller-action [action]="'confirm'" />
+      <span class="text-white text-xs font-bold uppercase tracking-widest">Select</span>
+    </div>
+  </ng-container>
+</app-action-bar>

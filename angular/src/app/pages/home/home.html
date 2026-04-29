@@ -1,5 +1,5 @@
 
-<div class="flex h-full flex-col w-full justify-around relative">
+<div class="flex h-[calc(100%-56px)] flex-col w-full justify-around relative">
 
   <div
     class="flex w-full justify-center text-white opacity-0 font-semibold text-shadow text-9xl"
@@ -63,3 +63,19 @@
     </div>
   }
 </div>
+
+<app-action-bar>
+  <ng-container left>
+    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3">
+      <app-controller-action [action]="'up'" />
+      <span class="text-white text-xs font-bold uppercase tracking-widest">Navigate</span>
+    </div>
+  </ng-container>
+
+  <ng-container right>
+    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('confirm')">
+      <app-controller-action [action]="'confirm'" />
+      <span class="text-white text-xs font-bold uppercase tracking-widest">Select</span>
+    </div>
+  </ng-container>
+</app-action-bar>

@@ -4,15 +4,17 @@ import { BehaviorSubject, firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { IChannel, MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
-import { GamepadService } from '../../services/gamepad.service';
+import { GamepadService, UiAction } from '../../services/gamepad.service';
 import { SystemService } from '../../services/system.service';
 import { DialogService } from '../../services/dialog.service';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
+import { ActionBarComponent } from "../../components/action-bar/action-bar";
+import { ControllerActionComponent } from "../../components/controller-action/controller-action";
 
 @Component({
   standalone: true,
   selector: 'app-radio',
-  imports: [CommonModule, TranslocoModule],
+  imports: [CommonModule, TranslocoModule, ActionBarComponent, ControllerActionComponent],
   templateUrl: './radio.html',
   styleUrl: './radio.scss',
 })
@@ -127,6 +129,10 @@ export class RadioComponent implements OnInit, OnDestroy {
     const result = await this._dialogService.openMultiChoice(channel.name, null, options);
     this._canInput$.next(true);
     if (result !== null) await options[result].callback();
+  }
+
+  fakePress(action: UiAction) {
+    this._gamepad.setButtonPressed(action);
   }
 
   private async _reload() {

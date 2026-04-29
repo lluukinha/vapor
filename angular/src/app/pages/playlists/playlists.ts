@@ -3,17 +3,19 @@ import { BehaviorSubject, combineLatest, firstValueFrom, map, Subject, takeUntil
 import { CommonModule } from '@angular/common';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { Router } from '@angular/router';
-import { GamepadService } from '../../services/gamepad.service';
+import { GamepadService, UiAction } from '../../services/gamepad.service';
 import { SystemService } from '../../services/system.service';
 import { MatDialog } from '@angular/material/dialog';
 import { ImportPlaylistDialog } from '../../components/import-playlist-dialog/import-playlist-dialog';
 import { DialogService } from '../../services/dialog.service';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { ActionBarComponent } from "../../components/action-bar/action-bar";
+import { ControllerActionComponent } from "../../components/controller-action/controller-action";
 
 @Component({
   standalone: true,
   selector: 'app-playlists',
-  imports: [CommonModule, TranslocoModule, MatProgressSpinnerModule],
+  imports: [CommonModule, TranslocoModule, MatProgressSpinnerModule, ActionBarComponent, ControllerActionComponent],
   templateUrl: './playlists.html',
   styleUrl: './playlists.scss',
 })
@@ -170,6 +172,10 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
 
   async setDefaultPlaylist(playlistId: number) {
     await this._system.setDefaultPlaylist(playlistId);
+  }
+
+  fakePress(action: UiAction) {
+    this._gamepad.setButtonPressed(action);
   }
 
   ngOnDestroy(): void {

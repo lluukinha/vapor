@@ -9,11 +9,12 @@ import { SystemService } from '../../services/system.service';
 import { DialogService } from '../../services/dialog.service';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { ControllerActionComponent } from '../../components/controller-action/controller-action';
+import { ActionBarComponent } from '../../components/action-bar/action-bar';
 
 @Component({
   standalone: true,
   selector: 'app-channels',
-  imports: [CommonModule, PlayerComponent, TranslocoModule, ControllerActionComponent],
+  imports: [CommonModule, PlayerComponent, TranslocoModule, ControllerActionComponent, ActionBarComponent],
   templateUrl: './channels.html',
   styleUrl: './channels.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
