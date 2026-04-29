@@ -221,6 +221,7 @@ export enum ControllerType {
 }
 
 function detectControllerType(gamepad: Gamepad): ControllerType {
+  console.log(gamepad);
   const id = gamepad.id.toLowerCase();
   if (id.includes('054c') || id.includes('dualshock') || id.includes('dualsense') || id.includes('playstation'))
     return ControllerType.PlayStation;

@@ -4,6 +4,8 @@ import { firstValueFrom } from 'rxjs';
 import { IChannel } from '../models/channel.model';
 import { PinDialog } from '../components/pin-dialog/pin-dialog';
 import { InputDialog } from '../components/input-dialog/input-dialog';
+import { InputDialogSteamDeck } from '../components/input-dialog-steamdeck/input-dialog-steamdeck';
+import { GamepadService } from './gamepad.service';
 import { MultiChoiceDialog } from '../components/multi-choice-dialog/multi-choice-dialog';
 import { ConfirmDialog } from '../components/confirm-dialog/confirm-dialog';
 import { EpgDayDialog } from '../components/epg-day-dialog/epg-day-dialog';
@@ -22,6 +24,8 @@ export interface IDialogOption {
 @Injectable({ providedIn: 'root' })
 export class DialogService {
   private readonly _dialog = inject(MatDialog);
+  private readonly _gamepad = inject(GamepadService);
+  private readonly _isSteamDeck = window.electronAPI.platform === 'linux';
 
   async openPin(): Promise<boolean> {
     const ref = this._dialog.open(PinDialog, { width: '280px' });
@@ -36,10 +40,12 @@ export class DialogService {
   }
 
   async openInput(filter: string = '', heading?: string, maxLength?: number): Promise<string | null> {
-    const ref = this._dialog.open(InputDialog, {
-      data: { filter, heading, maxLength },
-      width: '700px',
-    });
+    const data = { filter, heading, maxLength };
+    if (this._isSteamDeck && this._gamepad.hasGamepad$.getValue()) {
+      const ref = this._dialog.open(InputDialogSteamDeck, { data, width: '700px' });
+      return firstValueFrom(ref.afterClosed());
+    }
+    const ref = this._dialog.open(InputDialog, { data, width: '700px' });
     return firstValueFrom(ref.afterClosed());
   }
 

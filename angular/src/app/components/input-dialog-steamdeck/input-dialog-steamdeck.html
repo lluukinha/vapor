@@ -1,0 +1,46 @@
+<div class="flex flex-col gap-4 p-6 bg-gray-900 text-white select-none w-full">
+  <h3 class="text-sm font-semibold tracking-widest text-gray-400 uppercase">{{ heading }}</h3>
+
+  <input
+    #inputEl
+    autofocus
+    type="search"
+    [value]="text"
+    [attr.maxlength]="maxLength"
+    class="bg-gray-800 px-4 py-3 rounded-lg text-lg font-mono min-h-12 text-white outline-none border transition-colors"
+    [class.border-gray-400]="focusState === 'input'"
+    [class.border-gray-700]="focusState !== 'input'"
+    (focus)="onInputFocus()"
+    (blur)="onInputBlur()"
+    (input)="onNativeInput($event)"
+    (keydown)="onNativeKeyDown($event)"
+  />
+
+  <div class="flex items-center justify-between mt-1">
+    <button
+      tabindex="-1"
+      type="button"
+      class="flex items-center gap-2 text-xs uppercase tracking-widest font-bold px-4 py-2 rounded-lg transition-colors"
+      [class.bg-gray-700]="focusState === 'cancel'"
+      [class.text-white]="focusState === 'cancel'"
+      [class.text-gray-500]="focusState !== 'cancel'"
+      (click)="cancel()"
+    >
+      <app-controller-action [action]="'cancel'" />
+      <span>Cancel</span>
+    </button>
+
+    <button
+      tabindex="-1"
+      type="button"
+      class="flex items-center gap-2 text-xs uppercase tracking-widest font-bold px-4 py-2 rounded-lg transition-colors"
+      [class.bg-white]="focusState === 'apply'"
+      [class.text-black]="focusState === 'apply'"
+      [class.text-gray-500]="focusState !== 'apply'"
+      (click)="submit()"
+    >
+      <app-controller-action [action]="'r2'" />
+      <span>Apply</span>
+    </button>
+  </div>
+</div>

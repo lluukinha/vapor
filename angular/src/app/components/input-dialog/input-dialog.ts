@@ -29,9 +29,6 @@ export class InputDialog implements AfterViewInit, OnDestroy {
   public activeRow = 0;
   public activeCol = 0;
   public isGamepad = false;
-  public hasGamepad = false;
-  public readonly isLinux = window.electronAPI.platform === 'linux';
-  private _prevNativeValue = '';
 
   public readonly rows = [
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-'],
@@ -48,30 +45,17 @@ export class InputDialog implements AfterViewInit, OnDestroy {
     this.text = data?.filter ?? '';
     this.heading = data?.heading ?? 'Search';
     this.maxLength = data?.maxLength ?? null;
-    this._prevNativeValue = this.text;
 
     this._gamepad.hasGamepad$
       .pipe(takeUntil(this._destroy$))
       .subscribe(v => {
-        this.hasGamepad = v;
-        this.isGamepad = v && !this.isLinux;
+        this.isGamepad = v;
         this._cdr.markForCheck();
       });
 
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
       .subscribe(button => {
-        // Steam Deck: native input mode but still handle cancel/confirm via gamepad
-        if (this.isLinux && this.hasGamepad) {
-          switch (button) {
-            case 'cancel': this.cancel(); break;
-            case 'start':
-            case 'r2':     this.submit(); break;
-          }
-          this._cdr.markForCheck();
-          return;
-        }
-
         if (!this.isGamepad) return;
         switch (button) {
           case 'up':    this._moveRow(-1); break;
@@ -158,24 +142,7 @@ export class InputDialog implements AfterViewInit, OnDestroy {
   // Native input mode: sync value on every input event (handles typing, backspace, arrows, paste natively)
   onNativeInput(event: Event) {
     const input = event.target as HTMLInputElement;
-    const raw = input.value;
-
-    if (this.isLinux) {
-      const added = raw.slice(this._prevNativeValue.length);
-      // Detect doubled sequence (e.g. "aa", "abab") caused by Steam Deck keyboard firing twice
-      if (added.length > 1 && added.length % 2 === 0 && added.slice(0, added.length / 2) === added.slice(added.length / 2)) {
-        const corrected = this._prevNativeValue + added.slice(0, added.length / 2);
-        input.value = corrected;
-        this._prevNativeValue = corrected;
-        this.text = this.maxLength !== null ? corrected.slice(0, this.maxLength) : corrected;
-        this._cdr.markForCheck();
-        return;
-      }
-      if (raw === this._prevNativeValue) return; // same-value duplicate event, ignore
-      this._prevNativeValue = raw;
-    }
-
-    this.text = this.maxLength !== null ? raw.slice(0, this.maxLength) : raw;
+    this.text = this.maxLength !== null ? input.value.slice(0, this.maxLength) : input.value;
     this._cdr.markForCheck();
   }
 
