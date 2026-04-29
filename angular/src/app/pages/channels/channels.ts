@@ -4,15 +4,16 @@ import { buildCategoryDisplayItems, CategoryDisplayItem, stripGroupPrefix } from
 import { CommonModule } from '@angular/common';
 import { PlayerComponent } from '../../components/player/player';
 import { Router } from '@angular/router';
-import { GamepadService } from '../../services/gamepad.service';
+import { GamepadService, UiAction } from '../../services/gamepad.service';
 import { SystemService } from '../../services/system.service';
 import { DialogService } from '../../services/dialog.service';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
+import { ControllerActionComponent } from '../../components/controller-action/controller-action';
 
 @Component({
   standalone: true,
   selector: 'app-channels',
-  imports: [CommonModule, PlayerComponent, TranslocoModule],
+  imports: [CommonModule, PlayerComponent, TranslocoModule, ControllerActionComponent],
   templateUrl: './channels.html',
   styleUrl: './channels.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -534,6 +535,10 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   playerClicked() {
     this.isPlayerFullscreen = !this.isPlayerFullscreen;
+  }
+
+  fakePress(action: UiAction) {
+    this._gamepad.setButtonPressed(action);
   }
 
   private scrollCategoryIntoView() {

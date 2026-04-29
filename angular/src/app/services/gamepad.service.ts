@@ -16,6 +16,7 @@ export class GamepadService {
 
   public buttonPressed$ = new Subject<UiAction | null>();
   public hasGamepad$ = new BehaviorSubject<boolean>(false);
+  public controllerType$ = new BehaviorSubject<ControllerType>(ControllerType.Keyboard);
 
   constructor(@Inject(PLATFORM_ID) platformId: Object) {
     this._isBrowser = isPlatformBrowser(platformId);
@@ -26,16 +27,20 @@ export class GamepadService {
       console.log('Gamepad connected => ', event.gamepad);
       this._gamepadIndex$.next(event.gamepad.index);
       this.hasGamepad$.next(true);
+      this.controllerType$.next(detectControllerType(event.gamepad));
       this._startPolling();
     });
 
     window.addEventListener('gamepaddisconnected', (event: GamepadEvent) => {
       console.log('Gamepad disconnected => ', event.gamepad);
-      const stillConnected = navigator.getGamepads().some(g => g !== null && g.index !== event.gamepad.index);
-      this.hasGamepad$.next(stillConnected);
+      const stillConnected = navigator.getGamepads().find(g => g !== null && g.index !== event.gamepad.index) ?? null;
+      this.hasGamepad$.next(!!stillConnected);
       if (!stillConnected) {
         this._gamepadIndex$.next(null);
+        this.controllerType$.next(ControllerType.Keyboard);
         this._stopPolling();
+      } else {
+        this.controllerType$.next(detectControllerType(stillConnected));
       }
     });
 
@@ -44,6 +49,7 @@ export class GamepadService {
     if (existing) {
       this._gamepadIndex$.next(existing.index);
       this.hasGamepad$.next(true);
+      this.controllerType$.next(detectControllerType(existing));
       this._startPolling();
     }
 
@@ -204,6 +210,25 @@ const getUIActionFromButton = (button: number): UiAction | null => {
     case 9:  return 'start';
     default: return null;
   }
+}
+
+export enum ControllerType {
+  Keyboard    = 'keyboard',
+  PlayStation = 'playstation',
+  Xbox        = 'xbox',
+  Steam       = 'steam',
+  Generic     = 'generic',
+}
+
+function detectControllerType(gamepad: Gamepad): ControllerType {
+  const id = gamepad.id.toLowerCase();
+  if (id.includes('054c') || id.includes('dualshock') || id.includes('dualsense') || id.includes('playstation'))
+    return ControllerType.PlayStation;
+  if (id.includes('045e') || id.includes('xbox') || id.includes('xinput'))
+    return ControllerType.Xbox;
+  if (id.includes('valve') || id.includes('steam'))
+    return ControllerType.Steam;
+  return ControllerType.Generic;
 }
 
 export const GAMEPAD_MAPPING = {

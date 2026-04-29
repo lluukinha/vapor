@@ -1,0 +1,213 @@
+@let controllerType = controllerType$ | async;
+@if (controllerType !== null) {
+
+  @if (controllerType === ControllerType.Keyboard) {
+    @switch (action) {
+      @case('left') {
+        <ng-container [ngTemplateOutlet]="left" />
+      }
+
+      @case('right') {
+        <ng-container [ngTemplateOutlet]="right" />
+      }
+
+      @case('up') {
+        <ng-container [ngTemplateOutlet]="vertical" />
+      }
+      @case('down') {
+        <ng-container [ngTemplateOutlet]="vertical" />
+      }
+      @default {
+        <span class="text-black text-xs font-bold uppercase tracking-widest px-2 py-1 bg-white rounded-xl">
+          {{ getKeyboardLabel() }}
+        </span>
+      }
+    }
+
+  } @else if (controllerType === ControllerType.PlayStation) {
+    @switch (action) {
+
+      @case ('confirm') {
+        <svg class="size-7" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+          <circle fill="#EDECEB" cx="10" cy="10" r="10"/>
+          <polygon fill="#1a1a1a" points="13.987,7.064 12.937,6.016 10,8.951 7.065,6.016 6.017,7.064 8.952,10 6.017,12.936 7.065,13.986 10,11.051 12.937,13.986 13.987,12.936 11.052,10"/>
+        </svg>
+      }
+
+      @case ('cancel') {
+        <svg class="size-7" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+          <circle fill="#EDECEB" cx="10" cy="10" r="10"/>
+          <path fill="#1a1a1a" d="M10,6.821c1.754,0,3.178,1.426,3.178,3.179c0,1.752-1.424,3.178-3.178,3.178c-1.752,0-3.178-1.426-3.178-3.178C6.822,8.247,8.248,6.821,10,6.821 M10,5.579c-2.441,0-4.42,1.979-4.42,4.421c0,2.441,1.979,4.42,4.42,4.42s4.422-1.979,4.422-4.42C14.422,7.559,12.441,5.579,10,5.579L10,5.579z"/>
+        </svg>
+      }
+
+      @case ('secondary') {
+        <svg class="size-7" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+          <circle fill="#EDECEB" cx="10" cy="10" r="10"/>
+          <path fill="#1a1a1a" d="M12.718,7.283v5.434H7.282V7.283H12.718 M13.961,6.039H6.04v7.92h7.921V6.039L13.961,6.039z"/>
+        </svg>
+      }
+
+      @case ('tertiary') {
+        <svg class="size-7" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+          <circle fill="#EDECEB" cx="10" cy="10" r="10"/>
+          <path fill="#1a1a1a" d="M10,7.587l1.269,2.197l1.27,2.198H7.464l1.269-2.198L10,7.587 M10,5.248L7.72,9.2l-2.282,3.953h4.563h4.563L12.282,9.2L10,5.248L10,5.248z"/>
+        </svg>
+      }
+
+      @case ('l2') {
+        <svg class="size-7" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 20.004 21.08">
+          <defs>
+            <linearGradient id="ps_l2_g1" gradientUnits="userSpaceOnUse" x1="-975.3652" y1="0" x2="-975.3652" y2="21.0801" gradientTransform="matrix(1 0 0 1 985.3672 0)">
+              <stop offset="0" style="stop-color:#5A5B5E"/>
+              <stop offset="0.2088" style="stop-color:#525255"/>
+              <stop offset="0.5493" style="stop-color:#3B3B3D"/>
+              <stop offset="0.9769" style="stop-color:#161415"/>
+              <stop offset="1" style="stop-color:#141213"/>
+            </linearGradient>
+            <linearGradient id="ps_l2_g2" gradientUnits="userSpaceOnUse" x1="-207.5557" y1="0" x2="-207.5557" y2="21.0801" gradientTransform="matrix(-1 0 0 1 -197.5537 0)">
+              <stop offset="0" style="stop-color:#5A5B5E"/>
+              <stop offset="0.0231" style="stop-color:#58595C"/>
+              <stop offset="0.4507" style="stop-color:#333234"/>
+              <stop offset="0.7912" style="stop-color:#1C1B1C"/>
+              <stop offset="1" style="stop-color:#141213"/>
+            </linearGradient>
+          </defs>
+          <path fill="url(#ps_l2_g1)" d="M20.003,18.628c0,1.616-1.308,2.451-2.925,2.451H2.459c-1.617,0-2.606-1.229-2.441-2.451c0.096-0.702,0.42-2.051,1.453-5.415c0.736-2.395,2.053-6.158,3.494-8.312C6.728,2.267,9.292,0,12.477,0c2.287,0,4.641,1.411,5.822,3.928c1.707,3.635,1.705,8.795,1.705,8.795L20.003,18.628z"/>
+          <path fill="url(#ps_l2_g2)" d="M12.477,1.763c1.738,0,3.397,1.145,4.229,2.914c1.514,3.226,1.537,8,1.537,8.048l-0.001,5.902c0,0.281-0.091,0.376-0.175,0.441c-0.201,0.154-0.57,0.248-0.988,0.248H2.459c-0.271,0-0.486-0.077-0.609-0.217c-0.038-0.043-0.1-0.132-0.085-0.236c0.099-0.726,0.554-2.405,1.392-5.134c0.504-1.644,1.834-5.698,3.271-7.847C7.458,4.344,9.613,1.763,12.477,1.763 M12.477,0C9.292,0,6.728,2.267,4.965,4.902c-1.441,2.153-2.758,5.917-3.494,8.312c-1.033,3.364-1.357,4.713-1.453,5.415c-0.165,1.222,0.824,2.451,2.441,2.451h14.619c1.617,0,2.925-0.835,2.925-2.451l0.001-5.905c0,0,0.002-5.161-1.705-8.795C17.118,1.411,14.764,0,12.477,0L12.477,0z"/>
+          <path fill="#FFFFFF" d="M5.688,15.924V8.525h1.549v6.051h3.666v1.349H5.688z"/>
+          <path fill="#FFFFFF" d="M11.282,15.924c0-0.342,0.027-0.661,0.084-0.958c0.055-0.297,0.162-0.591,0.322-0.881c0.16-0.289,0.385-0.582,0.674-0.88c0.291-0.297,0.672-0.616,1.148-0.958c0.268-0.186,0.488-0.354,0.662-0.502c0.176-0.148,0.314-0.289,0.418-0.424c0.105-0.133,0.18-0.268,0.225-0.4c0.043-0.135,0.066-0.279,0.066-0.435c0-0.187-0.027-0.343-0.078-0.468c-0.053-0.127-0.125-0.227-0.217-0.301c-0.094-0.074-0.203-0.127-0.33-0.156c-0.125-0.029-0.26-0.045-0.4-0.045c-0.334,0-0.598,0.095-0.791,0.284s-0.291,0.533-0.291,1.03h-1.393c0-0.802,0.211-1.428,0.631-1.877S13.024,8.28,13.79,8.28c0.371,0,0.711,0.046,1.02,0.134c0.307,0.09,0.572,0.223,0.791,0.401s0.389,0.403,0.512,0.675s0.184,0.588,0.184,0.952c0,0.282-0.037,0.538-0.111,0.769s-0.195,0.457-0.361,0.68c-0.168,0.224-0.389,0.45-0.664,0.68c-0.273,0.23-0.609,0.487-1.002,0.77c-0.283,0.207-0.52,0.433-0.713,0.674c-0.193,0.242-0.297,0.459-0.313,0.652h3.188v1.259H11.282z"/>
+        </svg>
+      }
+
+      @case ('r2') {
+        <svg class="size-7" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 20.005 21.079">
+          <defs>
+            <linearGradient id="ps_r2_g1" gradientUnits="userSpaceOnUse" x1="-1193.3125" y1="0" x2="-1193.3125" y2="21.0796" gradientTransform="matrix(-1 0 0 1 -1183.3096 0)">
+              <stop offset="0" style="stop-color:#5B5B5F"/>
+              <stop offset="0.2088" style="stop-color:#535356"/>
+              <stop offset="0.5493" style="stop-color:#3C3C3E"/>
+              <stop offset="0.9769" style="stop-color:#161616"/>
+              <stop offset="1" style="stop-color:#141414"/>
+            </linearGradient>
+            <linearGradient id="ps_r2_g2" gradientUnits="userSpaceOnUse" x1="10.0024" y1="0" x2="10.0024" y2="21.0796">
+              <stop offset="0" style="stop-color:#5B5B5F"/>
+              <stop offset="0.0231" style="stop-color:#59595D"/>
+              <stop offset="0.4507" style="stop-color:#333335"/>
+              <stop offset="0.7912" style="stop-color:#1C1C1D"/>
+              <stop offset="1" style="stop-color:#141414"/>
+            </linearGradient>
+          </defs>
+          <path fill="url(#ps_r2_g1)" d="M0.002,18.628c0,1.617,1.308,2.451,2.925,2.451h14.618c1.617,0,2.607-1.229,2.443-2.451c-0.096-0.702-0.422-2.051-1.455-5.415c-0.734-2.395-2.051-6.158-3.492-8.311C13.277,2.267,10.712,0,7.528,0C5.241,0,2.887,1.411,1.706,3.928C-0.002,7.563,0,12.724,0,12.724L0.002,18.628z"/>
+          <path fill="url(#ps_r2_g2)" d="M7.528,1.763c2.864,0,5.018,2.581,6.047,4.12c1.438,2.149,2.768,6.203,3.273,7.847c0.838,2.729,1.293,4.408,1.391,5.135c0.016,0.104-0.047,0.192-0.084,0.236c-0.123,0.139-0.34,0.217-0.611,0.217H2.927c-0.418,0-0.788-0.094-0.988-0.249c-0.084-0.065-0.175-0.16-0.175-0.44v-5.903c0-0.048,0.023-4.822,1.537-8.048C4.131,2.907,5.791,1.763,7.528,1.763 M7.528,0C5.241,0,2.887,1.411,1.706,3.928C-0.002,7.563,0,12.724,0,12.724l0.002,5.904c0,1.617,1.308,2.451,2.925,2.451h14.618c1.617,0,2.607-1.229,2.443-2.451c-0.096-0.702-0.422-2.051-1.455-5.415c-0.734-2.395-2.051-6.158-3.492-8.311C13.277,2.267,10.712,0,7.528,0L7.528,0z"/>
+          <path fill="#FFFFFF" d="M7.71,15.923v-1.904c0-0.357-0.082-0.611-0.246-0.764c-0.162-0.152-0.467-0.229-0.912-0.229h-1.65v2.896H3.397V8.524h3.756c0.341,0,0.65,0.055,0.93,0.162c0.278,0.107,0.519,0.256,0.719,0.445c0.201,0.189,0.355,0.416,0.463,0.68s0.161,0.549,0.161,0.854c0,0.4-0.095,0.756-0.284,1.063c-0.189,0.309-0.463,0.525-0.818,0.652c0.326,0.104,0.559,0.264,0.695,0.479c0.139,0.217,0.207,0.539,0.207,0.971v2.094H7.71z M4.901,9.805v1.973h1.939c0.416,0,0.709-0.092,0.881-0.278c0.17-0.186,0.256-0.421,0.256-0.703c0-0.289-0.084-0.527-0.251-0.713s-0.444-0.279-0.83-0.279H4.901z"/>
+          <path fill="#FFFFFF" d="M9.571,15.923c0-0.34,0.027-0.66,0.083-0.957s0.163-0.59,0.323-0.881c0.16-0.289,0.385-0.584,0.674-0.881c0.29-0.297,0.672-0.615,1.149-0.957c0.268-0.186,0.488-0.354,0.662-0.502c0.174-0.149,0.314-0.29,0.418-0.424c0.104-0.133,0.178-0.268,0.223-0.4c0.045-0.134,0.066-0.279,0.066-0.436c0-0.186-0.025-0.342-0.078-0.467c-0.051-0.127-0.123-0.227-0.217-0.301c-0.092-0.074-0.203-0.127-0.328-0.156c-0.127-0.029-0.26-0.045-0.4-0.045c-0.336,0-0.6,0.095-0.793,0.284s-0.289,0.533-0.289,1.03H9.671c0-0.803,0.21-1.428,0.629-1.877c0.42-0.449,1.012-0.674,1.778-0.674c0.373,0,0.713,0.045,1.02,0.133c0.309,0.09,0.572,0.223,0.791,0.401c0.221,0.179,0.391,0.403,0.514,0.675c0.123,0.271,0.184,0.588,0.184,0.952c0,0.282-0.037,0.539-0.111,0.769c-0.074,0.23-0.195,0.458-0.361,0.68c-0.168,0.223-0.389,0.449-0.664,0.68s-0.609,0.486-1.004,0.77c-0.281,0.207-0.52,0.432-0.711,0.674c-0.195,0.242-0.299,0.459-0.313,0.652h3.188v1.258H9.571z"/>
+        </svg>
+      }
+
+      @case('left') {
+        <ng-container [ngTemplateOutlet]="left" />
+      }
+
+      @case('right') {
+        <ng-container [ngTemplateOutlet]="right" />
+      }
+
+      @case('up') {
+        <ng-container [ngTemplateOutlet]="vertical" />
+      }
+      @case('down') {
+        <ng-container [ngTemplateOutlet]="vertical" />
+      }
+
+      @case ('start') {
+        <ng-container [ngTemplateOutlet]="start" />
+      }
+
+      @case ('select') {
+        <svg class="size-7" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+          <circle fill="#EDECEB" cx="10" cy="10" r="10"/>
+          <line x1="5.5" y1="8.5" x2="7.5"  y2="13.5" stroke="#1a1a1a" stroke-width="1.8" stroke-linecap="round"/>
+          <line x1="10"  y1="6.5" x2="10"   y2="13.5" stroke="#1a1a1a" stroke-width="1.8" stroke-linecap="round"/>
+          <line x1="14.5" y1="8.5" x2="12.5" y2="13.5" stroke="#1a1a1a" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      }
+
+      @default {
+        <span class="text-black text-xs font-bold uppercase tracking-widest px-2 py-1 bg-white rounded-xl">
+          {{ getXboxLabel() }}
+        </span>
+      }
+
+    }
+
+  } @else {
+    @if (isFaceButton()) {
+      <div class="bg-white size-7 flex items-center justify-center text-black rounded-full text-sm font-bold">
+        {{ getXboxLabel() }}
+      </div>
+    } @else {
+      @switch (action) {
+        @case('left') {
+          <ng-container [ngTemplateOutlet]="left" />
+        }
+        @case('right') {
+          <ng-container [ngTemplateOutlet]="right" />
+        }
+        @case('up') {
+          <ng-container [ngTemplateOutlet]="vertical" />
+        }
+        @case('down') {
+          <ng-container [ngTemplateOutlet]="vertical" />
+        }
+        @case ('start') {
+          <ng-container [ngTemplateOutlet]="start" />
+        }
+        @case('select') {
+          <div class="bg-white size-7 flex items-center justify-center rounded-full text-black">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 8.25V6a2.25 2.25 0 0 0-2.25-2.25H6A2.25 2.25 0 0 0 3.75 6v8.25A2.25 2.25 0 0 0 6 16.5h2.25m8.25-8.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-7.5A2.25 2.25 0 0 1 8.25 18v-1.5m8.25-8.25h-6a2.25 2.25 0 0 0-2.25 2.25v6" />
+            </svg>
+          </div>
+        }
+        @default {
+          <span class="text-black text-xs font-bold uppercase tracking-widest px-2 py-1 bg-white rounded-xl">
+            {{ getXboxLabel() }}
+          </span>
+        }
+      }
+    }
+  }
+}
+
+<ng-template #right>
+  <div class="bg-white p-1 text-black rounded-full">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+    </svg>
+  </div>
+</ng-template>
+
+<ng-template #vertical>
+  <div class="bg-white p-1 text-black rounded-full">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5 7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
+    </svg>
+  </div>
+</ng-template>
+
+<ng-template #left>
+  <div class="bg-white p-1 text-black rounded-full">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+    </svg>
+  </div>
+</ng-template>
+
+<ng-template #start>
+  <div class="bg-white size-7 flex items-center justify-center rounded-full text-black">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+    </svg>
+  </div>
+</ng-template>
