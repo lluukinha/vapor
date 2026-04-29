@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, session, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, powerSaveBlocker, session, shell } from 'electron';
 import path from 'path';
 import fs from 'fs';
 import { killGlobalProcess, proxyServer } from './util/proxy-server';
@@ -676,6 +676,14 @@ ipcMain.handle('save-playlist', async (_, playlistInfo, data) => {
 
 ipcMain.handle('quit', () => {
   app.quit();
+});
+
+let powerSaveId: number | null = null;
+ipcMain.handle('power-save-start', () => {
+  if (powerSaveId === null) powerSaveId = powerSaveBlocker.start('prevent-display-sleep');
+});
+ipcMain.handle('power-save-stop', () => {
+  if (powerSaveId !== null) { powerSaveBlocker.stop(powerSaveId); powerSaveId = null; }
 });
 
 app.on('before-quit', async (event) => {

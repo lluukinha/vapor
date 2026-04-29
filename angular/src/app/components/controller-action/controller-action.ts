@@ -6,11 +6,11 @@ import { of } from 'rxjs';
 const FACE_BUTTONS = new Set<UiAction>(['confirm', 'cancel', 'secondary', 'tertiary']);
 
 const KEYBOARD_LABELS: Record<UiAction, string> = {
-  confirm:   'SPACE',
+  confirm:   'ENTER',
   cancel:    'ESC',
   secondary: 'L.SHIFT',
   tertiary:  'CTRL',
-  start:     'ENTER',
+  start:     'SPACE',
   select:    'R.Shift',
   left:      '',
   right:     '',

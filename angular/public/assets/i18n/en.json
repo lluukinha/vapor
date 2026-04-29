@@ -62,6 +62,17 @@
     "director": "Director",
     "cast": "Cast"
   },
+  "actionBar": {
+    "back": "Back",
+    "categories": "Categories",
+    "navigate": "Navigate",
+    "globalActions": "Global actions",
+    "actions": "Actions",
+    "select": "Select",
+    "search": "Search",
+    "importPlaylist": "Import playlist",
+    "setDefault": "Set default"
+  },
   "channels": {
     "live": "LIVE",
     "next": "Next",

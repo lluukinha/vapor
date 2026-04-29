@@ -45,6 +45,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   /* DB RELATED */
 
   platform: process.platform,
+  powerSaveStart: () => ipcRenderer.invoke('power-save-start'),
+  powerSaveStop: () => ipcRenderer.invoke('power-save-stop'),
   quit: () => ipcRenderer.invoke('quit'),
   openExternal: (url: string) => ipcRenderer.invoke('open-external', url),
   downloadEpg: (playlistId: number) => ipcRenderer.invoke('download-epg', playlistId),

@@ -65,6 +65,8 @@ declare global {
       /* DB RELATED */
 
       platform: string;
+      powerSaveStart(): Promise<void>;
+      powerSaveStop(): Promise<void>;
       quit(): void;
       openExternal(url: string): Promise<void>;
       downloadEpg(playlistId: number): Promise<void>;

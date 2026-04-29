@@ -193,6 +193,7 @@ export class PlayerComponent implements OnDestroy {
 
     if (myPlayId !== this.playId) return;
 
+    window.electronAPI.powerSaveStart();
     video.src = sourceUrl;
     video.muted = false;
     video.autoplay = true;
@@ -278,6 +279,7 @@ export class PlayerComponent implements OnDestroy {
     video.oncanplay = null;
     video.onplaying = null;
     video.onerror = null;
+    window.electronAPI.powerSaveStop();
     this._system.killCurrentPlayer();
     this._destroy$.next();
     this._destroy$.complete();

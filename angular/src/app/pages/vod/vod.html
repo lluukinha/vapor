@@ -161,10 +161,10 @@
       <app-controller-action [action]="'cancel'" />
       <span class="text-white text-xs font-bold uppercase tracking-widest">
         @if (activeSection === 'category') {
-          Back
+          {{ 'actionBar.back' | transloco }}
         }
         @if (activeSection === 'channels') {
-          Categories
+          {{ 'actionBar.categories' | transloco }}
         }
       </span>
     </div>
@@ -173,21 +173,21 @@
   <ng-container right>
     <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('select')">
       <app-controller-action [action]="'select'" />
-      <span class="text-white text-xs font-bold uppercase tracking-widest">Global actions</span>
+      <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.globalActions' | transloco }}</span>
     </div>
     <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('start')">
       <app-controller-action [action]="'start'" />
-      <span class="text-white text-xs font-bold uppercase tracking-widest">Actions</span>
+      <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.actions' | transloco }}</span>
     </div>
 
     <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('tertiary')">
       <app-controller-action [action]="'tertiary'" />
-      <span class="text-white text-xs font-bold uppercase tracking-widest">Search</span>
+      <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.search' | transloco }}</span>
     </div>
 
     <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('confirm')">
       <app-controller-action [action]="'confirm'" />
-      <span class="text-white text-xs font-bold uppercase tracking-widest">Select</span>
+      <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.select' | transloco }}</span>
     </div>
   </ng-container>
 </app-action-bar>

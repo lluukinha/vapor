@@ -62,6 +62,17 @@
     "director": "Diretor",
     "cast": "Elenco"
   },
+  "actionBar": {
+    "back": "Voltar",
+    "categories": "Categorias",
+    "navigate": "Navegar",
+    "globalActions": "Ações globais",
+    "actions": "Ações",
+    "select": "Selecionar",
+    "search": "Pesquisar",
+    "importPlaylist": "Importar playlist",
+    "setDefault": "Definir como padrão"
+  },
   "channels": {
     "live": "AO VIVO",
     "next": "A seguir",
