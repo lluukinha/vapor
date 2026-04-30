@@ -1,7 +1,6 @@
 import { Component, Input, ChangeDetectionStrategy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ControllerType, GamepadService, UiAction } from '../../services/gamepad.service';
-import { of } from 'rxjs';
 
 const FACE_BUTTONS = new Set<UiAction>(['confirm', 'cancel', 'secondary', 'tertiary']);
 

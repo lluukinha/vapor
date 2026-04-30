@@ -4,45 +4,40 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { A11yModule } from '@angular/cdk/a11y';
 import { Subject, takeUntil } from 'rxjs';
 import { GamepadService } from '../../services/gamepad.service';
+import { VirtualKeyboardService } from '../../services/virtual-keyboard.service';
+import { VirtualKeyboardComponent } from '../virtual-keyboard/virtual-keyboard';
 
 @Component({
   standalone: true,
   selector: 'app-input-dialog',
-  imports: [CommonModule, A11yModule],
+  imports: [CommonModule, A11yModule, VirtualKeyboardComponent],
   templateUrl: './input-dialog.html',
 })
 export class InputDialog implements AfterViewInit, OnDestroy {
   @ViewChild('container', { static: true }) containerRef!: ElementRef<HTMLDivElement>;
+  @ViewChild('vk', { read: ElementRef }) vkEl?: ElementRef<HTMLElement>;
 
   @ViewChild('nativeInput') nativeInputRef?: ElementRef<HTMLInputElement>;
   @ViewChild('cancelBtn') cancelBtnRef?: ElementRef<HTMLButtonElement>;
   @ViewChild('okBtn') okBtnRef?: ElementRef<HTMLButtonElement>;
 
   private readonly _gamepad = inject(GamepadService);
+  private readonly _vk = inject(VirtualKeyboardService);
   private readonly _cdr = inject(ChangeDetectorRef);
   private readonly _destroy$ = new Subject<void>();
 
   public text = '';
+  public cursorPos = 0;
   public heading = '';
   public maxLength: number | null = null;
-  public caps = false;
-  public activeRow = 0;
-  public activeCol = 0;
   public isGamepad = false;
-
-  public readonly rows = [
-    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-'],
-    ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '\\'],
-    ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ':', '/' ],
-    ['z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '?', '⌫'],
-    ['⇧', '⎵', '✓'],
-  ];
 
   constructor(
     public dialogRef: MatDialogRef<InputDialog>,
     @Inject(MAT_DIALOG_DATA) data: { filter: string; heading?: string; maxLength?: number },
   ) {
     this.text = data?.filter ?? '';
+    this.cursorPos = this.text.length;
     this.heading = data?.heading ?? 'Search';
     this.maxLength = data?.maxLength ?? null;
 
@@ -50,7 +45,14 @@ export class InputDialog implements AfterViewInit, OnDestroy {
       .pipe(takeUntil(this._destroy$))
       .subscribe(v => {
         this.isGamepad = v;
+        if (v) this._vk.show(); else this._vk.hide();
         this._cdr.markForCheck();
+      });
+
+    this._vk.keyPressed$
+      .pipe(takeUntil(this._destroy$))
+      .subscribe(key => {
+        this._pressKey(key);
       });
 
     this._gamepad.buttonPressed$
@@ -58,25 +60,9 @@ export class InputDialog implements AfterViewInit, OnDestroy {
       .subscribe(button => {
         if (!this.isGamepad) return;
         switch (button) {
-          case 'up':    this._moveRow(-1); break;
-          case 'down':  this._moveRow(1); break;
-          case 'left': {
-            const len = this.rows[this.activeRow].length;
-            this.activeCol = (this.activeCol - 1 + len) % len;
-            break;
-          }
-          case 'right': {
-            const len = this.rows[this.activeRow].length;
-            this.activeCol = (this.activeCol + 1) % len;
-            break;
-          }
-          case 'secondary': this.pressKey('⌫'); break;
-          case 'tertiary':  this.pressKey('⎵'); break;
-          case 'confirm':   this.pressKey(this.rows[this.activeRow][this.activeCol]); break;
-          case 'l2':        this.caps = !this.caps; break;
-          case 'cancel':    this.cancel(); break;
+          case 'cancel': this.cancel(); break;
           case 'start':
-          case 'r2':        this.submit(); break;
+          case 'r2':     this.submit(); break;
         }
         this._cdr.markForCheck();
       });
@@ -88,37 +74,50 @@ export class InputDialog implements AfterViewInit, OnDestroy {
         .pipe(takeUntil(this._destroy$))
         .subscribe(() => this.containerRef.nativeElement.focus());
     }
-    // Non-gamepad: cdkFocusInitial on the native input handles focus automatically
   }
 
-  private _moveRow(delta: number) {
-    this.activeRow = (this.activeRow + delta + this.rows.length) % this.rows.length;
-    this.activeCol = Math.min(this.activeCol, this.rows[this.activeRow].length - 1);
-  }
-
-  pressKey(key: string) {
-    if (key === '⌫') {
-      this.text = this.text.slice(0, -1);
-    } else if (key === '⎵') {
-      if (this.maxLength === null || this.text.length < this.maxLength) this.text += ' ';
+  private _pressKey(key: string) {
+    if (key === 'backspace') {
+      if (this.cursorPos > 0) {
+        this.text = this.text.slice(0, this.cursorPos - 1) + this.text.slice(this.cursorPos);
+        this.cursorPos--;
+      }
+    } else if (key === 'spacebar') {
+      if (this.maxLength === null || this.text.length < this.maxLength) {
+        this.text = this.text.slice(0, this.cursorPos) + ' ' + this.text.slice(this.cursorPos);
+        this.cursorPos++;
+      }
     } else if (key === '✓') {
       this.submit();
       return;
-    } else if (key === '⇧') {
-      this.caps = !this.caps;
+    } else if (key === '←') {
+      if (this.cursorPos > 0) this.cursorPos--;
+    } else if (key === '→') {
+      if (this.cursorPos < this.text.length) this.cursorPos++;
     } else {
-      const char = this.caps ? key.toUpperCase() : key;
-      if (this.maxLength === null || this.text.length < this.maxLength) this.text += char;
+      if (this.maxLength === null || this.text.length < this.maxLength) {
+        this.text = this.text.slice(0, this.cursorPos) + key + this.text.slice(this.cursorPos);
+        this.cursorPos++;
+      }
     }
     this._cdr.markForCheck();
   }
 
-  // Gamepad mode: container keydown handler (keyboard fallback when no physical gamepad)
+  // Gamepad mode: physical keyboard fallback
   onKeyDown(event: KeyboardEvent) {
     if (!this.isGamepad) return;
     if (event.key === 'Backspace') {
       event.stopPropagation();
-      this.text = this.text.slice(0, -1);
+      if (this.cursorPos > 0) {
+        this.text = this.text.slice(0, this.cursorPos - 1) + this.text.slice(this.cursorPos);
+        this.cursorPos--;
+      }
+    } else if (event.key === 'ArrowLeft') {
+      event.stopPropagation();
+      if (this.cursorPos > 0) this.cursorPos--;
+    } else if (event.key === 'ArrowRight') {
+      event.stopPropagation();
+      if (this.cursorPos < this.text.length) this.cursorPos++;
     } else if (event.key === 'Enter') {
       event.stopPropagation();
       this.submit();
@@ -128,25 +127,28 @@ export class InputDialog implements AfterViewInit, OnDestroy {
     } else if ((event.ctrlKey || event.metaKey) && event.key === 'v') {
       event.stopPropagation();
       navigator.clipboard.readText().then(pasted => {
-        const combined = this.text + pasted;
+        const combined = this.text.slice(0, this.cursorPos) + pasted + this.text.slice(this.cursorPos);
         this.text = this.maxLength !== null ? combined.slice(0, this.maxLength) : combined;
+        this.cursorPos = Math.min(this.cursorPos + pasted.length, this.text.length);
         this._cdr.markForCheck();
       });
     } else if (event.key.length === 1) {
       event.stopPropagation();
-      if (this.maxLength === null || this.text.length < this.maxLength) this.text += event.key;
+      if (this.maxLength === null || this.text.length < this.maxLength) {
+        this.text = this.text.slice(0, this.cursorPos) + event.key + this.text.slice(this.cursorPos);
+        this.cursorPos++;
+      }
     }
     this._cdr.markForCheck();
   }
 
-  // Native input mode: sync value on every input event (handles typing, backspace, arrows, paste natively)
+  // Native input mode
   onNativeInput(event: Event) {
     const input = event.target as HTMLInputElement;
     this.text = this.maxLength !== null ? input.value.slice(0, this.maxLength) : input.value;
     this._cdr.markForCheck();
   }
 
-  // Native input mode: only intercept Enter / Escape / ArrowDown
   onNativeKeyDown(event: KeyboardEvent) {
     event.stopPropagation();
     if (event.key === 'Enter') {
@@ -161,7 +163,6 @@ export class InputDialog implements AfterViewInit, OnDestroy {
     }
   }
 
-  // Button row navigation
   onButtonKeyDown(event: KeyboardEvent, btn: 'cancel' | 'ok') {
     if (event.key === 'ArrowUp') {
       event.preventDefault();
@@ -188,6 +189,7 @@ export class InputDialog implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this._vk.hide();
     this._destroy$.next();
     this._destroy$.complete();
   }

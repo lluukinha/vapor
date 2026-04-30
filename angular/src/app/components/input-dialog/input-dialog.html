@@ -8,34 +8,10 @@
 
   @if (isGamepad) {
     <!-- Text display (gamepad mode) -->
-    <div class="bg-gray-800 px-4 py-3 rounded-lg text-lg font-mono flex items-center min-h-12 gap-1">
-      <span class="truncate">{{ text }}</span>
-      <span class="inline-block w-0.5 h-5 bg-white animate-pulse"></span>
-    </div>
-
-    <!-- QWERTY keyboard (gamepad only) -->
-    <div class="flex flex-col gap-1.5 mt-2">
-      @for (row of rows; track $index; let ri = $index) {
-        <div class="flex gap-1.5 justify-center">
-          @for (key of row; track key; let ci = $index) {
-            <button
-              type="button"
-              class="h-10 rounded font-medium text-sm transition-colors"
-              [class.flex-1]="key === '⎵'"
-              [class.max-w-60]="key === '⎵'"
-              [class.w-10]="key !== '⎵' && key !== '✓' && key !== '⌫' && key !== '⇧'"
-              [class.w-14]="key === '⌫'"
-              [class.w-16]="key === '✓' || key === '⇧'"
-              [ngClass]="key === '⇧'
-                ? (caps ? 'bg-white text-black' : (activeRow === ri && activeCol === ci ? 'bg-white text-black' : 'bg-gray-700 hover:bg-gray-600 text-white'))
-                : (activeRow === ri && activeCol === ci ? 'bg-white text-black' : 'bg-gray-700 hover:bg-gray-600 text-white')"
-              (click)="pressKey(key)"
-            >
-              {{ key === '⎵' ? 'space' : (key !== '⌫' && key !== '✓' && key !== '⇧') ? (caps ? key.toUpperCase() : key) : key }}
-            </button>
-          }
-        </div>
-      }
+    <div class="bg-gray-800 px-4 py-3 rounded-lg text-lg font-mono flex items-center min-h-12">
+      <span>{{ text.slice(0, cursorPos) }}</span>
+      <span class="inline-block w-0.5 h-5 bg-white animate-pulse mx-px"></span>
+      <span>{{ text.slice(cursorPos) }}</span>
     </div>
   } @else {
     <!-- Native input (keyboard/mouse mode) -->
@@ -71,4 +47,6 @@
       </button>
     </div>
   }
+
+  <app-virtual-keyboard #vk />
 </div>

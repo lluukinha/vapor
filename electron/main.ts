@@ -65,7 +65,14 @@ function createWindow() {
   // Prevent F11 from toggling fullscreen
   win.webContents.on('before-input-event', (event, input) => {
     if (input.key === 'F11') event.preventDefault();
+    if (isDev && input.key === 'F12' && input.type === 'keyDown') win?.webContents.toggleDevTools();
   });
+
+  if (isDev) {
+    win.webContents.on('context-menu', (_, params) => {
+      win?.webContents.inspectElement(params.x, params.y);
+    });
+  }
 }
 
 ipcMain.handle('fetch-text', async (_, url: string) => {

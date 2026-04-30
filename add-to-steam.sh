@@ -77,7 +77,7 @@ def _build_entry(index, exe, name, start_dir, icon=""):
     body += _str_field("StartDir",      f'"{start_dir}"')
     body += _str_field("icon",          icon)
     body += _str_field("ShortcutPath",  "")
-    body += _str_field("LaunchOptions", "GTK_IM_MODULE=simple %command% \"--no-sandbox\"")
+    body += _str_field("LaunchOptions", "--no-sandbox")
     body += _uint32_field("IsHidden",           0)
     body += _uint32_field("AllowDesktopConfig",  1)
     body += _uint32_field("AllowOverlay",         1)
