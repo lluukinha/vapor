@@ -30,6 +30,7 @@ export class HomeComponent implements OnDestroy {
   public isShowingButtons$ = this._system.isShowingButtons$;
   public isStartupLoading$ = this._system.isStartupLoading$;
   public systemName$ = this._system.systemName$;
+  public bgIsVideo$ = this._system.bgIsVideo$;
   public selectedSectionIndex = 0;
 
   protected sections$: Observable<{ name: string, id: string, method: () => void; }[]> = this._system.defaultPlaylistId$
@@ -115,6 +116,11 @@ export class HomeComponent implements OnDestroy {
           case 'secondary':
             this._system.triggerLoaded();
           break;
+          case 'select': {
+            const paused = this._system.bgVideoPaused$.value;
+            this._system.bgVideoPaused$.next(!paused);
+            break;
+          }
           case 'confirm':
           case 'start':
             return sections[this.selectedSectionIndex].method();

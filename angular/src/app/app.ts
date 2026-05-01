@@ -82,16 +82,16 @@ export class App implements OnInit, OnDestroy {
         this._cdr.detectChanges();
       });
 
-    // this.isHome$
-    //   .pipe(takeUntil(this._destroy$))
-    //   .subscribe(isHome => {
-    //     if (!this.bgIsVideo) return;
-    //     if (isHome) {
-    //       this.bgVideoRef.nativeElement.play();
-    //     } else {
-    //       this.bgVideoRef.nativeElement.pause();
-    //     }
-    //   });
+    this._system.bgVideoPaused$
+      .pipe(takeUntil(this._destroy$))
+      .subscribe(paused => {
+        if (!this.bgIsVideo) return;
+        if (paused) {
+          this.bgVideoRef.nativeElement.pause();
+        } else {
+          this.bgVideoRef.nativeElement.play();
+        }
+      });
   }
 
   ngOnDestroy(): void {

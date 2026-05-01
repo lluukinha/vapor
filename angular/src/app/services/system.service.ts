@@ -24,6 +24,8 @@ export class SystemService {
   public isStartupLoading$ = new BehaviorSubject<boolean>(false);
   public isHome$: Observable<boolean>;
   public isRadioBackground$ = new BehaviorSubject<boolean>(false);
+  public bgVideoPaused$ = new BehaviorSubject<boolean>(false);
+  public bgIsVideo$!: Observable<boolean>;
   public isShowingButtons$ = new BehaviorSubject<boolean>(false);
   public isShowingLogo$ = new BehaviorSubject<boolean>(false);
   public settings$: Observable<any>;
@@ -79,12 +81,23 @@ export class SystemService {
         shareReplay(1)
       );
 
+    const IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp']);
+
     this.backgroundFile$ = this.settings$
       .pipe(
         map(s => s?.backgroundFile ?? null),
         distinctUntilChanged(),
         shareReplay(1)
       );
+
+    this.bgIsVideo$ = this.backgroundFile$.pipe(
+      map(f => {
+        if (!f) return true;
+        const ext = '.' + f.split('.').pop()!.toLowerCase();
+        return !IMAGE_EXTS.has(ext);
+      }),
+      shareReplay(1)
+    );
 
     const isHomeOrRadio = () => ['/', '/home', '/radio'].includes(this._router.url);
     this.isHome$ = this._router.events.pipe(
