@@ -34,7 +34,7 @@
         (click)="cancel()"
         (keydown)="onButtonKeyDown($event, 'cancel')"
       >
-        Cancel
+        {{ 'common.cancel' | transloco }}
       </button>
       <button
         #okBtn
@@ -43,10 +43,10 @@
         (click)="submit()"
         (keydown)="onButtonKeyDown($event, 'ok')"
       >
-        Apply
+        {{ 'common.apply' | transloco }}
       </button>
     </div>
   }
 
-  <app-virtual-keyboard #vk />
+  <app-virtual-keyboard #vk [visible]="isGamepad" (keyPressed)="onVkKey($event)" />
 </div>

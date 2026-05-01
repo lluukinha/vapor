@@ -57,13 +57,13 @@
 
       @case ('l2') {
         <span class="text-black text-xs font-bold uppercase tracking-widest px-2 py-1 bg-white rounded-xl">
-          {{ getXboxLabel() }}
+          {{ getLabel(controllerType) }}
         </span>
       }
 
       @case ('r2') {
         <span class="text-black text-xs font-bold uppercase tracking-widest px-2 py-1 bg-white rounded-xl">
-          {{ getXboxLabel() }}
+          {{ getLabel(controllerType) }}
         </span>
       }
 
@@ -97,7 +97,7 @@
 
       @default {
         <span class="text-black text-xs font-bold uppercase tracking-widest px-2 py-1 bg-white rounded-xl">
-          {{ getXboxLabel() }}
+          {{ getLabel(controllerType) }}
         </span>
       }
 
@@ -106,7 +106,7 @@
   } @else {
     @if (isFaceButton()) {
       <div class="bg-white size-7 flex items-center justify-center text-black rounded-full text-sm font-bold">
-        {{ getXboxLabel() }}
+        {{ getLabel(controllerType) }}
       </div>
     } @else {
       @switch (action) {
@@ -134,7 +134,7 @@
         }
         @default {
           <span class="text-black text-xs font-bold uppercase tracking-widest px-2 py-1 bg-white rounded-xl">
-            {{ getXboxLabel() }}
+            {{ getLabel(controllerType) }}
           </span>
         }
       }

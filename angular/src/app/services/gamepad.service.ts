@@ -96,6 +96,12 @@ export class GamepadService {
         case 'ArrowRight':
           buttonPressed = 'right';
         break;
+        case '[':
+          buttonPressed = 'l1';
+        break;
+        case ']':
+          buttonPressed = 'r1';
+        break;
       }
 
       if (buttonPressed !== null) {
@@ -142,22 +148,24 @@ export class GamepadService {
     });
 
     // Axes: repeat-fire while held (for smooth navigation)
-    gp.axes.forEach((value, i) => {
-      for (const actionKey of this._actions) {
-        const cfg = GAMEPAD_MAPPING[actionKey];
-        if (!('axis' in cfg) || cfg.axis.index !== i) continue;
+    for (const actionKey of this._actions) {
+      const cfg = GAMEPAD_MAPPING[actionKey];
+      if (!cfg.axes) continue;
 
-        const active = cfg.axis.dir > 0 ? value > this.DEAD_ZONE : value < -this.DEAD_ZONE;
-        if (active) {
-          if (this.canFire(actionKey, now)) {
-            this._lastGamepadButtonTime = now;
-            this.setButtonPressed(actionKey);
-          }
-        } else {
-          delete this.lastFire[actionKey];
+      const active = cfg.axes.some(({ index, dir }) => {
+        const value = gp.axes[index] ?? 0;
+        return dir > 0 ? value > this.DEAD_ZONE : value < -this.DEAD_ZONE;
+      });
+
+      if (active) {
+        if (this.canFire(actionKey, now)) {
+          this._lastGamepadButtonTime = now;
+          this.setButtonPressed(actionKey);
         }
+      } else {
+        delete this.lastFire[actionKey];
       }
-    });
+    }
   }
 
   public async getGamepad() {
@@ -192,7 +200,9 @@ export type UiAction =
   | 'start'
   | 'select'
   | 'r2'
-  | 'l2';
+  | 'l2'
+  | 'r1'
+  | 'l1';
 
 const getUIActionFromButton = (button: number): UiAction | null => {
   switch (button) {
@@ -204,6 +214,8 @@ const getUIActionFromButton = (button: number): UiAction | null => {
     case 1:  return 'cancel';
     case 2:  return 'secondary';
     case 3:  return 'tertiary';
+    case 4:  return 'l1';
+    case 5:  return 'r1';
     case 6:  return 'l2';
     case 7:  return 'r2';
     case 8:  return 'select';
@@ -221,7 +233,6 @@ export enum ControllerType {
 }
 
 function detectControllerType(gamepad: Gamepad): ControllerType {
-  console.log(gamepad);
   const id = gamepad.id.toLowerCase();
   if (id.includes('054c') || id.includes('dualshock') || id.includes('dualsense') || id.includes('playstation'))
     return ControllerType.PlayStation;
@@ -232,11 +243,14 @@ function detectControllerType(gamepad: Gamepad): ControllerType {
   return ControllerType.Generic;
 }
 
-export const GAMEPAD_MAPPING = {
-  up:    { dpad: 12, axis: { index: 1, dir: -1 } },
-  down:  { dpad: 13, axis: { index: 1, dir:  1 } },
-  left:  { dpad: 14, axis: { index: 0, dir: -1 } },
-  right: { dpad: 15, axis: { index: 0, dir:  1 } },
+type AxisEntry = { index: number; dir: number };
+type GamepadEntry = { button?: number; dpad?: number; axes?: AxisEntry[] };
+
+export const GAMEPAD_MAPPING: Record<UiAction, GamepadEntry> = {
+  up:    { dpad: 12, axes: [{ index: 1, dir: -1 }, { index: 3, dir: -1 }] },
+  down:  { dpad: 13, axes: [{ index: 1, dir:  1 }, { index: 3, dir:  1 }] },
+  left:  { dpad: 14, axes: [{ index: 0, dir: -1 }, { index: 2, dir: -1 }] },
+  right: { dpad: 15, axes: [{ index: 0, dir:  1 }, { index: 2, dir:  1 }] },
 
   confirm:   { button: 0 }, // X / A
   cancel:    { button: 1 }, // O / B
@@ -245,6 +259,8 @@ export const GAMEPAD_MAPPING = {
 
   select: { button: 8 },
   start:  { button: 9 },
+  l1:     { button: 4 },
+  r1:     { button: 5 },
   l2:     { button: 6 },
   r2:     { button: 7 },
-} as const;
+};

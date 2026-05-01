@@ -1,8 +1,7 @@
-import { ChangeDetectorRef, Component, inject, OnDestroy } from '@angular/core';
+import { ChangeDetectorRef, Component, EventEmitter, inject, Input, OnChanges, OnDestroy, OnInit, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Subject, takeUntil } from 'rxjs';
 import { GamepadService } from '../../services/gamepad.service';
-import { VirtualKeyboardService } from '../../services/virtual-keyboard.service';
 import { ControllerActionComponent } from '../controller-action/controller-action';
 
 @Component({
@@ -12,13 +11,14 @@ import { ControllerActionComponent } from '../controller-action/controller-actio
   templateUrl: './virtual-keyboard.html',
   styleUrls: ['./virtual-keyboard.scss']
 })
-export class VirtualKeyboardComponent implements OnDestroy {
+export class VirtualKeyboardComponent implements OnInit, OnChanges, OnDestroy {
+  @Input() visible = false;
+  @Output() keyPressed = new EventEmitter<string>();
+
   private readonly _gamepad = inject(GamepadService);
-  private readonly _vk = inject(VirtualKeyboardService);
   private readonly _cdr = inject(ChangeDetectorRef);
   private readonly _destroy$ = new Subject<void>();
 
-  public visible = false;
   public caps = false;
   public activeRow = 0;
   public activeCol = 0;
@@ -31,15 +31,11 @@ export class VirtualKeyboardComponent implements OnDestroy {
     ['spacebar', '←', '→', 'close'],
   ];
 
-  constructor() {
-    this._vk.visible$
-      .pipe(takeUntil(this._destroy$))
-      .subscribe(v => {
-        this.visible = v;
-        if (!v) { this.caps = false; this.activeRow = 0; this.activeCol = 0; }
-        this._cdr.markForCheck();
-      });
+  ngOnChanges() {
+    if (!this.visible) { this.caps = false; this.activeRow = 0; this.activeCol = 0; }
+  }
 
+  ngOnInit() {
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
       .subscribe(button => {
@@ -61,6 +57,8 @@ export class VirtualKeyboardComponent implements OnDestroy {
           case 'tertiary':  this._emit('spacebar'); break;
           case 'confirm':   this._emit(this.rows[this.activeRow][this.activeCol]); break;
           case 'l2':        this.caps = !this.caps; break;
+          case 'l1':        this._emit('←'); break;
+          case 'r1':        this._emit('→'); break;
         }
         this._cdr.markForCheck();
       });
@@ -79,12 +77,12 @@ export class VirtualKeyboardComponent implements OnDestroy {
   private _emit(key: string) {
     switch (key) {
       case 'caps': this.caps = !this.caps; this._cdr.markForCheck(); return;
-      case 'backspace':
-      case 'spacebar':
-      case '✓':
-      case '←':
-      case '→': this._vk.keyPressed$.next(key); return;
-      default:   this._vk.keyPressed$.next(this.caps ? key.toUpperCase() : key);
+      default: {
+        const out = (key === 'backspace' || key === 'spacebar' || key === '✓' || key === '←' || key === '→')
+          ? key
+          : (this.caps ? key.toUpperCase() : key);
+        this.keyPressed.emit(out);
+      }
     }
   }
 

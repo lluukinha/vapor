@@ -12,7 +12,9 @@
     "continueWatching": "Continuar assistindo",
     "showingResultsFor": "Resultados para: {{ filter }}",
     "showingAll": "Exibindo tudo",
-    "search": "Pesquisar"
+    "search": "Pesquisar",
+    "cancel": "Cancelar",
+    "apply": "Aplicar"
   },
   "settings": {
     "title": "Configurações",

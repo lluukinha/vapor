@@ -12,7 +12,9 @@
     "continueWatching": "Continue watching",
     "showingResultsFor": "Showing results for: {{ filter }}",
     "showingAll": "Showing all",
-    "search": "Search"
+    "search": "Search",
+    "cancel": "Cancel",
+    "apply": "Apply"
   },
   "settings": {
     "title": "Settings",

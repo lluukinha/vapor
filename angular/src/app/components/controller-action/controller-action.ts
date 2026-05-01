@@ -15,6 +15,8 @@ const KEYBOARD_LABELS: Record<UiAction, string> = {
   right:     '',
   up:        '',
   down:      '',
+  l1:        '[',
+  r1:        ']',
   l2:        'Q',
   r2:        'E',
 };
@@ -26,12 +28,48 @@ const XBOX_LABELS: Record<UiAction, string> = {
   tertiary:  'Y',
   start:     'MENU',
   select:    'VIEW',
-  left:      'LB',
-  right:     'RB',
+  left:      '',
+  right:     '',
   up:        '',
   down:      '',
+  l1:        'LB',
+  r1:        'RB',
   l2:        'LT',
   r2:        'RT',
+};
+
+const PLAYSTATION_LABELS: Record<UiAction, string> = {
+  confirm:   'X',
+  cancel:    'O',
+  secondary: 'square',
+  tertiary:  'triangle',
+  start:     'options',
+  select:    'share',
+  left:      '',
+  right:     '',
+  up:        '',
+  down:      '',
+  l1:        'L1',
+  r1:        'R1',
+  l2:        'L2',
+  r2:        'R2',
+};
+
+const STEAM_LABELS: Record<UiAction, string> = {
+  confirm:   'A',
+  cancel:    'B',
+  secondary: 'X',
+  tertiary:  'Y',
+  start:     'MENU',
+  select:    'VIEW',
+  left:      '',
+  right:     '',
+  up:        '',
+  down:      '',
+  l1:        'L1',
+  r1:        'R1',
+  l2:        'L2',
+  r2:        'R2',
 };
 
 @Component({
@@ -57,8 +95,12 @@ export class ControllerActionComponent {
     return KEYBOARD_LABELS[this.action];
   }
 
-  protected getXboxLabel(): string {
-    return XBOX_LABELS[this.action];
+  protected getLabel(type: ControllerType): string {
+    switch (type) {
+      case ControllerType.PlayStation: return PLAYSTATION_LABELS[this.action];
+      case ControllerType.Steam:       return STEAM_LABELS[this.action];
+      default:                         return XBOX_LABELS[this.action];
+    }
   }
 
   fakePress() {

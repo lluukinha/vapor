@@ -4,13 +4,13 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { A11yModule } from '@angular/cdk/a11y';
 import { Subject, takeUntil } from 'rxjs';
 import { GamepadService } from '../../services/gamepad.service';
-import { VirtualKeyboardService } from '../../services/virtual-keyboard.service';
 import { VirtualKeyboardComponent } from '../virtual-keyboard/virtual-keyboard';
+import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 
 @Component({
   standalone: true,
   selector: 'app-input-dialog',
-  imports: [CommonModule, A11yModule, VirtualKeyboardComponent],
+  imports: [CommonModule, A11yModule, VirtualKeyboardComponent, TranslocoModule],
   templateUrl: './input-dialog.html',
 })
 export class InputDialog implements AfterViewInit, OnDestroy {
@@ -22,8 +22,8 @@ export class InputDialog implements AfterViewInit, OnDestroy {
   @ViewChild('okBtn') okBtnRef?: ElementRef<HTMLButtonElement>;
 
   private readonly _gamepad = inject(GamepadService);
-  private readonly _vk = inject(VirtualKeyboardService);
   private readonly _cdr = inject(ChangeDetectorRef);
+  private readonly _transloco = inject(TranslocoService);
   private readonly _destroy$ = new Subject<void>();
 
   public text = '';
@@ -38,21 +38,20 @@ export class InputDialog implements AfterViewInit, OnDestroy {
   ) {
     this.text = data?.filter ?? '';
     this.cursorPos = this.text.length;
-    this.heading = data?.heading ?? 'Search';
+    this.heading = data?.heading ?? this._transloco.translate('common.search');
     this.maxLength = data?.maxLength ?? null;
 
     this._gamepad.hasGamepad$
       .pipe(takeUntil(this._destroy$))
       .subscribe(v => {
         this.isGamepad = v;
-        if (v) this._vk.show(); else this._vk.hide();
-        this._cdr.markForCheck();
-      });
-
-    this._vk.keyPressed$
-      .pipe(takeUntil(this._destroy$))
-      .subscribe(key => {
-        this._pressKey(key);
+        if (v) {
+          this._cdr.markForCheck();
+          setTimeout(() => this._positionAboveKeyboard());
+        } else {
+          this.dialogRef.updatePosition({});
+          this._cdr.markForCheck();
+        }
       });
 
     this._gamepad.buttonPressed$
@@ -74,6 +73,16 @@ export class InputDialog implements AfterViewInit, OnDestroy {
         .pipe(takeUntil(this._destroy$))
         .subscribe(() => this.containerRef.nativeElement.focus());
     }
+  }
+
+  private _positionAboveKeyboard() {
+    const kbDiv = this.vkEl?.nativeElement?.firstElementChild as HTMLElement | null;
+    const height = kbDiv?.offsetHeight ?? 400;
+    this.dialogRef.updatePosition({ bottom: `${height + 32}px` });
+  }
+
+  onVkKey(key: string) {
+    this._pressKey(key);
   }
 
   private _pressKey(key: string) {
@@ -189,7 +198,6 @@ export class InputDialog implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy() {
-    this._vk.hide();
     this._destroy$.next();
     this._destroy$.complete();
   }
