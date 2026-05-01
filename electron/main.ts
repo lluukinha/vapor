@@ -836,7 +836,7 @@ function parseXmltvDate(dateStr: string, offset?: string): Date {
 }
 
 interface EpgEntry { title: string; start: number; stop: number; }
-interface EpgProgram { previous: EpgEntry | null; current: EpgEntry | null; next: EpgEntry | null; }
+interface EpgProgram { previous: EpgEntry | null; current: EpgEntry | null; upcoming: EpgEntry[]; }
 
 function decodeXmlEntities(str: string): string {
   return str
@@ -873,7 +873,9 @@ function parseEpgXml(xml: string): Record<string, EpgProgram> {
     programs.sort((a, b) => a.start - b.start);
     const idx = programs.findIndex(p => p.start <= now && now < p.stop);
     if (idx === -1) continue;
-    result[ch] = { previous: programs[idx - 1] ?? null, current: programs[idx], next: programs[idx + 1] ?? null };
+    const twoHoursLater = now + 2 * 60 * 60 * 1000;
+    const upcoming = programs.filter(p => p.start >= now && p.start < twoHoursLater);
+    result[ch] = { previous: programs[idx - 1] ?? null, current: programs[idx], upcoming };
   }
   return result;
 }
