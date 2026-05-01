@@ -85,22 +85,15 @@
 
 <app-action-bar>
   <ng-container left>
-    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('cancel')">
-      <app-controller-action [action]="'cancel'" />
-      <span class="text-white text-xs font-bold uppercase tracking-widest">
-        {{ 'actionBar.back' | transloco }}
-      </span>
-    </div>
-  </ng-container>
-
-  <ng-container right>
     @if (activeIndex !== data?.playlists.length) {
       <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('confirm')">
         <app-controller-action [action]="'start'" />
         <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.actions' | transloco }}</span>
       </div>
     }
+  </ng-container>
 
+  <ng-container right>
     <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('confirm')">
       <app-controller-action [action]="'confirm'" />
       <span class="text-white text-xs font-bold uppercase tracking-widest">
@@ -110,6 +103,13 @@
         @else {
           {{ 'actionBar.setDefault' | transloco }}
         }
+      </span>
+    </div>
+
+    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('cancel')">
+      <app-controller-action [action]="'cancel'" />
+      <span class="text-white text-xs font-bold uppercase tracking-widest">
+        {{ 'actionBar.back' | transloco }}
       </span>
     </div>
   </ng-container>

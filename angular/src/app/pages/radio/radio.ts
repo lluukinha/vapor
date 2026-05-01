@@ -68,13 +68,14 @@ export class RadioComponent implements OnInit, OnDestroy {
             }
             break;
 
+          case 'start':
           case 'confirm':
             this.playChannel(this.channels[this.activeIndex]);
             break;
 
-          case 'start':
-            this.showChannelOptions(this.channels[this.activeIndex]);
-            break;
+          // case 'start':
+          //   this.showChannelOptions(this.channels[this.activeIndex]);
+          //   break;
 
           case 'secondary':
             this.isBackgroundMode = !this.isBackgroundMode;

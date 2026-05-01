@@ -254,6 +254,28 @@
 
 <app-action-bar>
   <ng-container left>
+    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3">
+      <app-controller-action [action]="'up'" />
+      <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.navigate' | transloco }}</span>
+    </div>
+
+    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('select')">
+      <app-controller-action [action]="'select'" />
+      <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.globalActions' | transloco }}</span>
+    </div>
+
+    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('start')">
+      <app-controller-action [action]="'start'" />
+      <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.actions' | transloco }}</span>
+    </div>
+  </ng-container>
+
+  <ng-container right>
+    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('confirm')">
+      <app-controller-action [action]="'confirm'" />
+      <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.select' | transloco }}</span>
+    </div>
+
     <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('cancel')">
       <app-controller-action [action]="'cancel'" />
       <span class="text-white text-xs font-bold uppercase tracking-widest">
@@ -264,28 +286,6 @@
           {{ 'actionBar.categories' | transloco }}
         }
       </span>
-    </div>
-
-    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3">
-      <app-controller-action [action]="'up'" />
-      <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.navigate' | transloco }}</span>
-    </div>
-  </ng-container>
-
-  <ng-container right>
-    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('select')">
-      <app-controller-action [action]="'select'" />
-      <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.globalActions' | transloco }}</span>
-    </div>
-
-    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('start')">
-      <app-controller-action [action]="'start'" />
-      <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.actions' | transloco }}</span>
-    </div>
-
-    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('confirm')">
-      <app-controller-action [action]="'confirm'" />
-      <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.select' | transloco }}</span>
     </div>
   </ng-container>
 </app-action-bar>

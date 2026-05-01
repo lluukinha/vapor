@@ -84,6 +84,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
               this._cdr.markForCheck();
             }
             break;
+          case 'start':
           case 'confirm':
             this._activate();
             break;
