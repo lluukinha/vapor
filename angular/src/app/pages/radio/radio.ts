@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, PLATFORM_ID, ViewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, PLATFORM_ID, ViewChild } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { BehaviorSubject, firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { IChannel, MediaTypeEnum } from '../../models/channel.model';
@@ -18,7 +18,7 @@ import { ControllerActionComponent } from "../../components/controller-action/co
   templateUrl: './radio.html',
   styleUrl: './radio.scss',
 })
-export class RadioComponent implements OnInit, OnDestroy {
+export class RadioComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('audioEl') audioRef?: ElementRef<HTMLAudioElement>;
 
   private _router = inject(Router);
@@ -31,10 +31,14 @@ export class RadioComponent implements OnInit, OnDestroy {
 
   private readonly _destroy$ = new Subject<void>();
   private readonly _canInput$ = new BehaviorSubject<boolean>(true);
+  private _playId = 0;
+  private readonly _maxAttempts = 5;
+  private _remainingAttempts = 0;
 
   public channels: IChannel[] = [];
   public activeIndex = 0;
   public playingChannel: IChannel | null = null;
+  public isLoadingAudio = false;
   public isBackgroundMode = false;
 
   get prev2Channel(): IChannel | null { return this.channels[this.activeIndex - 2] ?? null; }
@@ -42,6 +46,12 @@ export class RadioComponent implements OnInit, OnDestroy {
   get activeChannel(): IChannel | null { return this.channels[this.activeIndex] ?? null; }
   get nextChannel(): IChannel | null { return this.channels[this.activeIndex + 1] ?? null; }
   get next2Channel(): IChannel | null { return this.channels[this.activeIndex + 2] ?? null; }
+
+  ngAfterViewInit() {
+    const audio = this.audioRef?.nativeElement;
+    if (!audio) return;
+    audio.addEventListener('waiting', () => { this.isLoadingAudio = true; this._cdr.markForCheck(); });
+  }
 
   async ngOnInit() {
     const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
@@ -68,7 +78,6 @@ export class RadioComponent implements OnInit, OnDestroy {
             }
             break;
 
-          case 'start':
           case 'confirm':
             this.playChannel(this.channels[this.activeIndex]);
             break;
@@ -101,12 +110,65 @@ export class RadioComponent implements OnInit, OnDestroy {
     const audio = this.audioRef?.nativeElement;
     if (!audio) return;
 
+    this.stopPlayback();
     this.playingChannel = channel;
-    audio.pause();
-    audio.src = `http://localhost:3333/radio-stream?url=${encodeURIComponent(channel.url)}`;
-    audio.load();
-    audio.play();
+    this.isLoadingAudio = true;
+    this._remainingAttempts = this._maxAttempts;
     this._cdr.markForCheck();
+
+    const myPlayId = ++this._playId;
+    const proxyUrl = `http://localhost:3333/radio-stream?url=${encodeURIComponent(channel.url)}`;
+
+    audio.onplaying = null;
+    audio.onerror = null;
+
+    audio.onplaying = () => {
+      this._remainingAttempts = this._maxAttempts;
+      this.isLoadingAudio = false;
+      this._cdr.markForCheck();
+    };
+
+    audio.onerror = async () => {
+      if (myPlayId !== this._playId) return;
+      if (this._remainingAttempts === 0) {
+        this.isLoadingAudio = false;
+        this._cdr.markForCheck();
+        return;
+      }
+      this._remainingAttempts--;
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      await this._delay(1000);
+      if (myPlayId !== this._playId) return;
+      audio.src = proxyUrl + `&r=${this._remainingAttempts}`;
+      audio.load();
+      audio.play().catch(() => {});
+    };
+
+    audio.src = proxyUrl;
+    audio.load();
+    audio.play().catch(async () => {
+      if (myPlayId !== this._playId) return;
+      if (this._remainingAttempts === 0) {
+        this.isLoadingAudio = false;
+        this._cdr.markForCheck();
+        return;
+      }
+      this._remainingAttempts--;
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      await this._delay(1000);
+      if (myPlayId !== this._playId) return;
+      audio.src = proxyUrl + `&r=${this._remainingAttempts}`;
+      audio.load();
+      audio.play().catch(() => {});
+    });
+  }
+
+  private _delay(ms: number) {
+    return new Promise(r => setTimeout(r, ms));
   }
 
   stopPlayback() {
