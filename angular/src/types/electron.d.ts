@@ -74,7 +74,7 @@ declare global {
       getEpgDay(playlistId: number, channelKey: string): Promise<EpgEntry[] | null>;
       favouriteChannel(channelId: number, isFavourite: boolean): Promise<void>;
       updatePlaylist(playlistId: number, playlistInfo: any): Promise<boolean>;
-      refreshPlaylist(playlistId: number): Promise<{ success: boolean }>;
+      refreshPlaylist(playlistId: number, force?: boolean): Promise<{ success: boolean }>;
       forceDownloadEpg(playlistId: number): Promise<void>;
       getVodInfo(playlistId: number, vodUrl: string): Promise<VodInfo | null>;
     };

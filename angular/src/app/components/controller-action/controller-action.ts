@@ -5,12 +5,12 @@ import { ControllerType, GamepadService, UiAction } from '../../services/gamepad
 const FACE_BUTTONS = new Set<UiAction>(['confirm', 'cancel', 'secondary', 'tertiary']);
 
 const KEYBOARD_LABELS: Record<UiAction, string> = {
-  confirm:   'ENTER',
+  confirm:   'SPACE',
   cancel:    'ESC',
   secondary: 'L.SHIFT',
   tertiary:  'CTRL',
-  start:     'SPACE',
-  select:    'R.Shift',
+  start:     'ENTER',
+  select:    'R.SHIFT',
   left:      '',
   right:     '',
   up:        '',

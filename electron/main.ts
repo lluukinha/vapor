@@ -486,9 +486,14 @@ ipcMain.handle('update-playlist', (_, playlistId: number, playlistInfo: any) => 
   return true;
 });
 
-ipcMain.handle('refresh-playlist', async (_, playlistId: number) => {
+ipcMain.handle('refresh-playlist', async (_, playlistId: number, force = false) => {
   const playlist = db.prepare(`SELECT * FROM playlists WHERE id = ?`).get(playlistId) as any;
   if (!playlist || playlist.isFile) return { success: false };
+
+  if (!force && playlist.last_refreshed && (Date.now() - playlist.last_refreshed) < 24 * 60 * 60 * 1000) {
+    console.log(`[refresh-playlist] skipping — last refreshed ${Math.round((Date.now() - playlist.last_refreshed) / 3600000)}h ago`);
+    return { success: false };
+  }
 
   // Cache per-channel metadata keyed by name
   const existing = db.prepare(`SELECT name, isBlocked, isHidden, isFavourite, currentTime, duration FROM channels WHERE playlistId = ?`).all(playlistId) as any[];
@@ -576,6 +581,7 @@ ipcMain.handle('refresh-playlist', async (_, playlistId: number) => {
   });
 
   insertMany(channels);
+  db.prepare(`UPDATE playlists SET last_refreshed = ? WHERE id = ?`).run(Date.now(), playlistId);
   return { success: true };
 });
 
@@ -757,6 +763,7 @@ app.whenReady().then(() => {
   try { db.prepare(`ALTER TABLE channels ADD COLUMN currentTime INTEGER NOT NULL DEFAULT 0`).run(); } catch {}
   try { db.prepare(`ALTER TABLE settings ADD COLUMN language TEXT NOT NULL DEFAULT 'en'`).run(); } catch {}
   try { db.prepare(`ALTER TABLE playlists ADD COLUMN epg_last_downloaded INTEGER DEFAULT NULL`).run(); } catch {}
+  try { db.prepare(`ALTER TABLE playlists ADD COLUMN last_refreshed INTEGER DEFAULT NULL`).run(); } catch {}
   db.prepare(`
     CREATE TABLE IF NOT EXISTS series_info (
       id INTEGER PRIMARY KEY,

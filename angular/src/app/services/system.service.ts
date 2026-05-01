@@ -158,8 +158,8 @@ export class SystemService {
     this.loadPlaylists();
   }
 
-  async refreshPlaylist(playlistId: number): Promise<{ success: boolean }> {
-    const result = await window.electronAPI.refreshPlaylist(playlistId);
+  async refreshPlaylist(playlistId: number, force = false): Promise<{ success: boolean }> {
+    const result = await window.electronAPI.refreshPlaylist(playlistId, force);
     if (result?.success) this.loadPlaylists();
     return result;
   }

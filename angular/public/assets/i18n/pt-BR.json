@@ -19,7 +19,7 @@
   "settings": {
     "title": "Configurações",
     "appName": "Nome do app",
-    "pin": "PIN",
+    "pin": "PIN (Padrão 0000)",
     "managePlaylists": "Gerenciar playlists",
     "background": "Plano de fundo",
     "defaultBackground": "Plano de fundo padrão",
@@ -162,6 +162,11 @@
     "closePlayer": "Fechar o player?",
     "confirm": "✓ Confirmar",
     "skip": "✗ Pular"
+  },
+  "pinDialog": {
+    "enterPin": "Inserir PIN",
+    "newPin": "Novo PIN",
+    "incorrectPin": "PIN incorreto"
   },
   "gamepad": {
     "Found": "Controle conectado",

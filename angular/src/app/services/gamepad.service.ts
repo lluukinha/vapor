@@ -11,7 +11,7 @@ export class GamepadService {
   private _isBrowser: boolean = false;
   private _rafId: number | null = null;
   private _lastGamepadButtonTime = 0;
-  private _prevButtons: boolean[] = [];
+  private _prevButtons = new Map<number, boolean[]>();
   private readonly _actions = Object.keys(GAMEPAD_MAPPING) as UiAction[];
 
   public buttonPressed$ = new Subject<UiAction | null>();
@@ -33,6 +33,7 @@ export class GamepadService {
 
     window.addEventListener('gamepaddisconnected', (event: GamepadEvent) => {
       console.log('Gamepad disconnected => ', event.gamepad);
+      this._prevButtons.delete(event.gamepad.index);
       const stillConnected = navigator.getGamepads().find(g => g !== null && g.index !== event.gamepad.index) ?? null;
       this.hasGamepad$.next(!!stillConnected);
       if (!stillConnected) {
@@ -40,7 +41,10 @@ export class GamepadService {
         this.controllerType$.next(ControllerType.Keyboard);
         this._stopPolling();
       } else {
-        this.controllerType$.next(detectControllerType(stillConnected));
+        if (this._gamepadIndex$.getValue() === event.gamepad.index) {
+          this._gamepadIndex$.next(stillConnected.index);
+          this.controllerType$.next(detectControllerType(stillConnected));
+        }
       }
     });
 
@@ -61,11 +65,11 @@ export class GamepadService {
       let buttonPressed: UiAction | null = null;
       switch (event.code) {
         case 'Space':
-          buttonPressed = 'start';
+          buttonPressed = 'confirm';
         break;
         case 'Enter':
         case 'NumpadEnter':
-          buttonPressed = 'confirm';
+          buttonPressed = 'start';
         break;
         case 'ControlLeft':
         case 'ControlRight':
@@ -125,35 +129,45 @@ export class GamepadService {
       cancelAnimationFrame(this._rafId);
       this._rafId = null;
     }
-    this._prevButtons = [];
+    this._prevButtons.clear();
   }
 
   private _pollGamepad() {
-    const index = this._gamepadIndex$.getValue();
-    if (index === null) return;
-    const gp = navigator.getGamepads()[index];
-    if (!gp) return;
+    const gamepads = navigator.getGamepads().filter((g): g is Gamepad => g !== null);
+    if (gamepads.length === 0) return;
 
     const now = Date.now();
+    const activeIndex = this._gamepadIndex$.getValue();
 
-    // Buttons: fire once on press transition
-    gp.buttons.forEach((btn, i) => {
-      const wasPressed = this._prevButtons[i] ?? false;
-      if (btn.pressed && !wasPressed) {
-        this._lastGamepadButtonTime = now;
-        const action = getUIActionFromButton(i);
-        if (action !== null) this.setButtonPressed(action);
-      }
-      this._prevButtons[i] = btn.pressed;
-    });
+    // Buttons: check all gamepads — whoever pressed last becomes active
+    for (const gp of gamepads) {
+      const prev = this._prevButtons.get(gp.index) ?? [];
+      gp.buttons.forEach((btn, i) => {
+        const wasPressed = prev[i] ?? false;
+        if (btn.pressed && !wasPressed) {
+          this._lastGamepadButtonTime = now;
+          if (gp.index !== activeIndex) {
+            this._gamepadIndex$.next(gp.index);
+            this.controllerType$.next(detectControllerType(gp));
+          }
+          const action = getUIActionFromButton(i);
+          if (action !== null) this.setButtonPressed(action);
+        }
+        prev[i] = btn.pressed;
+      });
+      this._prevButtons.set(gp.index, prev);
+    }
 
-    // Axes: repeat-fire while held (for smooth navigation)
+    // Axes: only the active gamepad
+    const activeGp = navigator.getGamepads()[this._gamepadIndex$.getValue() ?? -1];
+    if (!activeGp) return;
+
     for (const actionKey of this._actions) {
       const cfg = GAMEPAD_MAPPING[actionKey];
       if (!cfg.axes) continue;
 
       const active = cfg.axes.some(({ index, dir }) => {
-        const value = gp.axes[index] ?? 0;
+        const value = activeGp.axes[index] ?? 0;
         return dir > 0 ? value > this.DEAD_ZONE : value < -this.DEAD_ZONE;
       });
 

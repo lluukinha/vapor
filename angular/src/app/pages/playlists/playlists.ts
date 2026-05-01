@@ -158,7 +158,7 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
       this.refreshingId = playlist.id;
       this._cdr.markForCheck();
       try {
-        const res = await (confirmed_refresh ? this._system.refreshPlaylist(playlist.id) : this._system.forceDownloadEpg(playlist.id));
+        const res = await (confirmed_refresh ? this._system.refreshPlaylist(playlist.id, true) : this._system.forceDownloadEpg(playlist.id));
         if (!res?.success) {
           await this._dialogService.openConfirm(this._transloco.translate('playlists.refreshError'));
         }

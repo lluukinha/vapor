@@ -4,11 +4,12 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { GamepadService } from '../../services/gamepad.service';
 import { SystemService } from '../../services/system.service';
+import { TranslocoModule } from '@jsverse/transloco';
 
 @Component({
   standalone: true,
   selector: 'app-pin-dialog',
-  imports: [CommonModule],
+  imports: [CommonModule, TranslocoModule],
   templateUrl: './pin-dialog.html',
 })
 export class PinDialog implements AfterViewInit, OnDestroy {
