@@ -1,10 +1,11 @@
 
+@let isShowingLogo = isShowingLogo$ | async;
 <div class="flex h-[calc(100%-56px)] flex-col w-full justify-around relative">
 
   <div
     class="flex w-full justify-center text-white opacity-0 font-semibold text-shadow text-9xl"
     [ngClass]="{
-      'transition-opacity ease-in duration-700 opacity-100': isShowingLogo$ | async
+      'transition-opacity ease-in duration-700 opacity-100': isShowingLogo
     }"
     >
     {{ systemName$ | async }}
@@ -64,8 +65,13 @@
   }
 </div>
 
+@if (isShowingLogo) {
 <app-action-bar>
   <ng-container left>
+    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('select')">
+      <app-controller-action [action]="'select'" />
+      <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.chill' | transloco }}</span>
+    </div>
     <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3">
       <app-controller-action [action]="'up'" />
       <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.navigate' | transloco }}</span>
@@ -79,3 +85,4 @@
     </div>
   </ng-container>
 </app-action-bar>
+}

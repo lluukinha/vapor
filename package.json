@@ -15,7 +15,8 @@
       ],
       "category": "Video",
       "extraResources": [
-        { "from": "resources/ffmpeg-linux", "to": "ffmpeg-linux" }
+        { "from": "resources/ffmpeg-linux", "to": "ffmpeg-linux" },
+        { "from": "backgrounds", "to": "backgrounds" }
       ]
     },
     "mac": {
@@ -25,7 +26,8 @@
       ],
       "category": "public.app-category.entertainment",
       "extraResources": [
-        { "from": "resources/ffmpeg-mac", "to": "ffmpeg-mac" }
+        { "from": "resources/ffmpeg-mac", "to": "ffmpeg-mac" },
+        { "from": "backgrounds", "to": "backgrounds" }
       ]
     },
     "win": {
@@ -39,7 +41,8 @@
         }
       ],
       "extraResources": [
-        { "from": "resources/ffmpeg-win/bin", "to": "ffmpeg-win" }
+        { "from": "resources/ffmpeg-win/bin", "to": "ffmpeg-win" },
+        { "from": "backgrounds", "to": "backgrounds" }
       ]
     },
     "files": [

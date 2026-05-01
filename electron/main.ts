@@ -110,6 +110,21 @@ ipcMain.handle('update-settings', (_, name: string, pin: string, language: strin
 
 const bgDir = () => path.join(app.getPath('userData'), 'backgrounds');
 
+function seedDefaultBackgrounds() {
+  const dest = bgDir();
+  const src = app.isPackaged
+    ? path.join(process.resourcesPath, 'backgrounds')
+    : path.join(process.cwd(), 'backgrounds');
+  if (!fs.existsSync(src)) return;
+  fs.mkdirSync(dest, { recursive: true });
+  for (const file of fs.readdirSync(src)) {
+    const destFile = path.join(dest, file);
+    if (!fs.existsSync(destFile)) {
+      fs.copyFileSync(path.join(src, file), destFile);
+    }
+  }
+}
+
 ipcMain.handle('save-background', (_, filename: string, buffer: ArrayBuffer) => {
   const dir = bgDir();
   fs.mkdirSync(dir, { recursive: true });
@@ -787,6 +802,7 @@ app.whenReady().then(() => {
     `).run();
   }
 
+  seedDefaultBackgrounds();
   createWindow();
 });
 

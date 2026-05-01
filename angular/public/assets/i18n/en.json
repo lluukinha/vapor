@@ -71,7 +71,8 @@
     "select": "Select",
     "search": "Search",
     "importPlaylist": "Import playlist",
-    "setDefault": "Set default"
+    "setDefault": "Set default",
+    "chill": "Chill"
   },
   "channels": {
     "live": "LIVE",

@@ -67,10 +67,13 @@
     </div>
 
   </div>
-}
 
 <app-action-bar>
   <ng-container left>
+    <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('select')">
+      <app-controller-action [action]="'select'" />
+      <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.chill' | transloco }}</span>
+    </div>
     <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3">
       <app-controller-action [action]="'up'" />
       <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.navigate' | transloco }}</span>
@@ -91,3 +94,5 @@
     </div>
   </ng-container>
 </app-action-bar>
+
+}

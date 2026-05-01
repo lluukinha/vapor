@@ -71,7 +71,8 @@
     "select": "Selecionar",
     "search": "Pesquisar",
     "importPlaylist": "Importar playlist",
-    "setDefault": "Definir como padrão"
+    "setDefault": "Definir como padrão",
+    "chill": "Relaxar"
   },
   "channels": {
     "live": "AO VIVO",

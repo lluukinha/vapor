@@ -64,6 +64,7 @@ export class MultiChoiceDialog {
             this.activeChoiceIndex = prev;
             break;
           }
+          case 'start':
           case 'confirm':
             if (!this._data.options[this.activeChoiceIndex]?.disabled) {
               this.closeDialog(this.activeChoiceIndex);
