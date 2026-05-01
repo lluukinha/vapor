@@ -363,7 +363,9 @@ export class ChannelsComponent implements OnInit, OnDestroy {
         let changed = false;
 
         switch (button) {
+          case 'l1':
           case 'left':    changed = this._handleGamepadLeft();              break;
+          case 'r1':
           case 'right':   changed = this._handleGamepadRight();             break;
           case 'down':    changed = this._handleGamepadDown(channels);      break;
           case 'up':      changed = this._handleGamepadUp(channels);        break;

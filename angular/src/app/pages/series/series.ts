@@ -342,7 +342,9 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
         switch (button) {
           case 'tertiary': this._openSearch(); changed = true;                                   break;
+          case 'l1':
           case 'left':     changed = this._handleGamepadLeft();                                  break;
+          case 'r1':
           case 'right':    changed = this._handleGamepadRight(series);                           break;
           case 'down':     changed = this._handleGamepadDown(series);                            break;
           case 'up':       changed = this._handleGamepadUp(series);                              break;

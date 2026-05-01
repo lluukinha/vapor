@@ -320,7 +320,9 @@ export class VodComponent implements OnInit, OnDestroy {
 
         switch (button) {
           case 'tertiary': this._openSearch(); changed = true;                      break;
+          case 'l1':
           case 'left':     changed = this._handleGamepadLeft(channels);             break;
+          case 'r1':
           case 'right':    changed = this._handleGamepadRight(channels);            break;
           case 'down':     changed = this._handleGamepadDown(channels);             break;
           case 'up':       changed = this._handleGamepadUp(channels);               break;

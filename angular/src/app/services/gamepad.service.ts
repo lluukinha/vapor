@@ -7,7 +7,9 @@ export class GamepadService {
   private _gamepadIndex$ = new BehaviorSubject<number | null>(null);
   private DEAD_ZONE = 0.5;
   private DELAY = 180;
+  private readonly DEBOUNCE = 150;
   private lastFire: Partial<Record<UiAction, number>> = {};
+  private _lastActionTime: Partial<Record<UiAction, number>> = {};
   private _isBrowser: boolean = false;
   private _rafId: number | null = null;
   private _lastGamepadButtonTime = 0;
@@ -189,6 +191,11 @@ export class GamepadService {
   }
 
   public setButtonPressed(action: UiAction | null) {
+    if (action !== null) {
+      const now = Date.now();
+      if (now - (this._lastActionTime[action] ?? 0) < this.DEBOUNCE) return;
+      this._lastActionTime[action] = now;
+    }
     this.buttonPressed$.next(action);
   }
 
