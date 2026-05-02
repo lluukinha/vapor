@@ -440,14 +440,16 @@ export class SeriesComponent implements OnInit, OnDestroy {
     if (this.activeSection === 'series') {
       this.activeSection = 'category';
       return true;
+    } else {
+      firstValueFrom(this.hasFilter$).then(hasFilter => {
+        if (hasFilter) {
+          this.updateFilter('');
+        } else {
+          this.goHome();
+        }
+      })
     }
 
-    if (this._filter$.value.length > 0) {
-      this.updateFilter('');
-      return true;
-    }
-
-    this.goHome();
     return true;
   }
 

@@ -20,16 +20,12 @@ enum LoginTypeEnum {
 })
 export class LoginComponent {
   private _electron = inject(ElectronService);
-  private _iptv = inject(IptvService);
   private _router = inject(Router);
 
 
   public loginType = LoginTypeEnum.USERNAME;
   public loginTypeEnum = LoginTypeEnum;
 
-  // public host = '';
-  // public username = '';
-  // public password = '';
   public url = '';
   public outputMessage = "";
   host = '';
@@ -42,7 +38,6 @@ export class LoginComponent {
   private _selectedFileContent: string | null = null;
 
   onFileSelected(event: Event) {
-    console.log({ event });
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) {
@@ -56,15 +51,6 @@ export class LoginComponent {
   async getFromUrl(url: string) {
     this.outputMessage = 'Baixando playlist...';
     return await this._electron.fetchText(url)
-  }
-
-  private isPlaylistValid(response: string | null) : boolean {
-    if (response === null || response === undefined || !response.startsWith('#EXTM3U')) {
-      this.outputMessage = 'Resposta inválida';
-      return false;
-    }
-
-    return true;
   }
 
   async getFromFile() {

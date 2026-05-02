@@ -92,6 +92,7 @@ export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
               this._cdr.markForCheck();
             }
             break;
+          case 'l1':
           case 'left': {
             const field = FIELDS_BY_TAB[this.loginType][this.activeFieldIndex];
             if (field === 'cancel' || field === 'import') {
@@ -109,6 +110,7 @@ export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
             }
             break;
           }
+          case 'r1':
           case 'right': {
             const field = FIELDS_BY_TAB[this.loginType][this.activeFieldIndex];
             if (field === 'cancel' || field === 'import') {

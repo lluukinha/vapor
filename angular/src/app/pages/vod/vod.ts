@@ -405,7 +405,13 @@ export class VodComponent implements OnInit, OnDestroy {
     if (this.activeSection === 'channels') {
       this.activeSection = 'category';
     } else {
-      this.goHome();
+      firstValueFrom(this.hasFilter$).then(hasFilter => {
+        if (hasFilter) {
+          this.updateFilter('');
+        } else {
+          this.goHome();
+        }
+      })
     }
     return true;
   }
