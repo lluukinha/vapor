@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, PLATFORM_ID, ViewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, PLATFORM_ID, ViewChild } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { BehaviorSubject, firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { IChannel, MediaTypeEnum } from '../../models/channel.model';
@@ -17,6 +17,7 @@ import { ControllerActionComponent } from "../../components/controller-action/co
   imports: [CommonModule, TranslocoModule, ActionBarComponent, ControllerActionComponent],
   templateUrl: './radio.html',
   styleUrl: './radio.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RadioComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('audioEl') audioRef?: ElementRef<HTMLAudioElement>;
@@ -50,7 +51,7 @@ export class RadioComponent implements OnInit, AfterViewInit, OnDestroy {
   ngAfterViewInit() {
     const audio = this.audioRef?.nativeElement;
     if (!audio) return;
-    audio.addEventListener('waiting', () => { this.isLoadingAudio = true; this._cdr.markForCheck(); });
+    audio.onwaiting = () => { this.isLoadingAudio = true; this._cdr.markForCheck(); };
   }
 
   async ngOnInit() {

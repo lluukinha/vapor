@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { BehaviorSubject, combineLatest, firstValueFrom, map, Subject, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
@@ -18,6 +18,7 @@ import { ControllerActionComponent } from "../../components/controller-action/co
   imports: [CommonModule, TranslocoModule, MatProgressSpinnerModule, ActionBarComponent, ControllerActionComponent],
   templateUrl: './playlists.html',
   styleUrl: './playlists.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlaylistsComponent implements OnInit, OnDestroy {
   private _router = inject(Router);

@@ -34,6 +34,7 @@ export class PlayerComponent implements OnDestroy {
   private seekOffset: number = 0;
   private remainingAttempts = this.attempts;
   private playId = 0;
+  private _rafId: number | null = null;
 
   public isShowingDetails: boolean = false;
   public channelInfo: IChannel | null = null;
@@ -41,6 +42,7 @@ export class PlayerComponent implements OnDestroy {
   public endCalled = false;
 
   startProgressWatcher() {
+    if (this._rafId !== null) cancelAnimationFrame(this._rafId);
     const update = () => {
       const duration = this.videoDuration$.value;
       if (duration > 0) {
@@ -50,9 +52,9 @@ export class PlayerComponent implements OnDestroy {
           this.ended.emit();
         }
       }
-      requestAnimationFrame(update);
+      this._rafId = requestAnimationFrame(update);
     };
-    update();
+    this._rafId = requestAnimationFrame(update);
   }
 
   onProgressClick(event: MouseEvent) {
@@ -279,6 +281,7 @@ export class PlayerComponent implements OnDestroy {
     video.oncanplay = null;
     video.onplaying = null;
     video.onerror = null;
+    if (this._rafId !== null) cancelAnimationFrame(this._rafId);
     window.electronAPI.powerSaveStop();
     this._system.killCurrentPlayer();
     this._destroy$.next();

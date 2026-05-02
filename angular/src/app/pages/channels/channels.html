@@ -140,7 +140,7 @@
          <span>{{ dateTime }}</span>
        </div>
        <div class="w-2/3 relative h-8">
-         @for (label of epgTimeLabels; track $index) {
+         @for (label of epgTimeLabels; track label.label) {
            <span
              class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 whitespace-nowrap"
              [style.left.%]="label.left"

@@ -20,6 +20,8 @@ export class SystemService {
   private _loadSettings$ = new ReplaySubject<void>(1);
   private _loadPlaylists$ = new ReplaySubject<void>(1);
   private _isBrowser = false;
+  private _logoTimeout: ReturnType<typeof setTimeout> | null = null;
+  private _buttonsTimeout: ReturnType<typeof setTimeout> | null = null;
   public isLoaded$ = new BehaviorSubject<boolean>(false);
   public isStartupLoading$ = new BehaviorSubject<boolean>(false);
   public isHome$: Observable<boolean>;
@@ -34,7 +36,8 @@ export class SystemService {
   public backgroundFile$!: Observable<string | null>;
 
   public playlists$ = this._loadPlaylists$.pipe(
-    switchMap(() => this._isBrowser ? window.electronAPI.getPlaylists() : of([]))
+    switchMap(() => this._isBrowser ? window.electronAPI.getPlaylists() : of([])),
+    shareReplay(1)
   )
 
   public NOT_FOUND_IMAGE_PATH = "assets/images/not-found.png";
@@ -113,12 +116,14 @@ export class SystemService {
         takeUntil(this._destroy$)
       )
       .subscribe(isLoaded => {
+        clearTimeout(this._logoTimeout!);
+        clearTimeout(this._buttonsTimeout!);
         if (!isLoaded) {
           this.isShowingButtons$.next(false);
           this.isShowingLogo$.next(false);
         } else {
-          setTimeout(() => this.isShowingLogo$.next(true), 2000);
-          setTimeout(() => this.isShowingButtons$.next(true), 3000);
+          this._logoTimeout = setTimeout(() => this.isShowingLogo$.next(true), 2000);
+          this._buttonsTimeout = setTimeout(() => this.isShowingButtons$.next(true), 3000);
         }
       });
   }
@@ -177,8 +182,8 @@ export class SystemService {
     return result;
   }
 
-  async forceDownloadEpg(playlistId: number): Promise<void> {
-    await window.electronAPI.forceDownloadEpg(playlistId);
+  async forceDownloadEpg(playlistId: number): Promise<{ success: boolean }> {
+    return window.electronAPI.forceDownloadEpg(playlistId);
   }
 
   async updateSettings(name: string, pin: string, language: string) {

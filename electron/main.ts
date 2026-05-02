@@ -145,14 +145,17 @@ ipcMain.handle('remove-background', () => {
   return true;
 });
 
-ipcMain.handle('get-background', () => {
+ipcMain.handle('get-background', async () => {
   const settings = db.prepare(`SELECT backgroundFile FROM settings`).get() as any;
   if (!settings?.backgroundFile) return null;
 
   const filePath = path.join(bgDir(), settings.backgroundFile);
-  if (!fs.existsSync(filePath)) return null;
-
-  return { buffer: fs.readFileSync(filePath), filename: settings.backgroundFile };
+  try {
+    const buffer = await fs.promises.readFile(filePath);
+    return { buffer, filename: settings.backgroundFile };
+  } catch {
+    return null;
+  }
 });
 
 ipcMain.handle('open-backgrounds-folder', () => {
@@ -798,6 +801,7 @@ app.whenReady().then(() => {
 
   db.prepare(`CREATE INDEX IF NOT EXISTS idx_channels_playlist_type ON channels(playlistId, type)`).run();
   db.prepare(`CREATE INDEX IF NOT EXISTS idx_channels_playlist_type_cat ON channels(playlistId, type, category)`).run();
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_channels_playlist_type_fav ON channels(playlistId, type, isFavourite)`).run();
 
   const settingsResult = db.prepare(`SELECT COUNT(1) quantity FROM settings`).get() as any;
   if (settingsResult.quantity == 0) {
@@ -809,14 +813,31 @@ app.whenReady().then(() => {
     `).run();
   }
 
-  seedDefaultBackgrounds();
   createWindow();
+  setImmediate(() => seedDefaultBackgrounds());
 });
 
 
 // ─── EPG ─────────────────────────────────────────────────────────────────────
 
 const epgPath = (playlistId: number) => path.join(dbDir, `epg-${playlistId}.xml`);
+
+// Cache raw parsed entries per channel (not time-windowed) so both handlers share one parse.
+const epgCache = new Map<number, { mtime: number; byChannel: Record<string, EpgEntry[]> }>();
+
+function getEpgByChannel(playlistId: number): Record<string, EpgEntry[]> | null {
+  const file = epgPath(playlistId);
+  try {
+    const mtime = fs.statSync(file).mtimeMs;
+    const cached = epgCache.get(playlistId);
+    if (cached && cached.mtime === mtime) return cached.byChannel;
+    const byChannel = parseEpgXmlToChannels(fs.readFileSync(file, 'utf-8'));
+    epgCache.set(playlistId, { mtime, byChannel });
+    return byChannel;
+  } catch {
+    return null;
+  }
+}
 
 function parseXmltvDate(dateStr: string, offset?: string): Date {
   const year = parseInt(dateStr.slice(0, 4));
@@ -849,7 +870,7 @@ function decodeXmlEntities(str: string): string {
     .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
 }
 
-function parseEpgXml(xml: string): Record<string, EpgProgram> {
+function parseEpgXmlToChannels(xml: string): Record<string, EpgEntry[]> {
   const byChannel: Record<string, EpgEntry[]> = {};
   const re = /<programme\s([^>]+)>([\s\S]*?)<\/programme>/gi;
   let m: RegExpExecArray | null;
@@ -867,13 +888,19 @@ function parseEpgXml(xml: string): Record<string, EpgProgram> {
     if (!byChannel[ch]) byChannel[ch] = [];
     byChannel[ch].push({ title, start, stop });
   }
+  for (const ch of Object.keys(byChannel)) {
+    byChannel[ch].sort((a, b) => a.start - b.start);
+  }
+  return byChannel;
+}
+
+function computeEpgPrograms(byChannel: Record<string, EpgEntry[]>): Record<string, EpgProgram> {
   const now = Date.now();
+  const twoHoursLater = now + 2 * 60 * 60 * 1000;
   const result: Record<string, EpgProgram> = {};
   for (const [ch, programs] of Object.entries(byChannel)) {
-    programs.sort((a, b) => a.start - b.start);
     const idx = programs.findIndex(p => p.start <= now && now < p.stop);
     if (idx === -1) continue;
-    const twoHoursLater = now + 2 * 60 * 60 * 1000;
     const upcoming = programs.filter(p => p.start >= now && p.start < twoHoursLater);
     result[ch] = { previous: programs[idx - 1] ?? null, current: programs[idx], upcoming };
   }
@@ -918,11 +945,11 @@ ipcMain.handle('download-epg', async (_, playlistId: number) => {
 
 ipcMain.handle('force-download-epg', async (_, playlistId: number) => {
   const playlist = db.prepare(`SELECT host, login, password, isFile FROM playlists WHERE id = ?`).get(playlistId) as any;
-  if (!playlist || playlist.isFile) return;
+  if (!playlist || playlist.isFile) return { success: false };
   const host = (playlist.host ?? '').replace(/\/$/, '');
   if (!host || !playlist.login || !playlist.password) {
     console.error(`[force-download-epg] missing host/login/password for playlist ${playlistId}`);
-    return;
+    return { success: false };
   }
   const url = `${host}/xmltv.php?username=${playlist.login}&password=${playlist.password}`;
   console.log(`[force-download-epg] fetching ${url}`);
@@ -934,16 +961,18 @@ ipcMain.handle('force-download-epg', async (_, playlistId: number) => {
     console.log(`[force-download-epg] response status: ${res.status}`);
     if (!res.ok) {
       console.error(`[force-download-epg] failed with status ${res.status}`);
-      return;
+      return { success: false };
     }
     const xml = await res.text();
     console.log(`[force-download-epg] got ${xml.length} bytes, saving to ${epgPath(playlistId)}`);
     fs.writeFileSync(epgPath(playlistId), xml, 'utf-8');
     db.prepare(`UPDATE playlists SET epg_last_downloaded = ? WHERE id = ?`).run(Date.now(), playlistId);
     console.log(`[force-download-epg] done`);
+    return { success: true };
   } catch (e) {
     console.error(`[force-download-epg] unexpected error:`, e);
     logError('force-download-epg', e, { url });
+    return { success: false };
   }
 });
 
@@ -970,43 +999,19 @@ ipcMain.handle('get-vod-info', async (_, playlistId: number, vodUrl: string) => 
 });
 
 ipcMain.handle('get-epg-programs', (_, playlistId: number) => {
-  const file = epgPath(playlistId);
-  if (!fs.existsSync(file)) return null;
-  try {
-    return parseEpgXml(fs.readFileSync(file, 'utf-8'));
-  } catch {
-    return null;
-  }
+  const byChannel = getEpgByChannel(playlistId);
+  if (!byChannel) return null;
+  return computeEpgPrograms(byChannel);
 });
 
 ipcMain.handle('get-epg-day', (_, playlistId: number, channelKey: string) => {
-  const file = epgPath(playlistId);
-  if (!fs.existsSync(file)) return null;
-  try {
-    const today = new Date();
-    const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-    const endOfDay = startOfDay + 86_400_000;
-    const xml = fs.readFileSync(file, 'utf-8');
-    const programs: EpgEntry[] = [];
-    const re = /<programme\s([^>]+)>([\s\S]*?)<\/programme>/gi;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(xml)) !== null) {
-      const attrs = m[1];
-      const ch = /channel="([^"]+)"/.exec(attrs)?.[1];
-      if (ch !== channelKey) continue;
-      const startRaw = /start="(\d{14})\s*([+-]\d{4})?"/.exec(attrs);
-      const stopRaw  = /stop="(\d{14})\s*([+-]\d{4})?"/.exec(attrs);
-      const rawTitle = /<title[^>]*>([^<]+)<\/title>/i.exec(m[2])?.[1]?.trim();
-      if (!startRaw || !stopRaw || !rawTitle) continue;
-      const title = decodeXmlEntities(rawTitle);
-      const start = parseXmltvDate(startRaw[1], startRaw[2]).getTime();
-      const stop  = parseXmltvDate(stopRaw[1],  stopRaw[2]).getTime();
-      if (stop <= startOfDay || start >= endOfDay) continue;
-      programs.push({ title, start, stop });
-    }
-    return programs.sort((a, b) => a.start - b.start);
-  } catch {
-    return null;
-  }
+  const byChannel = getEpgByChannel(playlistId);
+  if (!byChannel) return null;
+  const programs = byChannel[channelKey];
+  if (!programs) return null;
+  const today = new Date();
+  const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const endOfDay = startOfDay + 86_400_000;
+  return programs.filter(p => p.stop > startOfDay && p.start < endOfDay);
 });
 

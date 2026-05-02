@@ -75,7 +75,7 @@ declare global {
       favouriteChannel(channelId: number, isFavourite: boolean): Promise<void>;
       updatePlaylist(playlistId: number, playlistInfo: any): Promise<boolean>;
       refreshPlaylist(playlistId: number, force?: boolean): Promise<{ success: boolean }>;
-      forceDownloadEpg(playlistId: number): Promise<void>;
+      forceDownloadEpg(playlistId: number): Promise<{ success: boolean }>;
       getVodInfo(playlistId: number, vodUrl: string): Promise<VodInfo | null>;
     };
   }
