@@ -100,5 +100,8 @@
     </div>
   </ng-container>
 </app-action-bar>
+}
 
+@if (isBackgroundMode) {
+  <div class="absolute top-0 left-0 w-full h-full opacity-0" (click)="fakePress('secondary')"></div>
 }

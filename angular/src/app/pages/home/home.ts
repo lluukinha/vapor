@@ -31,6 +31,7 @@ export class HomeComponent implements OnDestroy {
   public isStartupLoading$ = this._system.isStartupLoading$;
   public systemName$ = this._system.systemName$;
   public bgIsVideo$ = this._system.bgIsVideo$;
+  public isBgPaused$ = this._system.bgVideoPaused$;
   public selectedSectionIndex = 0;
 
   protected sections$: Observable<{ name: string, id: string, method: () => void; }[]> = this._system.defaultPlaylistId$

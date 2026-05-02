@@ -75,7 +75,8 @@
     "importPlaylist": "Import playlist",
     "setDefault": "Set default",
     "chill": "Chill",
-    "playPause": "Play/Pause background"
+    "playBg": "Play background",
+    "pauseBg": "Pause background"
   },
   "channels": {
     "live": "LIVE",

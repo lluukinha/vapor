@@ -6,7 +6,7 @@
        {{ systemName$ | async }}
      </div>
 
-     <nav class="flex-1 overflow-auto px-3 pb-3 space-y-1">
+     <nav class="flex-1 overflow-auto px-3 pb-3 space-y-1" [class.opacity-50]="activeSection !== 'category'">
        @let selectedCat = selectedCategory$ | async;
        @for (item of displayItems; track item.isGroup ? item.groupName : item.data.name) {
          @if (item.isGroup) {
@@ -150,7 +150,7 @@
      </div>
 
      <!-- Channel List -->
-     <div class="flex-1 relative flex flex-col min-h-0">
+     <div class="flex-1 relative flex flex-col min-h-0" [class.opacity-50]="activeSection === 'category'">
 
        <!-- NOW line: absolutely positioned overlay, doesn't scroll -->
        <div class="absolute inset-y-0 w-px bg-white/40 z-10 pointer-events-none" [style.left.%]="nowLineLeft">

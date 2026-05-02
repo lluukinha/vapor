@@ -75,7 +75,8 @@
     "importPlaylist": "Importar playlist",
     "setDefault": "Definir como padrão",
     "chill": "Relaxar",
-    "playPause": "Play/Pausar fundo"
+    "playBg": "Tocar fundo",
+    "pauseBg": "Pausar fundo"
   },
   "channels": {
     "live": "AO VIVO",

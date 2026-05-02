@@ -75,7 +75,13 @@
     @if (bgIsVideo$ | async) {
       <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('select')">
         <app-controller-action [action]="'select'" />
-        <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.playPause' | transloco }}</span>
+        <span class="text-white text-xs font-bold uppercase tracking-widest">
+          @if (isBgPaused$ | async) {
+            {{ 'actionBar.playBg' | transloco }}
+          } @else {
+            {{ 'actionBar.pauseBg' | transloco }}
+          }
+        </span>
       </div>
     }
     <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3">
@@ -91,4 +97,8 @@
     </div>
   </ng-container>
 </app-action-bar>
+}
+
+@if (!isShowingLogo) {
+  <div class="absolute top-0 left-0 w-full h-full opacity-0" (click)="fakePress('secondary')"></div>
 }
