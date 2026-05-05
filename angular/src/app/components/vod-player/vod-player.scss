@@ -5,3 +5,12 @@
   left: 0;
   position: absolute;
 }
+
+.carousel-inactive {
+  ::ng-deep {
+    .episode-carousel {
+      border-bottom-left-radius: 0px;
+      border-bottom-right-radius: 0px;
+    }
+  }
+}

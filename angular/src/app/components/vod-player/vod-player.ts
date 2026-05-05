@@ -160,6 +160,18 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
           return;
         }
 
+        const togglePausePlay = async () => {
+          const video = this.playerRef.videoRef.nativeElement;
+          const paused = video.paused || video.ended || video.currentTime === 0;
+          if (paused) {
+            await video.play();
+            this.isPaused = false;
+          } else {
+            video.pause();
+            this.isPaused = true;
+          }
+        }
+
         this._resetHideTimer();
 
         switch (button) {
@@ -171,6 +183,8 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
               this._activeRow = 'progress';
             } else if (this._activeRow === 'progress') {
               this._activeRow = 'top';
+            } else if (this._activeRow === 'top') {
+              this._hideDetails();
             }
             break;
 
@@ -229,16 +243,10 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
               } else if (btn === 'fit') {
                 this.toggleFit();
               } else if (btn === 'pausePlay') {
-                const video = this.playerRef.videoRef.nativeElement;
-                const paused = video.paused || video.ended || video.currentTime === 0;
-                if (paused) {
-                  await video.play();
-                  this.isPaused = false;
-                } else {
-                  video.pause();
-                  this.isPaused = true;
-                }
+                togglePausePlay();
               }
+            } else if (this._activeRow === 'progress') {
+              togglePausePlay();
             }
             break;
           }
@@ -257,12 +265,17 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
     this._resetHideTimer();
   }
 
-  private _resetHideTimer() {
+  private _hideDetails() {
+    this._resetHideTimer(100);
+  }
+
+  private _resetHideTimer(timeout: number = 10000) {
     clearTimeout(this._hideTimeout);
     this._hideTimeout = setTimeout(() => {
       this.isShowingDetails = false;
+      this._activeRow = 'progress';
       this._cdr.detectChanges();
-    }, 5000);
+    }, timeout);
   }
 
   private _startTick() {

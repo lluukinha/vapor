@@ -156,7 +156,8 @@
       class="flex gap-3 overflow-x-auto transition-all duration-300 scroll-smooth"
       [class.px-10]="_activeRow === 'episodes'"
       [class.pb-6]="_activeRow === 'episodes'"
-      [style.height]="_activeRow === 'episodes' ? '250px' : '10px'"
+      [class.carousel-inactive]="_activeRow !== 'episodes'"
+      [style.height]="_activeRow === 'episodes' ? '250px' : '20px'"
       style="scrollbar-width: none;"
     >
       <ng-content></ng-content>

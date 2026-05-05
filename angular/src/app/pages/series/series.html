@@ -182,7 +182,7 @@
     @for (ep of selectedSeason?.episodes ?? []; track ep.id; let i = $index) {
       @let active = vodPlayer.activeEpisodeIndex === i && vodPlayer._activeRow === 'episodes';
       <div
-        class="relative flex flex-col shrink-0 w-72 rounded-lg overflow-hidden border-2 transition-all duration-150 cursor-pointer"
+        class="relative flex flex-col shrink-0 w-72 rounded-lg overflow-hidden border-2 transition-all duration-150 cursor-pointer episode-carousel"
         [class.border-white]="active"
         [class.ring-2]="active"
         [class.ring-white]="active"
