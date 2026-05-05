@@ -151,7 +151,7 @@ export class PlayerComponent implements OnDestroy {
     this.showDetailsTimeout = setTimeout(() => {
       this.isShowingDetails = false;
       this._cdr.detectChanges();
-    }, 2000);
+    }, 10000);
     this._cdr.detectChanges();
   }
 

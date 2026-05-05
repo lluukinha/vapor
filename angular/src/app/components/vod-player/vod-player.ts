@@ -208,9 +208,15 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
             if (this._activeRow === 'progress') {
               this._seekBy(-30);
             } else if (this._activeRow === 'buttons') {
-              if (this._activeButtonIndex > 0) this._activeButtonIndex--;
+              if (this._activeButtonIndex > 0) {
+                this._activeButtonIndex--;
+              }
             } else if (this._activeRow === 'episodes') {
-              if (this.activeEpisodeIndex > 0) { this.activeEpisodeIndex--; this._scrollEpisodeIntoView(); this._cdr.markForCheck(); }
+              if (this.activeEpisodeIndex > 0) {
+                this.activeEpisodeIndex--;
+                this._scrollEpisodeIntoView();
+                this._cdr.markForCheck();
+              }
             }
             break;
 
@@ -218,9 +224,15 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
             if (this._activeRow === 'progress') {
               this._seekBy(30);
             } else if (this._activeRow === 'buttons') {
-              if (this._activeButtonIndex < this._enabledButtons.length - 1) this._activeButtonIndex++;
+              if (this._activeButtonIndex < this._enabledButtons.length - 1) {
+                this._activeButtonIndex++;
+              }
             } else if (this._activeRow === 'episodes') {
-              if (this.activeEpisodeIndex < this.episodeCount - 1) { this.activeEpisodeIndex++; this._scrollEpisodeIntoView(); this._cdr.markForCheck(); }
+              if (this.activeEpisodeIndex < this.episodeCount - 1) {
+                this.activeEpisodeIndex++;
+                this._scrollEpisodeIntoView();
+                this._cdr.markForCheck();
+              }
             }
             break;
 
