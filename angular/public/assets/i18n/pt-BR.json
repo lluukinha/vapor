@@ -163,7 +163,9 @@
     "playNextEpisode": "Reproduzir próximo episódio?",
     "closePlayer": "Fechar o player?",
     "confirm": "✓ Confirmar",
-    "skip": "✗ Pular"
+    "skip": "✗ Pular",
+    "nextEpisode": "Próximo Episódio",
+    "stay": "Ficar"
   },
   "pinDialog": {
     "enterPin": "Inserir PIN",

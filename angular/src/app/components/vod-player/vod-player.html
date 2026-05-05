@@ -168,11 +168,21 @@
 }
 
 @if (isShowingNextPrompt && !isShowingDetails) {
-  <div class="absolute bottom-28 right-8 bg-gray-900/95 border border-white/20 rounded-xl px-5 py-4 flex flex-col gap-2 shadow-xl">
-    <span class="text-sm font-semibold text-white">{{ 'vodPlayer.playNextEpisode' | transloco }}</span>
-    <div class="flex gap-4 text-xs text-white/50">
-      <span>{{ 'vodPlayer.confirm' | transloco }}</span>
-      <span>{{ 'vodPlayer.skip' | transloco }}</span>
+  <div class="absolute inset-x-0 bottom-0">
+    <div class="h-0.5 bg-white/20 w-full overflow-hidden">
+      <div class="h-full bg-white next-prompt-progress"></div>
     </div>
+    <app-action-bar>
+      <ng-container right>
+        <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('confirm')">
+          <app-controller-action [action]="'confirm'" />
+          <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'vodPlayer.nextEpisode' | transloco }}</span>
+        </div>
+        <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('cancel')">
+          <app-controller-action [action]="'cancel'" />
+          <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'vodPlayer.stay' | transloco }}</span>
+        </div>
+      </ng-container>
+    </app-action-bar>
   </div>
 }

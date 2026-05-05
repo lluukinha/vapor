@@ -6,6 +6,15 @@
   position: absolute;
 }
 
+.next-prompt-progress {
+  animation: next-prompt-fill 15s linear forwards;
+}
+
+@keyframes next-prompt-fill {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
 .carousel-inactive {
   ::ng-deep {
     .episode-carousel {

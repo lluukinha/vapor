@@ -7,13 +7,15 @@ import { PlayerComponent } from '../player/player';
 import { GamepadService } from '../../services/gamepad.service';
 import { DurationFormatPipe } from '../../pipes/duration-format-pipe';
 import { DialogService } from '../../services/dialog.service';
+import { ActionBarComponent } from '../action-bar/action-bar';
+import { ControllerActionComponent } from '../controller-action/controller-action';
 
 type ButtonType = 'prev' | 'pausePlay' | 'next' | 'fit';
 
 @Component({
   standalone: true,
   selector: 'app-vod-player',
-  imports: [CommonModule, TranslocoModule, PlayerComponent, DurationFormatPipe],
+  imports: [CommonModule, TranslocoModule, PlayerComponent, DurationFormatPipe, ActionBarComponent, ControllerActionComponent],
   templateUrl: './vod-player.html',
   styleUrl: './vod-player.scss',
 })
@@ -146,7 +148,7 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
             this.isShowingNextPrompt = false;
             clearTimeout(this._nextPromptTimeout);
             this.nextRequested.emit(this.playerRef.getLogicalCurrentTime());
-          } else if (button === 'cancel') {
+          } else {
             this.isShowingNextPrompt = false;
             clearTimeout(this._nextPromptTimeout);
           }
@@ -289,11 +291,14 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
       if (this.hasNext && !this._nextPromptShown && duration > 0 && this._pendingSeekTime === null && this.currentTime >= duration - 60) {
         this._nextPromptShown = true;
         this.isShowingNextPrompt = true;
+        if (this.isShowingDetails) {
+          this._hideDetails();
+        }
+
         clearTimeout(this._nextPromptTimeout);
         this._nextPromptTimeout = setTimeout(() => {
-          this.isShowingNextPrompt = false;
-          this._cdr.detectChanges();
-        }, 20000);
+          this.fakePress('confirm');
+        }, 15000);
       }
       this._cdr.detectChanges();
     }, 500);
@@ -332,6 +337,10 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
     const targetTime = Math.floor(percent * this.playerRef.videoDuration$.value);
     this.playerRef.seekTo(targetTime);
     this._resetHideTimer();
+  }
+
+  fakePress(action: 'confirm' | 'cancel') {
+    this._gamepad.setButtonPressed(action);
   }
 
   async _openCloseConfirm() {
