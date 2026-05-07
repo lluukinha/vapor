@@ -307,6 +307,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    this._system.bgVideoPaused$.next(true);
     this.loadData();
     this._system.defaultPlaylistId$.pipe(
       filter(id => !!id),
@@ -789,6 +790,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this._system.bgVideoPaused$.next(false);
     this._destroy$.next();
     this._destroy$.complete();
   }

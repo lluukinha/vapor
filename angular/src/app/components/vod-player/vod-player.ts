@@ -133,6 +133,10 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
     }
   }
 
+  private _findButtonIndex(button: ButtonType) : number {
+    return this._enabledButtons.findIndex(b => b === button);
+  }
+
   ngOnInit() {
     this.currentTime = this.currentPlayerTime;
     this._startTick();
@@ -287,7 +291,8 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
     clearTimeout(this._hideTimeout);
     this._hideTimeout = setTimeout(() => {
       this.isShowingDetails = false;
-      this._activeRow = 'progress';
+      this._activeRow = 'buttons';
+      this._activeButtonIndex = this._findButtonIndex('pausePlay');
       this._cdr.detectChanges();
     }, timeout);
   }

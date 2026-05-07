@@ -292,6 +292,7 @@ export class VodComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    this._system.bgVideoPaused$.next(true);
     this.loadData();
 
     this.filteredCategories$
@@ -620,6 +621,7 @@ export class VodComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this._system.bgVideoPaused$.next(false);
     this._destroy$.next();
     this._destroy$.complete();
   }

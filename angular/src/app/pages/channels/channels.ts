@@ -311,6 +311,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    this._system.bgVideoPaused$.next(true);
     this._rebuildEpgTimeLabels();
     this.loadData();
 
@@ -577,6 +578,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this._system.bgVideoPaused$.next(false);
     if (this._epgTick) clearInterval(this._epgTick);
     this._destroy$.next();
     this._destroy$.complete();
