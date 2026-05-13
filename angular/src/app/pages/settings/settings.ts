@@ -10,7 +10,7 @@ import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { ActionBarComponent } from "../../components/action-bar/action-bar";
 import { ControllerActionComponent } from "../../components/controller-action/controller-action";
 
-type NavItem = 'name' | 'pin' | 'language' | 'deleteMoviesHistory' | 'deleteSeriesHistory' | 'playlists' | 'chooseBg' | 'openFolder';
+type NavItem = 'name' | 'pin' | 'language' | 'deleteMoviesHistory' | 'deleteSeriesHistory' | 'chooseBg' | 'openFolder';
 
 @Component({
   standalone: true,
@@ -35,9 +35,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
   public readonly availableLangs = this._transloco.getAvailableLangs() as string[];
   public readonly MediaTypeEnum = MediaTypeEnum;
 
-  private get _navItems(): NavItem[] {
-    return ['name', 'pin', 'language', 'playlists', 'chooseBg', 'openFolder'];
-  }
+  private readonly _navItems: NavItem[] = ['name', 'pin', 'language', 'chooseBg', 'openFolder'];
 
   public activeSettingIndex = 0;
   public systemName$ = this._system.systemName$;
@@ -100,7 +98,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
       case 'language':             this._cycleLang(); break;
       case 'deleteMoviesHistory':  this.deleteHistory(MediaTypeEnum.VOD); break;
       case 'deleteSeriesHistory':  this.deleteHistory(MediaTypeEnum.SERIES); break;
-      case 'playlists':            this.goToPlaylists(); break;
       case 'chooseBg':   this.chooseBg(); break;
       case 'openFolder': this.openFolder(); break;
     }
@@ -181,10 +178,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   goHome() {
     this._router.navigateByUrl('/home');
-  }
-
-  goToPlaylists() {
-    this._router.navigateByUrl('/playlists');
   }
 
   fakePress(action: UiAction) {

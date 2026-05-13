@@ -97,7 +97,7 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
             }
             break;
           case 'cancel':
-            this.goToSettings();
+            this.goHome();
             break;
         }
       });
@@ -105,10 +105,6 @@ export class PlaylistsComponent implements OnInit, OnDestroy {
 
   goHome() {
     this._router.navigateByUrl('/home');
-  }
-
-  goToSettings() {
-    this._router.navigateByUrl('/settings');
   }
 
   async importPlaylist() {
