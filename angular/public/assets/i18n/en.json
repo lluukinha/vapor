@@ -14,6 +14,9 @@
     "showingAll": "Showing all",
     "search": "Search",
     "cancel": "Cancel",
+    "yes": "Yes",
+    "no": "No",
+    "ok": "OK",
     "apply": "Apply"
   },
   "settings": {
@@ -83,7 +86,8 @@
     "next": "Next",
     "epgNotFound": "EPG not found",
     "noProgramInfo": "No programme info",
-    "favourites": "Favourites"
+    "favourites": "Favourites",
+    "rec": "REC"
   },
   "importPlaylist": {
     "title": "Import Playlist",
@@ -108,6 +112,7 @@
     "vod": "Movies",
     "series": "Series",
     "radio": "Radio",
+    "downloads": "Downloads",
     "settings": "Settings",
     "playlists": "Playlists",
     "exit": "Exit",
@@ -141,7 +146,41 @@
     "removeFromHistory": "Remove from watch history",
     "resumeFrom": "Resume from {{ time }}",
     "startFromBeginning": "Start from beginning",
-    "playConfirm": "Play \"{{ name }}\"?"
+    "playConfirm": "Play \"{{ name }}\"?",
+    "download": "Download",
+    "downloadSeason": "Download season",
+    "downloadSeries": "Download whole series",
+    "record": "Record",
+    "stopRecording": "Stop recording"
+  },
+  "downloads": {
+    "title": "Downloading",
+    "ofCount": "{{ current }} of {{ total }}",
+    "preparing": "Preparing...",
+    "retrying": "Direct download failed, retrying with FFmpeg...",
+    "cancel": "Cancel download",
+    "cancelConfirm": "Stop the download? The unfinished file will be deleted.",
+    "finished": "Download finished. You can now watch it offline from the Downloads page.",
+    "finishedPartial": "Downloaded {{ count }} file(s). You can now watch them offline from the Downloads page.",
+    "failed": "Could not download: {{ names }}",
+    "failedAll": "Download failed. The provider did not allow a direct download or a remux.",
+    "cancelled": "Download cancelled.",
+    "busy": "A download is already in progress.",
+    "noEpisodes": "No episodes found to download.",
+    "availableAfter": "When it finishes, this will be available offline from the Downloads page on the home screen.",
+    "empty": "No downloads yet. Download a movie, a season or an episode to watch it offline.",
+    "rootFolder": "Downloads",
+    "deleteConfirm": "Delete \"{{ name }}\" from this device?",
+    "openFolder": "Open downloads folder",
+    "goToDownloads": "Go to Downloads"
+  },
+  "recordings": {
+    "saved": "Recording saved to Downloads as {{ name }}",
+    "saveFailed": "The recording could not be saved.",
+    "failed": "Could not start recording this channel.",
+    "switchWarning": "A recording is in progress. Leaving this channel will stop it and save it to Downloads.",
+    "lowDisk": "Recording stopped: not enough free disk space. What was recorded has been saved.",
+    "streamEnded": "The channel stopped streaming, so the recording was saved."
   },
   "seriesInfo": {
     "back": "Go Back",

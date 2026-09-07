@@ -73,11 +73,16 @@ The renderer talks to main via `window.electronAPI` (exposed in `preload.ts`). A
 ### Proxy Server (`:3333`)
 
 `electron/util/proxy-server.ts` is a local HTTP server that:
-- `/stream?url=&seek=` — spawns FFmpeg to transcode and pipe to response
-- `/duration?url=` — probes duration via FFmpeg, caches results
+- `/stream?url=&seek=` — spawns FFmpeg to transcode and pipe to response. Also plays **downloaded
+  files** when `url` is an absolute path; those use `getLocalFileFlags` instead of `getFlags`,
+  because the streaming flags carry HTTP-only `-reconnect*` options that abort on a local input
+- `/duration?url=` — probes duration via FFmpeg, caches results (remote streams only — local files
+  use the `probe-local-duration` IPC, see Downloads)
 - `/playlist?url=&name=` — downloads M3U playlist
 - `/upload-playlist` — receives multipart file upload
 - `/localPlaylist?name=` — returns a saved local playlist
+- `/local-image?path=` — serves a downloaded video's poster from disk (rejects anything outside
+  the Downloads folder). The renderer runs from `file://`, so it cannot load local images directly
 - `/kill-ffmpeg` — terminates active FFmpeg process
 
 FFmpeg binaries are bundled in `resources/ffmpeg-win/` and `resources/ffmpeg-mac/`, then placed in `process.resourcesPath` at build time.
@@ -88,6 +93,68 @@ Database lives at `{userData}/app.db`. Schema managed directly in `electron/main
 - `playlists` — IPTV sources (URL, host, credentials, or local file flag)
 - `channels` — full channel metadata with FK to playlists; indexed on `(playlistId, type)` and `(playlistId, type, category)`
 - `settings` — key/value app config (PIN, default playlist)
+
+### Downloads (offline viewing)
+
+`electron/util/downloads.ts` downloads a VOD or series episode to
+`{userData}/Downloads/<YYYY-MM-DD>/` and the **Downloads** page
+(`angular/src/app/pages/downloads/`, route `/downloads`) plays them back offline. Nothing about
+downloads is stored in SQLite — the page reads the folders off disk.
+
+- Entry points, all through the usual Enter → options list: a movie on the Movies grid, a whole show
+  on the Series grid, and — inside the fullscreen series dialog — a season (seasons column) or a
+  single episode (episode list). The series dialog does not own that logic: the page passes an
+  `onOptions` callback in through `SeriesInfoDialogData`, which keeps the option lists together in
+  `series.ts` and avoids an import cycle with `DialogService`.
+- Anything that opens a popup over the series dialog must gate its `_canInput` flag first —
+  `buttonPressed$` is global, so otherwise both dialogs act on the same press.
+
+- **Two attempts per item**: a raw HTTP byte copy first (Node `http`/`https`, follows the provider's
+  302 to its tokenized origin, needs a `User-Agent` or the host answers 403), then an FFmpeg
+  `-c copy` remux into `.mkv` if that fails. Only then is the item reported as failed.
+- Its FFmpeg child is tracked separately from the proxy server's `currentFfmpeg`, so playing a video
+  cannot kill a running download and cancelling a download cannot kill playback.
+- Each video gets an optional sidecar `<name>.json` (title, poster, duration, resume position,
+  season/episode). It is only an optimisation: any video file dropped into a folder under
+  `Downloads/` is listed using its filename, with the shared not-found placeholder image, and its
+  duration is probed on first play via `probe-local-duration`.
+- Downloads run behind a blocking modal (`components/download-dialog/`); cancelling asks for
+  confirmation, then deletes the in-flight `.part` file while keeping finished episodes.
+- IPC: `download-vod`, `cancel-download`, `list-downloads`, `get-downloads-count`,
+  `delete-download`, `save-download-progress`, `probe-local-duration`, `open-downloads-folder`,
+  plus `download-progress` — the one main→renderer push channel (`webContents.send`).
+
+### Live recording
+
+`electron/util/recording.ts` records the live channel you are watching, into the same
+`{userData}/Downloads/<YYYY-MM-DD>/` folder as downloads (`Discovery-Channel-12-30-12.mp4` — colons
+are illegal in Windows filenames, hence hyphens). One recording at a time.
+
+- It opens its **own connection** to the provider and copies the original stream
+  (`-c copy`, no re-encode), so playback is untouched and the saved file is full quality rather than
+  the baseline-profile transcode the browser receives. The account tolerates concurrent streams
+  (verified: two on the same channel plus a third, all delivering at once).
+- Captures to `<name>.rec.ts` and remuxes to a seekable mp4 on stop (~0.1 s). MPEG-TS while
+  recording because it has no trailer to write, so the file survives a crash; **not** `.part`, so
+  `cleanupPartials()` does not delete it — `recoverStrayRecordings()` finalizes leftovers at startup.
+- Stop writes `q` to FFmpeg's stdin rather than killing it; a SIGKILL truncates the final packet and
+  glitches the last frame.
+- **A recording is intentionally longer than the time you recorded for.** On connecting, the
+  provider flushes its rolling buffer — measured at ~64 s of already-broadcast content arriving in
+  the first 4 seconds — before settling to real time, so 20 s of recording yields a ~77 s file that
+  starts about a minute before Record was pressed. This is kept deliberately (a free DVR rewind, so
+  the moment that prompted the recording is captured); it is not a bug to fix. Trimming it would be
+  `-sseof -<wallclock>` at finalize.
+- The renderer never owns the process: the page calls `start-recording` / `stop-recording`, and
+  `recording-state` is pushed back so the badge also clears when a recording stops by itself
+  (stream ended, disk below 1 GB).
+- UI lives in `RecordingService` + one entry in `channels.ts`'s `_channelStartOptions`, shown only
+  for the channel currently playing. The REC badge is a presentational `@Input` on
+  `components/player/` — that component still has no input handling of its own; the page owns input.
+- Any path that ends playback of the recorded channel (zapping, `selectChannel`, `goHome`,
+  `ngOnDestroy`) goes through `_confirmStopRecording()` first. The zap guard runs **before** the
+  channel index moves, so declining leaves the highlight where it was. Leaving *fullscreen* does not
+  stop it — the stream keeps playing in the preview box.
 
 ### Angular Frontend
 

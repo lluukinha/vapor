@@ -9,6 +9,7 @@ import { GamepadService, UiAction } from '../../services/gamepad.service';
 import { VodPlayerComponent } from '../../components/vod-player/vod-player';
 import { SystemService } from '../../services/system.service';
 import { DialogService } from '../../services/dialog.service';
+import { DownloadService } from '../../services/download.service';
 import { ControllerActionComponent } from "../../components/controller-action/controller-action";
 import { ActionBarComponent } from "../../components/action-bar/action-bar";
 
@@ -30,6 +31,7 @@ export class VodComponent implements OnInit, OnDestroy {
   private _system = inject(SystemService);
   private _dialogService = inject(DialogService);
   private _transloco = inject(TranslocoService);
+  private _downloads = inject(DownloadService);
 
   private _loadData$ = new ReplaySubject<void>(1);
   private readonly _destroy$ = new Subject<void>();
@@ -256,6 +258,14 @@ export class VodComponent implements OnInit, OnDestroy {
           channel.currentTime = 0;
           window.electronAPI.updateChannelCurrentTime(channel.id, 0);
           this._cdr.markForCheck();
+        }
+      },
+      {
+        name: t('options.download'),
+        disabled: !this._downloads.canDownload(this._latestChannels[this.activeChannelIndex]),
+        callback: async (channel: IChannel | null) => {
+          if (!channel) return;
+          await this._downloads.downloadMovie(channel);
         }
       },
     ];

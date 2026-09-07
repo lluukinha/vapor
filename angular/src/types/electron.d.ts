@@ -25,6 +25,79 @@ export interface VodInfo {
   tmdb_id?: string;
 }
 
+export interface DownloadMeta {
+  name: string;
+  logo?: string | null;
+  duration?: number;
+  plot?: string | null;
+  show?: string | null;
+  season?: number | null;
+  episode?: number | null;
+}
+
+export interface DownloadItem {
+  url: string;
+  fileName: string;
+  meta: DownloadMeta;
+}
+
+export interface DownloadProgress {
+  index: number;
+  total: number;
+  name: string;
+  mode: 'http' | 'remux';
+  received: number;
+  size: number;
+  percent: number;   // -1 when the total size is unknown
+}
+
+export interface DownloadResult {
+  completed: string[];
+  failed: string[];
+  cancelled: boolean;
+  busy?: boolean;
+}
+
+export interface LocalVideo {
+  name: string;
+  fileName: string;
+  filePath: string;
+  folder: string;
+  poster: string | null;
+  duration: number;
+  currentTime: number;
+  plot: string | null;
+  show: string | null;
+  season: number | null;
+  episode: number | null;
+  size: number;
+}
+
+export interface LocalFolder {
+  name: string;
+  isRoot: boolean;
+  videos: LocalVideo[];
+}
+
+export interface RecordingState {
+  recording: boolean;
+  channelName: string | null;
+  startedAt: number | null;
+  reason?: string;   // set when the recording stopped on its own (streamEnded, lowDisk, quit)
+}
+
+export interface RecordingStartResult {
+  ok: boolean;
+  fileName?: string;
+  error?: string;
+}
+
+export interface RecordingStopResult {
+  ok: boolean;
+  fileName?: string;
+  error?: string;
+}
+
 declare global {
   interface Window {
     electronAPI: {
@@ -77,6 +150,23 @@ declare global {
       refreshPlaylist(playlistId: number, force?: boolean): Promise<{ success: boolean }>;
       forceDownloadEpg(playlistId: number): Promise<{ success: boolean }>;
       getVodInfo(playlistId: number, vodUrl: string): Promise<VodInfo | null>;
+
+      /* DOWNLOADS */
+      downloadVod(items: DownloadItem[]): Promise<DownloadResult>;
+      cancelDownload(): Promise<void>;
+      listDownloads(): Promise<LocalFolder[]>;
+      getDownloadsCount(): Promise<number>;
+      deleteDownload(filePath: string): Promise<boolean>;
+      saveDownloadProgress(filePath: string, currentTime: number, duration?: number): Promise<void>;
+      probeLocalDuration(filePath: string, currentTime?: number): Promise<number>;
+      openDownloadsFolder(): Promise<void>;
+      onDownloadProgress(callback: (progress: DownloadProgress) => void): () => void;
+
+      /* LIVE RECORDING */
+      startRecording(channelName: string, url: string, logo?: string | null): Promise<RecordingStartResult>;
+      stopRecording(): Promise<RecordingStopResult>;
+      getRecordingState(): Promise<RecordingState>;
+      onRecordingState(callback: (state: RecordingState) => void): () => void;
     };
   }
 }

@@ -6,27 +6,30 @@
 >
   <!-- Message -->
   <div class="px-6 pt-6 pb-5">
-    <p class="text-base text-white/90 leading-relaxed">{{ message }}</p>
+    <p class="text-base text-white/90 leading-relaxed whitespace-pre-line">{{ message }}</p>
   </div>
 
   <!-- Buttons -->
   <div class="flex gap-3 px-6 pb-6 justify-end">
-    <button
-      (click)="dialogRef.close(false)"
-      class="px-5 py-2 rounded border text-sm font-medium transition-colors"
-      [class.border-white]="activeIndex === 0"
-      [class.text-white]="activeIndex === 0"
-      [class.border-white/20]="activeIndex !== 0"
-      [class.text-white/60]="activeIndex !== 0"
-    >No</button>
+    @if (!okOnly) {
+      <button
+        (click)="dialogRef.close(false)"
+        class="px-5 py-2 rounded border text-sm font-medium transition-colors"
+        [class.border-white]="activeIndex === 0"
+        [class.text-white]="activeIndex === 0"
+        [class.border-white/20]="activeIndex !== 0"
+        [class.text-white/60]="activeIndex !== 0"
+      >{{ cancelLabelKey | transloco }}</button>
+    }
     <button
       (click)="dialogRef.close(true)"
       class="px-5 py-2 rounded border text-sm font-medium transition-colors"
       [class.border-white]="activeIndex === 1"
-      [class.bg-red-500]="activeIndex === 1"
-      [class.text-white]="activeIndex === 1"
+      [class.bg-red-500]="activeIndex === 1 && !isNeutral"
+      [class.bg-white/15]="activeIndex === 1 && isNeutral"
+      [class.text-white]="activeIndex === 1 || isNeutral"
       [class.border-white/20]="activeIndex !== 1"
-      [class.text-red-400]="activeIndex !== 1"
-    >Yes</button>
+      [class.text-red-400]="activeIndex !== 1 && !isNeutral"
+    >{{ confirmLabelKey | transloco }}</button>
   </div>
 </div>

@@ -92,4 +92,25 @@ export class DialogService {
     const result = await firstValueFrom(ref.afterClosed());
     return result === true;
   }
+
+  /** Informational popup — same dialog, single OK button. */
+  async openMessage(message: string): Promise<void> {
+    const ref = this._dialog.open(ConfirmDialog, {
+      width: '360px',
+      data: { message, okOnly: true },
+    });
+    await firstValueFrom(ref.afterClosed());
+  }
+
+  /**
+   * Informational popup with an action next to the dismiss button, e.g. OK / Go to Downloads.
+   * Resolves true when the action was picked.
+   */
+  async openMessageWithAction(message: string, confirmLabelKey: string): Promise<boolean> {
+    const ref = this._dialog.open(ConfirmDialog, {
+      width: '360px',
+      data: { message, confirmLabelKey, cancelLabelKey: 'common.ok', neutral: true },
+    });
+    return (await firstValueFrom(ref.afterClosed())) === true;
+  }
 }

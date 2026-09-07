@@ -7,6 +7,7 @@ import { Router } from '@angular/router';
 import { GamepadService, UiAction } from '../../services/gamepad.service';
 import { SystemService } from '../../services/system.service';
 import { DialogService } from '../../services/dialog.service';
+import { RecordingService } from '../../services/recording.service';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { ControllerActionComponent } from '../../components/controller-action/controller-action';
 import { ActionBarComponent } from '../../components/action-bar/action-bar';
@@ -29,6 +30,8 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   private _cdr = inject(ChangeDetectorRef);
   private _dialogService = inject(DialogService);
   private _transloco = inject(TranslocoService);
+  // Public: the template binds the REC badge straight from it.
+  public recording = inject(RecordingService);
 
   private _loadData$ = new ReplaySubject<void>(1);
 
@@ -222,7 +225,21 @@ export class ChannelsComponent implements OnInit, OnDestroy {
         name: t('options.showEpg'),
         callback: (ch: IChannel | null) => { this._openEpgDay(ch); }
       }] : []),
+      // Recording is a while-watching action, so it is only offered for the channel on screen.
+      ...(this._isPlaying(channel) ? [{
+        name: this.recording.isRecording$.value ? t('options.stopRecording') : t('options.record'),
+        disabled: !this.recording.isRecording$.value && !this.recording.canRecord(channel),
+        callback: async (ch: IChannel | null) => {
+          if (this.recording.isRecording$.value) await this.recording.stop();
+          else if (ch) await this.recording.start(ch);
+          this._cdr.markForCheck();
+        }
+      }] : []),
     ];
+  }
+
+  private _isPlaying(channel: IChannel | null): boolean {
+    return !!channel && !!this.selectedChannel && channel.id === this.selectedChannel.id;
   }
 
   private async _requirePin(): Promise<boolean> {
@@ -404,8 +421,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   private _handleGamepadDown(channels: IChannel[]): boolean {
     if (this.isPlayerFullscreen) {
-      this._updateChannelIndex(true, channels);
-      this.selectChannel(channels[this.activeChannelIndex]);
+      this._zapWithGuard(true, channels);
     } else if (this.activeSection === 'category') {
       this._updateCategoryIndex(true);
     } else if (this.activeSection === 'channels') {
@@ -416,8 +432,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   private _handleGamepadUp(channels: IChannel[]): boolean {
     if (this.isPlayerFullscreen) {
-      this._updateChannelIndex(false, channels);
-      this.selectChannel(channels[this.activeChannelIndex]);
+      this._zapWithGuard(false, channels);
     } else if (this.activeSection === 'category') {
       this._updateCategoryIndex(false);
     } else if (this.activeSection === 'channels') {
@@ -518,6 +533,10 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   async selectChannel(channel: IChannel, index?: number) {
     if (index !== undefined) this.activeChannelIndex = index;
+    if (!channel) return;
+
+    // Re-selecting the playing channel does not restart the stream, so a recording is unaffected.
+    if (channel.id !== this.selectedChannel?.id && !await this._confirmStopRecording()) return;
 
     if (this.isChannelLocked(channel)) {
       if (!await this._requirePin()) return;
@@ -533,8 +552,41 @@ export class ChannelsComponent implements OnInit, OnDestroy {
     this.activeSection = 'channels';
   }
 
+  /**
+   * Anything that ends playback of the recorded channel has to warn first. Returns true when it is
+   * safe to carry on — either nothing was recording, or the user agreed and it has been saved.
+   */
+  private async _confirmStopRecording(): Promise<boolean> {
+    if (!this.recording.isRecording$.value) return true;
+
+    this._canInput$.next(false);
+    const confirmed = await this._dialogService.openConfirm(this._t('recordings.switchWarning'));
+    this._canInput$.next(true);
+
+    if (!confirmed) return false;
+
+    // Silent: the confirmation already said it would be saved.
+    await this.recording.stop(true);
+    this._cdr.markForCheck();
+    return true;
+  }
+
+  /** Zapping is guarded before the cursor moves, so declining leaves the highlight put. */
+  private _zapWithGuard(isDown: boolean, channels: IChannel[]) {
+    const zap = () => {
+      this._updateChannelIndex(isDown, channels);
+      this.selectChannel(channels[this.activeChannelIndex]);
+      this._cdr.markForCheck();
+    };
+
+    if (!this.recording.isRecording$.value) return zap();
+    this._confirmStopRecording().then(ok => { if (ok) zap(); });
+  }
+
   goHome() {
-    this._router.navigateByUrl('/home');
+    this._confirmStopRecording().then(ok => {
+      if (ok) this._router.navigateByUrl('/home');
+    });
   }
 
   playerClicked() {
@@ -580,6 +632,9 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this._system.bgVideoPaused$.next(false);
     if (this._epgTick) clearInterval(this._epgTick);
+    // Leaving the page ends playback, so save whatever was being recorded. No dialog is possible
+    // at this point — the paths that can ask have already done so.
+    if (this.recording.isRecording$.value) void this.recording.stop(true);
     this._destroy$.next();
     this._destroy$.complete();
   }

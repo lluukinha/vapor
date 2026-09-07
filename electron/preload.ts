@@ -57,4 +57,33 @@ contextBridge.exposeInMainWorld('electronAPI', {
   refreshPlaylist: (playlistId: number, force = false) => ipcRenderer.invoke('refresh-playlist', playlistId, force),
   forceDownloadEpg: (playlistId: number) => ipcRenderer.invoke('force-download-epg', playlistId),
   getVodInfo: (playlistId: number, vodUrl: string) => ipcRenderer.invoke('get-vod-info', playlistId, vodUrl),
+
+  /* DOWNLOADS */
+  downloadVod: (items: any[]) => ipcRenderer.invoke('download-vod', items),
+  cancelDownload: () => ipcRenderer.invoke('cancel-download'),
+  listDownloads: () => ipcRenderer.invoke('list-downloads'),
+  getDownloadsCount: () => ipcRenderer.invoke('get-downloads-count'),
+  deleteDownload: (filePath: string) => ipcRenderer.invoke('delete-download', filePath),
+  saveDownloadProgress: (filePath: string, currentTime: number, duration?: number) =>
+    ipcRenderer.invoke('save-download-progress', filePath, currentTime, duration),
+  probeLocalDuration: (filePath: string, currentTime?: number) =>
+    ipcRenderer.invoke('probe-local-duration', filePath, currentTime),
+  openDownloadsFolder: () => ipcRenderer.invoke('open-downloads-folder'),
+  // contextIsolation means the renderer cannot be handed the raw listener, so return an unsubscribe.
+  onDownloadProgress: (callback: (progress: any) => void) => {
+    const listener = (_event: any, progress: any) => callback(progress);
+    ipcRenderer.on('download-progress', listener);
+    return () => ipcRenderer.removeListener('download-progress', listener);
+  },
+
+  /* LIVE RECORDING */
+  startRecording: (channelName: string, url: string, logo?: string | null) =>
+    ipcRenderer.invoke('start-recording', channelName, url, logo),
+  stopRecording: () => ipcRenderer.invoke('stop-recording'),
+  getRecordingState: () => ipcRenderer.invoke('get-recording-state'),
+  onRecordingState: (callback: (state: any) => void) => {
+    const listener = (_event: any, state: any) => callback(state);
+    ipcRenderer.on('recording-state', listener);
+    return () => ipcRenderer.removeListener('recording-state', listener);
+  },
 });

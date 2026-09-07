@@ -95,6 +95,8 @@
            [isVod]="false"
            [hidden]="!selectedChannel"
            [videoFit]="videoFit"
+           [isRecording]="recording.isRecording$ | async"
+           [recordingElapsed]="recording.elapsed$ | async"
            (playerClicked)="playerClicked()"
          />
        </div>

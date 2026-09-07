@@ -36,11 +36,14 @@ export class HomeComponent implements OnDestroy {
 
   protected sections$: Observable<{ name: string, id: string, method: () => void; }[]> = this._system.defaultPlaylistId$
     .pipe(
-      switchMap((defaultPlaylistId) => {
-        if (!defaultPlaylistId) return of([]);
-        return window.electronAPI.getHome(defaultPlaylistId);
+      switchMap(async (defaultPlaylistId) => {
+        // Downloads live on disk, so they are counted independently of the playlist.
+        const downloadsCount = await this._downloadsCount();
+        if (!defaultPlaylistId) return { homeSettings: [] as any[], downloadsCount };
+        const homeSettings = await (window.electronAPI.getHome(defaultPlaylistId) as unknown as Promise<any[]>);
+        return { homeSettings, downloadsCount };
       }),
-      map((homeSettings: any[]) => {
+      map(({ homeSettings, downloadsCount }) => {
         const liveChannels = {
           name: "Live channels",
           id: MediaTypeEnum.LIVE,
@@ -83,6 +86,9 @@ export class HomeComponent implements OnDestroy {
           sections.push(radio);
         }
 
+        if (downloadsCount > 0) {
+          sections.push({ name: "Downloads", id: "downloads", method: () => { this.goDownloads() } });
+        }
 
         sections.push({ name: "Playlists", id: "playlists", method: () => { this.goToPlaylists() }});
         sections.push({ name: "Settings", id: "settings", method: () => { this.goToSettings() } });
@@ -159,6 +165,19 @@ export class HomeComponent implements OnDestroy {
 
   goRadio() {
     this._router.navigateByUrl('/radio');
+  }
+
+  goDownloads() {
+    this._router.navigateByUrl('/downloads');
+  }
+
+  private async _downloadsCount(): Promise<number> {
+    if (typeof window === 'undefined' || !window.electronAPI) return 0;
+    try {
+      return await window.electronAPI.getDownloadsCount();
+    } catch {
+      return 0;
+    }
   }
 
   goToSettings() {

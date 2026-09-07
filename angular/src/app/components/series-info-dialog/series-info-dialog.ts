@@ -22,6 +22,11 @@ export interface SeriesInfoDialogData {
   seriesInfo: SeriesInfoData | null;
   resumeEpisode: IChannel | null;
   resumeTime: number;
+  /**
+   * Opens the options list for the highlighted episode or season. Supplied by the page so the
+   * option lists stay where all the others live, and so this dialog needs no extra services.
+   */
+  onOptions?: (target: { episode?: IChannel; season?: ISeriesSeason }) => Promise<void>;
 }
 
 export type SeriesInfoDialogResult = { episode: IChannel; startTime: number } | null;
@@ -41,6 +46,9 @@ export class SeriesInfoDialog implements AfterViewInit, OnDestroy {
   private readonly _gamepad = inject(GamepadService);
   private readonly _cdr = inject(ChangeDetectorRef);
   private readonly _destroy$ = new Subject<void>();
+
+  // Cleared while a popup of ours is open, so only the topmost dialog reacts to a button press.
+  private _canInput = true;
 
   public activeView: 'info' | 'seasons' = 'info';
   public activeButtonIndex: number = 1;
@@ -122,7 +130,7 @@ export class SeriesInfoDialog implements AfterViewInit, OnDestroy {
   }
 
   private _handleGamepad(button: string | null) {
-    if (!button) return;
+    if (!button || !this._canInput) return;
     if (this.activeView === 'info') {
       this._handleInfoGamepad(button);
     } else {
@@ -157,6 +165,30 @@ export class SeriesInfoDialog implements AfterViewInit, OnDestroy {
       case 'left':    this._seasonsLeft(); break;
       case 'right':   this._seasonsRight(); break;
       case 'confirm': this._seasonsConfirm(); break;
+      case 'start':   this._openSeasonsOptions(); break;
+    }
+  }
+
+  /**
+   * Enter opens the options list for whatever is highlighted — an episode or a whole season —
+   * matching how every other page behaves. This dialog stays open behind the popup, so its input
+   * has to be gated: buttonPressed$ is global and both dialogs would act on one press.
+   */
+  private async _openSeasonsOptions() {
+    if (!this._data.onOptions) return;
+
+    const target = this.activeSeasonSection === 'episodes'
+      ? { episode: this._activeEpisodes()[this.activeEpisodeIndex] }
+      : { season: this.show.seasons[this.activeSeasonIndex] };
+
+    if (!target.episode && !target.season) return;
+
+    this._canInput = false;
+    try {
+      await this._data.onOptions(target);
+    } finally {
+      this._canInput = true;
+      this._cdr.markForCheck();
     }
   }
 
@@ -290,6 +322,7 @@ export class SeriesInfoDialog implements AfterViewInit, OnDestroy {
   }
 
   onKeyDown(event: KeyboardEvent) {
+    if (!this._canInput) return;
     if (this.activeView === 'info') {
       if (event.key === 'Escape')     { event.stopPropagation(); this.dialogRef.close(null); }
       else if (event.key === 'Enter') { event.stopPropagation(); this._triggerInfoButton(); this._cdr.markForCheck(); }

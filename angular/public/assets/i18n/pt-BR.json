@@ -14,6 +14,9 @@
     "showingAll": "Exibindo tudo",
     "search": "Pesquisar",
     "cancel": "Cancelar",
+    "yes": "Sim",
+    "no": "Não",
+    "ok": "OK",
     "apply": "Aplicar"
   },
   "settings": {
@@ -83,13 +86,15 @@
     "next": "A seguir",
     "epgNotFound": "Programação não encontrada",
     "noProgramInfo": "Sem informações de programação",
-    "favourites": "Favoritos"
+    "favourites": "Favoritos",
+    "rec": "REC"
   },
   "home": {
     "live": "Canais ao vivo",
     "vod": "Filmes",
     "series": "Séries",
     "radio": "Rádio",
+    "downloads": "Downloads",
     "settings": "Configurações",
     "playlists": "Playlists",
     "exit": "Sair",
@@ -141,7 +146,41 @@
     "removeFromHistory": "Remover do histórico de assistidos",
     "resumeFrom": "Continuar de {{ time }}",
     "startFromBeginning": "Começar do início",
-    "playConfirm": "Reproduzir \"{{ name }}\"?"
+    "playConfirm": "Reproduzir \"{{ name }}\"?",
+    "download": "Fazer download",
+    "downloadSeason": "Baixar temporada",
+    "downloadSeries": "Baixar série completa",
+    "record": "Gravar",
+    "stopRecording": "Parar gravação"
+  },
+  "downloads": {
+    "title": "Baixando",
+    "ofCount": "{{ current }} de {{ total }}",
+    "preparing": "Preparando...",
+    "retrying": "Download direto falhou, tentando com FFmpeg...",
+    "cancel": "Cancelar download",
+    "cancelConfirm": "Parar o download? O arquivo incompleto será excluído.",
+    "finished": "Download concluído. Você já pode assistir offline na página Downloads.",
+    "finishedPartial": "{{ count }} arquivo(s) baixado(s). Você já pode assistir offline na página Downloads.",
+    "failed": "Não foi possível baixar: {{ names }}",
+    "failedAll": "O download falhou. O provedor não permitiu o download.",
+    "cancelled": "Download cancelado.",
+    "busy": "Já existe um download em andamento.",
+    "noEpisodes": "Nenhum episódio encontrado para baixar.",
+    "availableAfter": "Quando terminar, ficará disponível offline na página Downloads da tela inicial.",
+    "empty": "Nenhum download ainda. Baixe um filme, uma temporada ou um episódio para assistir offline.",
+    "rootFolder": "Downloads",
+    "deleteConfirm": "Excluir \"{{ name }}\" deste dispositivo?",
+    "openFolder": "Abrir pasta de downloads",
+    "goToDownloads": "Ir para Downloads"
+  },
+  "recordings": {
+    "saved": "Gravação salva em Downloads como {{ name }}",
+    "saveFailed": "Não foi possível salvar a gravação.",
+    "failed": "Não foi possível iniciar a gravação deste canal.",
+    "switchWarning": "Uma gravação está em andamento. Sair deste canal vai pará-la e salvá-la em Downloads.",
+    "lowDisk": "Gravação interrompida: espaço em disco insuficiente. O que foi gravado está salvo.",
+    "streamEnded": "O canal parou de transmitir, a gravação foi salva."
   },
   "seriesInfo": {
     "back": "Voltar",

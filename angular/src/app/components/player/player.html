@@ -38,4 +38,14 @@
       <h1 class="text-2xl font-bold text-white drop-shadow-lg truncate">{{ channelInfo!.name }}</h1>
     </div>
   }
+
+  @if (isRecording) {
+    <div class="absolute bottom-4 right-4 flex items-center gap-2 bg-black/40 backdrop-blur-sm rounded-full px-3 py-1.5 z-10">
+      <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+      <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'channels.rec' | transloco }}</span>
+      @if (recordingElapsed) {
+        <span class="text-white/70 text-xs font-medium tabular-nums">{{ recordingElapsed }}</span>
+      }
+    </div>
+  }
 </div>

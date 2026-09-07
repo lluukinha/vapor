@@ -3,7 +3,7 @@ import path from 'path';
 import http from 'http';
 import { ChildProcess, spawn } from 'child_process';
 import fs from 'fs';
-import { getPlaylistFilePath, savePlaylist } from './file-storage';
+import { getPlaylistFilePath, isInsideDownloads, savePlaylist } from './file-storage';
 
 let currentFfmpeg: ChildProcess | null = null;
 let currentRadioFfmpeg: ChildProcess | null = null;
@@ -23,7 +23,7 @@ const isVod = (url: string): boolean => {
   return VIDEO_EXTENSIONS.some(ext => lower.endsWith(ext));
 }
 
-const getFfmpegPath = (): string => {
+export const getFfmpegPath = (): string => {
   const isDev = !app.isPackaged;
 
   let resolved: string;
@@ -59,9 +59,16 @@ const handleDurationEndpoint = async (req: http.IncomingMessage, res: http.Serve
     return res.end();
   }
 
-  const duration = !durationCache.has(target) ? await probeWithRetry(target) : durationCache.get(target);
-  res.writeHead(200, { 'Content-Type': 'application/json' });
-  return res.end(JSON.stringify({ duration, live: false }));
+  try {
+    const duration = !durationCache.has(target) ? await probeWithRetry(target) : durationCache.get(target);
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ duration, live: false }));
+  } catch {
+    // A rejected probe would otherwise escape this async handler and the request would never be
+    // answered, leaving the player awaiting getDuration() forever. Only the failure path changes.
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ duration: 0, live: false }));
+  }
 };
 
 const handleStreamEndpoint = async (req: http.IncomingMessage, res: http.ServerResponse) => {
@@ -72,6 +79,14 @@ const handleStreamEndpoint = async (req: http.IncomingMessage, res: http.ServerR
   if (!target) {
     res.writeHead(400);
     return res.end('Missing url');
+  }
+
+  // Downloaded videos are played from disk through this endpoint, but nothing else may be:
+  // the server listens on every interface with `Access-Control-Allow-Origin: *`, so without
+  // this any web page or LAN host could stream arbitrary local media out of the machine.
+  if (!isRemoteUrl(target) && !isInsideDownloads(target)) {
+    res.writeHead(403);
+    return res.end();
   }
 
   const myGeneration = ++streamGeneration;
@@ -234,6 +249,42 @@ const handleGetLocalPlaylistEndpoint = async (req: http.IncomingMessage, res: ht
   return res.end(content);
 };
 
+const IMAGE_CONTENT_TYPES: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+};
+
+// Serves posters saved next to a downloaded video. The renderer runs from file:// (production)
+// or http://localhost:4200 (dev), so it cannot point an <img> at a local path directly.
+const handleLocalImageEndpoint = (req: http.IncomingMessage, res: http.ServerResponse) => {
+  const url = new URL(req.url ?? '', `http://localhost:${3333}`);
+  const target = url.searchParams.get('path');
+
+  res.setHeader('Access-Control-Allow-Origin', '*');
+
+  if (!target || !isInsideDownloads(target) || !fs.existsSync(target)) {
+    res.writeHead(404);
+    return res.end();
+  }
+
+  const contentType = IMAGE_CONTENT_TYPES[path.extname(target).toLowerCase()];
+  if (!contentType) {
+    res.writeHead(415);
+    return res.end();
+  }
+
+  res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-cache' });
+
+  const stream = fs.createReadStream(target);
+  // Deleting a download while its poster is loading would otherwise raise an unhandled
+  // 'error' event and take the whole main process down.
+  stream.on('error', () => res.destroy());
+  return stream.pipe(res);
+};
+
 export const proxyServer = http.createServer(async (req, res) => {
   if (req.url === '/kill-ffmpeg') {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -257,6 +308,10 @@ export const proxyServer = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && req.url?.startsWith('/localPlaylist')) {
     return handleGetLocalPlaylistEndpoint(req, res);
+  }
+
+  if (req.method === 'GET' && req.url?.startsWith('/local-image')) {
+    return handleLocalImageEndpoint(req, res);
   }
 
   if (req.url?.startsWith('/radio-stream')) {
@@ -291,7 +346,45 @@ const killProcess = (proc: ChildProcess | null): Promise<void> => {
   });
 };
 
+/**
+ * Flags for playing a downloaded file from disk. Kept separate from getFlags on purpose:
+ * the streaming flags carry HTTP-only options (-reconnect*) that make FFmpeg exit
+ * immediately when the input is a local path.
+ */
+const getLocalFileFlags = (filePath: string, seekTo: number) => {
+  const isMac = process.platform === 'darwin';
+
+  const preInputFlags = ['-hide_banner', '-loglevel', 'error'];
+  if (seekTo > 0 && !isMac) preInputFlags.push('-ss', seekTo.toString());
+
+  const postInputFlags: string[] = [];
+  if (seekTo > 0 && isMac) postInputFlags.push('-ss', seekTo.toString());
+
+  return [
+    ...preInputFlags,
+    '-i', filePath,
+    ...postInputFlags,
+    '-c:v', 'libx264',
+    '-preset', 'ultrafast',
+    '-profile:v', 'baseline',
+    '-level', '3.0',
+    '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac',
+    '-ar', '44100',
+    '-ac', '2',
+    '-avoid_negative_ts', 'make_zero',
+    '-fflags', '+genpts',
+    '-f', 'mp4',
+    '-movflags', 'frag_keyframe+empty_moov+default_base_moof+faststart',
+    'pipe:1'
+  ];
+}
+
+const isRemoteUrl = (url: string) => /^https?:/i.test(url);
+
 const getFlags = (url: string, seekTo: number) => {
+  // Downloaded videos are played through this same endpoint, but from disk.
+  if (!isRemoteUrl(url)) return getLocalFileFlags(url, seekTo);
 
   const liveFlags = [
     '-hide_banner',
@@ -410,7 +503,7 @@ const probeWithRetry = async (target: string, retries = 5, delayMs = 500): Promi
 };
 
 
-const probeDuration = async (target: string): Promise<number> => {
+export const probeDuration = async (target: string): Promise<number> => {
   return new Promise((resolve, reject) => {
 
     if (!!durationCache.get(target)) {

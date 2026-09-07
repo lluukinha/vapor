@@ -9,6 +9,7 @@ import { GamepadService, UiAction } from '../../services/gamepad.service';
 import { VodPlayerComponent } from '../../components/vod-player/vod-player';
 import { SystemService } from '../../services/system.service';
 import { DialogService } from '../../services/dialog.service';
+import { DownloadService } from '../../services/download.service';
 import { SeriesInfoData } from '../../components/series-info-dialog/series-info-dialog';
 import { ControllerActionComponent } from "../../components/controller-action/controller-action";
 import { ActionBarComponent } from "../../components/action-bar/action-bar";
@@ -31,6 +32,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
   private _system = inject(SystemService);
   private _dialogService = inject(DialogService);
   private _transloco = inject(TranslocoService);
+  private _downloads = inject(DownloadService);
 
   private _loadData$ = new ReplaySubject<void>(1);
   private readonly _destroy$ = new Subject<void>();
@@ -271,6 +273,13 @@ export class SeriesComponent implements OnInit, OnDestroy {
         callback: async (channel: IChannel | null) => {
           if (!await this._requirePin()) return;
           if (channel) this._hideChannel(channel, false);
+        }
+      },
+      {
+        name: t('options.downloadSeries'),
+        // The show tile carries no channel, so read the highlighted show straight off the grid.
+        callback: async (_channel: IChannel | null) => {
+          await this._downloadSeries(this._latestSeries[this.activeSeriesIndex]);
         }
       },
     ];
@@ -521,6 +530,85 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.scrollSeriesIntoView();
   }
 
+  /**
+   * Episodes are fetched lazily on first open, so anything that needs the real episode list
+   * (playing or downloading) has to go through here first. Returns null when the fetch failed.
+   */
+  private async _ensureEpisodes(series: ISeriesShow): Promise<ISeriesShow | null> {
+    const rawInfo = this._seriesInfoMap[series.name];
+    const allEps = series.seasons.flatMap(s => s.episodes);
+    const isPlaceholderOnly = allEps.length === 1 && allEps[0].season === 0 && allEps[0].episode === 0;
+    const needsFetch = rawInfo && (rawInfo['episodesFetched'] === 0 || isPlaceholderOnly);
+
+    if (!needsFetch) return series;
+
+    const placeholder = series.seasons[0]?.episodes[0];
+    if (!placeholder) return null;
+
+    this.loadingSeriesIndex = this.activeSeriesIndex;
+    this._cdr.markForCheck();
+
+    const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+    let result: { success: boolean } | null = null;
+    try {
+      result = await window.electronAPI.fetchSeriesEpisodes(playlistId, placeholder.id);
+    } catch (e) {
+      console.error('[_ensureEpisodes] fetchSeriesEpisodes threw:', e);
+    }
+
+    this.loadingSeriesIndex = null;
+
+    if (!result?.success) {
+      this.fetchError = series.name;
+      this._cdr.markForCheck();
+      return null;
+    }
+
+    this._seriesInfoMap[series.name] = { ...rawInfo, episodesFetched: 1 };
+    this.loadData();
+    const updated = await firstValueFrom(this.series$.pipe(skip(1)));
+    return updated.find(s => s.name === series.name) ?? series;
+  }
+
+  /** Whole show, episode by episode. */
+  private async _downloadSeries(series: ISeriesShow | undefined) {
+    if (!series) return;
+    this._canInput$.next(false);
+    const show = await this._ensureEpisodes(series);
+    if (show) await this._downloads.downloadShow(show);
+    this._canInput$.next(true);
+    this._cdr.markForCheck();
+  }
+
+  /**
+   * Options list for a single episode or a whole season, opened with Enter from inside the series
+   * dialog. Lives here so every option list in this page is defined in one place.
+   */
+  private async _openEpisodeOrSeasonOptions(
+    target: { episode?: IChannel; season?: ISeriesSeason },
+  ): Promise<void> {
+    const t = this._t;
+    const { episode, season } = target;
+
+    const heading = episode
+      ? `S${episode.season ?? 0}-EP${episode.episode ?? 0}`
+      : this._transloco.translate('series.season', { n: season?.season ?? 0 }) as string;
+
+    const options = [
+      {
+        name: episode ? t('options.download') : t('options.downloadSeason'),
+        callback: async () => {
+          if (episode) await this._downloads.downloadEpisode(episode);
+          else if (season) await this._downloads.downloadSeason(season);
+        },
+      },
+    ];
+
+    const choice = await this._dialogService.openMultiChoice(heading, episode ?? null, options);
+    if (choice === null) return;
+    await Promise.resolve(options[choice].callback());
+  }
+
   async selectSeries(series: ISeriesShow, index?: number) {
     if (!series) return;
     if (index !== undefined) this.activeSeriesIndex = index;
@@ -535,40 +623,9 @@ export class SeriesComponent implements OnInit, OnDestroy {
       const allEpisodes = await window.electronAPI.getShowEpisodes(playlistId, series.name);
       show = this.setSeasonsFromSeries(allEpisodes)[0] ?? series;
     } else {
-      const rawInfo = this._seriesInfoMap[series.name];
-      const allEps = series.seasons.flatMap(s => s.episodes);
-      const isPlaceholderOnly = allEps.length === 1 && allEps[0].season === 0 && allEps[0].episode === 0;
-      const needsFetch = rawInfo && (rawInfo['episodesFetched'] === 0 || isPlaceholderOnly);
-
-      if (needsFetch) {
-        const placeholder = series.seasons[0]?.episodes[0];
-        if (!placeholder) { this._canInput$.next(true); return; }
-
-        this.loadingSeriesIndex = this.activeSeriesIndex;
-        this._cdr.markForCheck();
-
-        const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
-        let result: { success: boolean } | null = null;
-        try {
-          result = await window.electronAPI.fetchSeriesEpisodes(playlistId, placeholder.id);
-        } catch (e) {
-          console.error('[selectSeries] fetchSeriesEpisodes threw:', e);
-        }
-
-        this.loadingSeriesIndex = null;
-
-        if (!result?.success) {
-          this.fetchError = series.name;
-          this._canInput$.next(true);
-          this._cdr.markForCheck();
-          return;
-        }
-
-        this._seriesInfoMap[series.name] = { ...rawInfo, episodesFetched: 1 };
-        this.loadData();
-        const updated = await firstValueFrom(this.series$.pipe(skip(1)));
-        show = updated.find(s => s.name === series.name) ?? series;
-      }
+      const ensured = await this._ensureEpisodes(series);
+      if (!ensured) { this._canInput$.next(true); return; }
+      show = ensured;
     }
 
     // Build seriesInfo for dialog
@@ -592,7 +649,13 @@ export class SeriesComponent implements OnInit, OnDestroy {
       if (next) { resumeEpisode = next; resumeTime = 0; }
     }
 
-    const result = await this._dialogService.openSeriesInfo({ show, seriesInfo, resumeEpisode, resumeTime });
+    const result = await this._dialogService.openSeriesInfo({
+      show,
+      seriesInfo,
+      resumeEpisode,
+      resumeTime,
+      onOptions: target => this._openEpisodeOrSeasonOptions(target),
+    });
     this._canInput$.next(true);
     if (!result) return;
 

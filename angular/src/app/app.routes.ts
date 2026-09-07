@@ -7,6 +7,7 @@ import { SeriesComponent } from './pages/series/series';
 import { PlaylistsComponent } from './pages/playlists/playlists';
 import { SettingsComponent } from './pages/settings/settings';
 import { RadioComponent } from './pages/radio/radio';
+import { DownloadsComponent } from './pages/downloads/downloads';
 
 export const routes: Routes = [
   { path: 'home', component: HomeComponent },
@@ -17,5 +18,6 @@ export const routes: Routes = [
   { path: 'playlists', component: PlaylistsComponent },
   { path: 'settings', component: SettingsComponent },
   { path: 'radio', component: RadioComponent },
+  { path: 'downloads', component: DownloadsComponent },
   { path: '**', redirectTo: 'home', pathMatch: 'full' }
 ];

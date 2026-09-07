@@ -2,7 +2,27 @@ import { app, BrowserWindow, ipcMain, powerSaveBlocker, session, shell } from 'e
 import path from 'path';
 import fs from 'fs';
 import { killGlobalProcess, proxyServer } from './util/proxy-server';
-import { saveUserData } from './util/file-storage';
+import { saveUserData, downloadsDir, ensureDir, isInsideDownloads } from './util/file-storage';
+import {
+  cancelDownload,
+  cleanupPartials,
+  countDownloads,
+  deleteDownload,
+  DownloadItem,
+  isDownloading,
+  listDownloads,
+  probeLocalDuration,
+  saveDownloadProgress,
+  startDownload,
+} from './util/downloads';
+import {
+  getRecordingState,
+  isRecording,
+  onRecordingStateChange,
+  recoverStrayRecordings,
+  startRecording,
+  stopRecording,
+} from './util/recording';
 import { parseM3U } from './util/m3u-parser';
 import { fetchXtreamChannels, parseXtreamJSON } from './util/xtream';
 import Database from 'better-sqlite3';
@@ -719,6 +739,11 @@ ipcMain.handle('power-save-stop', () => {
 
 app.on('before-quit', async (event) => {
   event.preventDefault();
+  cancelDownload();
+  // Best effort: save what was recorded. Anything left over is recovered on the next start.
+  if (isRecording()) {
+    try { await stopRecording('quit'); } catch {}
+  }
   await session.defaultSession.clearCache();
   app.exit(0);
 });
@@ -815,6 +840,18 @@ app.whenReady().then(() => {
 
   createWindow();
   setImmediate(() => seedDefaultBackgrounds());
+  // A hard quit mid-download leaves *.part behind — clear it before the Downloads page reads the folder.
+  setImmediate(() => cleanupPartials());
+  // An interrupted recording is salvageable, so it is finalized rather than deleted.
+  setImmediate(() => void recoverStrayRecordings());
+
+  // The renderer needs to know when a recording stops on its own (stream ended, disk full).
+  // The destroyed check matters on the quit path: closing the window destroys it before
+  // before-quit runs, and sending to a destroyed webContents throws — which would abort the
+  // stopRecording() that is trying to save the capture.
+  onRecordingStateChange(state => {
+    if (win && !win.isDestroyed()) win.webContents.send('recording-state', state);
+  });
 });
 
 
@@ -1014,4 +1051,69 @@ ipcMain.handle('get-epg-day', (_, playlistId: number, channelKey: string) => {
   const endOfDay = startOfDay + 86_400_000;
   return programs.filter(p => p.stop > startOfDay && p.start < endOfDay);
 });
+
+/* DOWNLOADS — files only, nothing is persisted to the database */
+
+ipcMain.handle('download-vod', async (_, items: DownloadItem[]) => {
+  if (!Array.isArray(items) || items.length === 0) return { completed: [], failed: [], cancelled: false };
+  if (isDownloading()) return { completed: [], failed: [], cancelled: false, busy: true };
+
+  try {
+    return await startDownload(items, progress => {
+      if (win && !win.isDestroyed()) win.webContents.send('download-progress', progress);
+    });
+  } catch (e) {
+    logError('download-vod', e);
+    return { completed: [], failed: items.map(i => i.meta?.name ?? i.fileName), cancelled: false };
+  }
+});
+
+ipcMain.handle('cancel-download', () => {
+  cancelDownload();
+});
+
+ipcMain.handle('list-downloads', () => listDownloads());
+
+ipcMain.handle('get-downloads-count', () => countDownloads());
+
+ipcMain.handle('delete-download', (_, filePath: string) => deleteDownload(filePath));
+
+ipcMain.handle('save-download-progress', (_, filePath: string, currentTime: number, duration?: number) => {
+  saveDownloadProgress(filePath, currentTime, duration);
+});
+
+// For files copied into Downloads by hand, which have no sidecar to read a duration from.
+ipcMain.handle('probe-local-duration', async (_, filePath: string, currentTime = 0) => {
+  if (!isInsideDownloads(filePath)) return 0;
+  const duration = await probeLocalDuration(filePath);
+  // Cache it so the probe only ever runs once per file.
+  if (duration > 0) saveDownloadProgress(filePath, currentTime, duration);
+  return duration;
+});
+
+ipcMain.handle('open-downloads-folder', () => {
+  shell.openPath(ensureDir(downloadsDir()));
+});
+
+/* LIVE RECORDING — its own FFmpeg, independent of playback */
+
+ipcMain.handle('start-recording', async (_, channelName: string, url: string, logo?: string | null) => {
+  try {
+    return await startRecording(channelName, url, logo);
+  } catch (e) {
+    logError('start-recording', e, { url });
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+});
+
+ipcMain.handle('stop-recording', async () => {
+  try {
+    return await stopRecording();
+  } catch (e) {
+    logError('stop-recording', e);
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+});
+
+ipcMain.handle('get-recording-state', () => getRecordingState());
 
