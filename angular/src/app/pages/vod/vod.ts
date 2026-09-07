@@ -263,9 +263,15 @@ export class VodComponent implements OnInit, OnDestroy {
       {
         name: t('options.download'),
         disabled: !this._downloads.canDownload(this._latestChannels[this.activeChannelIndex]),
+        // showMultiChoiceDialog re-enables input before running this callback, so without the
+        // gate the page keeps reacting to keys behind the blocking download modal — pressing
+        // confirm there would start playing the movie under the overlay.
         callback: async (channel: IChannel | null) => {
           if (!channel) return;
+          this._canInput$.next(false);
           await this._downloads.downloadMovie(channel);
+          this._canInput$.next(true);
+          this._cdr.markForCheck();
         }
       },
     ];

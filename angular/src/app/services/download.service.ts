@@ -45,6 +45,9 @@ export class DownloadService {
     return {
       url: channel.url,
       fileName,
+      // Episodes collect under their series, so a show downloaded across several days stays in
+      // one folder and already-downloaded episodes are recognised. Movies keep the date folder.
+      folder: isEpisode ? channel.show! : undefined,
       meta: {
         name: channel.name,
         logo: channel.logo ?? channel.thumbnail ?? null,
@@ -116,7 +119,7 @@ export class DownloadService {
     try {
       result = await window.electronAPI.downloadVod(items);
     } catch {
-      result = { completed: [], failed: items.map(item => item.meta.name), cancelled: false };
+      result = { completed: [], failed: items.map(item => item.meta.name), skipped: [], cancelled: false };
     } finally {
       unsubscribe();
       ref.close();
@@ -129,18 +132,26 @@ export class DownloadService {
   private async _reportResult(result: DownloadResult, requested: number): Promise<void> {
     if (result.busy) return this._dialogService.openMessage(this._t('downloads.busy'));
 
+    const skipped = result.skipped?.length ?? 0;
+    const skippedNote = skipped ? `\n\n${this._t('downloads.skipped', { count: skipped })}` : '';
+
     if (result.cancelled) {
       // Anything already finished stays on disk, so say so when it is not just a plain cancel.
       return result.completed.length
-        ? this._reportSaved(this._t('downloads.finishedPartial', { count: result.completed.length }))
+        ? this._reportSaved(this._t('downloads.finishedPartial', { count: result.completed.length }) + skippedNote)
         : this._dialogService.openMessage(this._t('downloads.cancelled'));
     }
 
     if (!result.completed.length) {
+      // Nothing new, but everything asked for is already on disk — that is a success, not a failure.
+      if (skipped && !result.failed.length) {
+        return this._reportSaved(this._t('downloads.allSkipped', { count: skipped }));
+      }
+
       const message = requested === 1
         ? this._t('downloads.failedAll')
         : this._t('downloads.failed', { names: result.failed.join(', ') });
-      return this._dialogService.openMessage(message);
+      return this._dialogService.openMessage(message + skippedNote);
     }
 
     // One popup, whether or not part of a batch failed.
@@ -148,9 +159,9 @@ export class DownloadService {
       ? this._t('downloads.finished')
       : this._t('downloads.finishedPartial', { count: result.completed.length });
 
-    const message = result.failed.length
+    const message = (result.failed.length
       ? `${done}\n\n${this._t('downloads.failed', { names: result.failed.join(', ') })}`
-      : done;
+      : done) + skippedNote;
 
     return this._reportSaved(message);
   }

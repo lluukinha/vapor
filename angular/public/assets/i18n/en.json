@@ -172,7 +172,9 @@
     "rootFolder": "Downloads",
     "deleteConfirm": "Delete \"{{ name }}\" from this device?",
     "openFolder": "Open downloads folder",
-    "goToDownloads": "Go to Downloads"
+    "goToDownloads": "Go to Downloads",
+    "skipped": "{{ count }} were already downloaded and were skipped.",
+    "allSkipped": "Nothing new to download — all {{ count }} episode(s) are already downloaded."
   },
   "recordings": {
     "saved": "Recording saved to Downloads as {{ name }}",

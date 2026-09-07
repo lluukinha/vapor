@@ -27,6 +27,11 @@ export interface DownloadMeta {
 export interface DownloadItem {
   url: string;
   fileName: string;   // without extension — the extension comes from the source url
+  /**
+   * Subfolder under Downloads/. Episodes pass their series name so a show collects in one place
+   * across days; anything without one (movies, recordings) falls back to today's date.
+   */
+  folder?: string;
   meta: DownloadMeta;
 }
 
@@ -43,6 +48,7 @@ export interface DownloadProgress {
 export interface DownloadResult {
   completed: string[];
   failed: string[];
+  skipped: string[];
   cancelled: boolean;
 }
 
@@ -112,6 +118,22 @@ export const sanitize = (name: string): string => {
 const extensionFor = (url: string): string => {
   const ext = path.extname(new URL(url, 'http://x').pathname).toLowerCase();
   return VIDEO_EXTENSIONS.includes(ext) ? ext : '.mp4';
+};
+
+/**
+ * Is this exact title already downloaded in this folder? Matched on the base name across every
+ * video extension, because the remux fallback can turn an .mkv source into an .mp4 on disk.
+ */
+export const existingVideo = (dir: string, base: string): string | null => {
+  try {
+    const found = fs.readdirSync(dir).find(file =>
+      VIDEO_EXTENSIONS.includes(path.extname(file).toLowerCase()) &&
+      path.basename(file, path.extname(file)).toLowerCase() === base.toLowerCase()
+    );
+    return found ? path.join(dir, found) : null;
+  } catch {
+    return null;
+  }
 };
 
 export const uniquePath = (dir: string, base: string, ext: string): string => {
@@ -441,18 +463,27 @@ export const startDownload = async (
   items: DownloadItem[],
   onProgress: (progress: DownloadProgress) => void,
 ): Promise<DownloadResult> => {
-  if (activeJob) return { completed: [], failed: [], cancelled: false };
+  if (activeJob) return { completed: [], failed: [], skipped: [], cancelled: false };
 
   activeJob = { cancelled: false };
-  const dateDir = ensureDir(path.join(downloadsDir(), todayFolder()));
-  const result: DownloadResult = { completed: [], failed: [], cancelled: false };
+  const result: DownloadResult = { completed: [], failed: [], skipped: [], cancelled: false };
 
   try {
     for (let index = 0; index < items.length; index++) {
       if (activeJob.cancelled) break;
 
       const item = items[index];
+      // Per item, not per batch: episodes go to their series folder, everything else to today's.
+      const dateDir = ensureDir(path.join(downloadsDir(), item.folder ? sanitize(item.folder) : todayFolder()));
       const base = sanitize(item.fileName);
+
+      // Already there — don't fetch it again. This is what stops a season downloaded over
+      // several days from collecting duplicates.
+      if (existingVideo(dateDir, base)) {
+        result.skipped.push(item.meta.name);
+        continue;
+      }
+
       let target = uniquePath(dateDir, base, extensionFor(item.url));
       let partPath = target + PART_SUFFIX;
 
@@ -616,10 +647,18 @@ export const listDownloads = (): LocalFolder[] => {
     });
   }
 
+  // Named folders (series) first and alphabetical, since those are the ones you go looking for
+  // by name; date folders after them, newest first.
+  const isDateFolder = (name: string) => /^\d{4}-\d{2}-\d{2}$/.test(name);
   const dirs = fs.readdirSync(root, { withFileTypes: true })
     .filter(entry => entry.isDirectory())
     .map(entry => entry.name)
-    .sort((a, b) => b.localeCompare(a));   // newest date folder first
+    .sort((a, b) => {
+      const aIsDate = isDateFolder(a);
+      const bIsDate = isDateFolder(b);
+      if (aIsDate !== bIsDate) return aIsDate ? 1 : -1;
+      return aIsDate ? b.localeCompare(a) : a.localeCompare(b);
+    });
 
   for (const name of dirs) {
     const videos = listVideoFiles(path.join(root, name))

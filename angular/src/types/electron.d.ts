@@ -38,6 +38,7 @@ export interface DownloadMeta {
 export interface DownloadItem {
   url: string;
   fileName: string;
+  folder?: string;   // series name for episodes; date folder when absent
   meta: DownloadMeta;
 }
 
@@ -54,6 +55,7 @@ export interface DownloadProgress {
 export interface DownloadResult {
   completed: string[];
   failed: string[];
+  skipped: string[];
   cancelled: boolean;
   busy?: boolean;
 }

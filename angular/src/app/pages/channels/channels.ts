@@ -229,9 +229,13 @@ export class ChannelsComponent implements OnInit, OnDestroy {
       ...(this._isPlaying(channel) ? [{
         name: this.recording.isRecording$.value ? t('options.stopRecording') : t('options.record'),
         disabled: !this.recording.isRecording$.value && !this.recording.canRecord(channel),
+        // Gated for the same reason as the download option: the options dialog re-enables input
+        // before the callback runs, so the page would react to keys behind the saved/failed popup.
         callback: async (ch: IChannel | null) => {
+          this._canInput$.next(false);
           if (this.recording.isRecording$.value) await this.recording.stop();
           else if (ch) await this.recording.start(ch);
+          this._canInput$.next(true);
           this._cdr.markForCheck();
         }
       }] : []),

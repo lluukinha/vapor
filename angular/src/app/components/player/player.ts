@@ -274,15 +274,24 @@ export class PlayerComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    // Invalidates any in-flight play() or retry. They resume after an await (the duration probe,
+    // or the 1s delay before a retry) and every one of them re-checks this id — without the bump
+    // they would set src and call play() on an element that is no longer in the document, which
+    // goes on playing audio with nothing left on screen to stop it.
+    this.playId++;
+    clearTimeout(this.showDetailsTimeout);
+
     const video = this.videoRef.nativeElement;
-    video.pause();
-    video.currentTime = 0;
-    video.removeAttribute("src");
-    video.load();
+    // Cleared before load(): clearing the src makes load() fire 'error', which is what drives
+    // the retry path.
     video.onloadedmetadata = null;
     video.oncanplay = null;
     video.onplaying = null;
     video.onerror = null;
+    video.pause();
+    video.currentTime = 0;
+    video.removeAttribute("src");
+    video.load();
     if (this._rafId !== null) cancelAnimationFrame(this._rafId);
     window.electronAPI.powerSaveStop();
     this._system.killCurrentPlayer();
