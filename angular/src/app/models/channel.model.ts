@@ -2,6 +2,7 @@ export interface EpgEntry { title: string; start: number; stop: number; }
 export interface EpgProgram { previous: EpgEntry | null; current: EpgEntry | null; upcoming: EpgEntry[]; }
 
 export const FAVOURITES_CATEGORY = '__favourites__';
+export const SEARCH_CATEGORY = '__search__';
 
 export interface IChannel {
   id: number;

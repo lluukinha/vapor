@@ -237,21 +237,25 @@ export class DownloadsComponent implements OnInit, OnDestroy {
 
     this._canInput$.next(false);
 
-    // Files copied in by hand have no sidecar, so resolve the duration before the player asks
-    // for it — otherwise it would try to write it to a database row that does not exist.
-    let duration = video.duration;
-    if (!duration) {
+    // Most downloads are codecs Chromium decodes itself, which skip FFmpeg and play straight from
+    // disk. Read from the file's header without FFmpeg, and remembered in its sidecar after the
+    // first time.
+    const info = await window.electronAPI.getLocalMediaInfo(video.filePath)
+      .catch(() => ({ directPlay: false, duration: 0 }));
+
+    // A direct file reads its own duration once loaded. Anything else must have one before the
+    // player asks for it — otherwise it would try to write it to a database row that does not
+    // exist. FFmpeg is only the fallback for a header that could not be read (AVI), and those
+    // files go through FFmpeg to play anyway.
+    let duration = video.duration || info.duration;
+    if (!duration && !info.directPlay) {
       try {
         duration = await window.electronAPI.probeLocalDuration(video.filePath, video.currentTime);
-        video.duration = duration;
       } catch {
         duration = 0;
       }
     }
-
-    // Most downloads are codecs Chromium decodes itself, which skip FFmpeg and play straight
-    // from disk. Not awaited yet, so the probe runs while the resume prompt is open.
-    const directPlay = window.electronAPI.canPlayDirectly(video.filePath).catch(() => false);
+    video.duration = duration;
 
     let startTime = 0;
     if (video.currentTime > 0) {
@@ -263,12 +267,9 @@ export class DownloadsComponent implements OnInit, OnDestroy {
       startTime = choice === 0 ? video.currentTime : 0;
     }
 
-    // Before input comes back, so a press cannot land on the list while the probe finishes.
-    const isDirect = await directPlay;
-
     this._canInput$.next(true);
     this._playingVideo = video;
-    this.selectedChannel = this._toChannel(video, duration, isDirect);
+    this.selectedChannel = this._toChannel(video, duration, info.directPlay);
     this.currentPlayerTime = startTime;
     this.isShowingPlayer$.next(true);
     this._cdr.markForCheck();

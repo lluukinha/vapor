@@ -4,12 +4,12 @@ import fs from 'fs';
 import { killGlobalProcess, proxyServer } from './util/proxy-server';
 import { saveUserData, downloadsDir, ensureDir, isInsideDownloads } from './util/file-storage';
 import {
-  canPlayDirectly,
   cancelDownload,
   cleanupPartials,
   countDownloads,
   deleteDownload,
   DownloadItem,
+  getLocalMediaInfo,
   isDownloading,
   listDownloads,
   probeLocalDuration,
@@ -239,6 +239,8 @@ ipcMain.handle('kill-process', () => {
 });
 
 const FAVOURITES_CATEGORY = '__favourites__';
+// Live only: while a filter is set, every matching channel regardless of its own category.
+const SEARCH_CATEGORY = '__search__';
 
 ipcMain.handle('get-categories', (_, playlistId: number, type: string, filter?: string) => {
   const hasFilter = !!filter?.length;
@@ -258,10 +260,23 @@ ipcMain.handle('get-categories', (_, playlistId: number, type: string, filter?: 
     GROUP BY category
     `).all({ playlistId, type, ...(hasFilter && { filter: `%${filter.toLowerCase()}%` })}) as any[];
 
-  if (type === 'live' && !hasFilter) {
-    const favCount = (db.prepare(`SELECT COUNT(1) as n FROM channels WHERE playlistId = ? AND type = 'live' AND isFavourite = 1`).get(playlistId) as any).n;
+  if (type === 'live') {
+    const filterParams = { playlistId, ...(hasFilter && { filter: `%${filter.toLowerCase()}%` }) };
+    const favCount = (db.prepare(`
+      SELECT COUNT(1) as n FROM channels
+      WHERE playlistId = @playlistId AND type = 'live' AND isFavourite = 1
+      ${hasFilter ? 'AND LOWER(name) LIKE @filter' : ''}
+    `).get(filterParams) as any).n;
     if (favCount > 0) {
       categories.unshift({ name: FAVOURITES_CATEGORY, quantity: favCount, isFullyLocked: 0, isFullyHidden: 0 });
+    }
+
+    // Shown even with no matches, so an empty search still says so instead of an empty sidebar.
+    if (hasFilter) {
+      const matchCount = categories
+        .filter(c => c.name !== FAVOURITES_CATEGORY)
+        .reduce((sum, c) => sum + c.quantity, 0);
+      categories.unshift({ name: SEARCH_CATEGORY, quantity: matchCount, isFullyLocked: 0, isFullyHidden: 0 });
     }
   }
 
@@ -284,6 +299,17 @@ ipcMain.handle('get-channels', (_, playlistId: number, type: string, category: s
       AND isFavourite = 1
       ${hasFilter ? 'AND LOWER(name) LIKE @filter' : ''}
     `).all({ playlistId, type, ...(hasFilter && { filter: `%${filter.toLowerCase()}%` })});
+  }
+
+  if (category === SEARCH_CATEGORY) {
+    // Without a term this would be every live channel — clearing a search briefly asks for exactly that.
+    if (!hasFilter) return [];
+    return db.prepare(`
+      SELECT * FROM channels
+      WHERE playlistId = @playlistId
+      AND type = @type
+      AND LOWER(name) LIKE @filter
+    `).all({ playlistId, type, filter: `%${filter.toLowerCase()}%` });
   }
 
   return db.prepare(`
@@ -1092,10 +1118,10 @@ ipcMain.handle('probe-local-duration', async (_, filePath: string, currentTime =
   return duration;
 });
 
-// Whether a download can play from disk as-is, or has to be transcoded through /stream.
-ipcMain.handle('can-play-directly', (_, filePath: string) => {
-  if (!isInsideDownloads(filePath)) return false;
-  return canPlayDirectly(filePath);
+// Whether a download can play from disk as-is, or has to be transcoded through /stream, and its length.
+ipcMain.handle('local-media-info', (_, filePath: string) => {
+  if (!isInsideDownloads(filePath)) return { directPlay: false, duration: 0 };
+  return getLocalMediaInfo(filePath);
 });
 
 ipcMain.handle('open-downloads-folder', () => {

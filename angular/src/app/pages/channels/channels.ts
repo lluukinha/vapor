@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, Observable, of, ReplaySubject, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
-import { ChannelCategory, EpgEntry, EpgProgram, FAVOURITES_CATEGORY, IChannel, MediaTypeEnum } from '../../models/channel.model';
+import { ChannelCategory, EpgEntry, EpgProgram, FAVOURITES_CATEGORY, IChannel, MediaTypeEnum, SEARCH_CATEGORY } from '../../models/channel.model';
 import { buildCategoryDisplayItems, CategoryDisplayItem, stripGroupPrefix } from '../../utils/category-group';
 import { CommonModule } from '@angular/common';
 import { PlayerComponent } from '../../components/player/player';
@@ -11,6 +11,9 @@ import { RecordingService } from '../../services/recording.service';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { ControllerActionComponent } from '../../components/controller-action/controller-action';
 import { ActionBarComponent } from '../../components/action-bar/action-bar';
+
+// Search spans every live channel, so one or two letters would match nearly all of them.
+const MIN_SEARCH_LENGTH = 3;
 
 @Component({
   standalone: true,
@@ -37,6 +40,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   private readonly _destroy$ = new Subject<void>();
   private readonly _canInput$ = new BehaviorSubject<boolean>(true);
+  private readonly _filter$ = new BehaviorSubject<string>('');
   private _epgTick: ReturnType<typeof setInterval> | null = null;
 
   private _latestCategories: ChannelCategory[] = [];
@@ -77,9 +81,14 @@ export class ChannelsComponent implements OnInit, OnDestroy {
     return !!channel.isBlocked && (isChannelUnlocked || isCategoryUnlocked);
   }
 
-  public liveCategories$: Observable<ChannelCategory[]> = combineLatest([this._system.defaultPlaylistId$, this._loadData$])
+  public filter$ = this._filter$
+    .asObservable()
+    .pipe(distinctUntilChanged(), shareReplay(1));
+  public hasFilter$ = this.filter$.pipe(map(f => !!f.trim().length));
+
+  public liveCategories$: Observable<ChannelCategory[]> = combineLatest([this._system.defaultPlaylistId$, this.filter$, this._loadData$])
     .pipe(
-      switchMap(([defaultPlaylistId]) => window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.LIVE)),
+      switchMap(([defaultPlaylistId, f]) => window.electronAPI.getCategories(defaultPlaylistId, MediaTypeEnum.LIVE, f)),
       map(cats => cats
         .filter(c => !c.isFullyHidden || this.systemConfig.isShowingHiddenChannels)
         .map(c => ({ ...c, isFullyLocked: !!c.isFullyLocked, isFullyHidden: !!c.isFullyHidden }))
@@ -94,6 +103,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   public selectedChannel: IChannel | null = null;
   public notFoundImage = this._system.NOT_FOUND_IMAGE_PATH;
   public readonly FAVOURITES_CATEGORY = FAVOURITES_CATEGORY;
+  public readonly SEARCH_CATEGORY = SEARCH_CATEGORY;
   public isPlayerFullscreen: boolean = false;
   public dateTime: string = "";
   public epgPrograms: Record<string, EpgProgram> = {};
@@ -101,14 +111,19 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   public selectedCategory$ = new BehaviorSubject<string | null>(null);
   public systemName$ = this._system.systemName$;
-  public channels$ = combineLatest([this.selectedCategory$, this._loadData$])
+  public channels$ = combineLatest([this.filter$, this.selectedCategory$, this._loadData$])
     .pipe(
       distinctUntilChanged(),
       withLatestFrom(this._system.defaultPlaylistId$),
       filter(([_, defaultPlaylistId]) => !!defaultPlaylistId),
-      switchMap(([[category], defaultPlaylistId]) => !category ? of([]) : window.electronAPI.getChannels(defaultPlaylistId, MediaTypeEnum.LIVE, category!)),
+      switchMap(([[filter, category], defaultPlaylistId]) => !category ? of([]) : window.electronAPI.getChannels(defaultPlaylistId, MediaTypeEnum.LIVE, category!, filter)),
       shareReplay(1)
     );
+
+  // Results span every category, so each row also says which one it comes from.
+  get isSearchCategory(): boolean {
+    return this.selectedCategory$.value === SEARCH_CATEGORY;
+  }
 
   public visibleChannels$ = this.channels$
     .pipe(
@@ -273,6 +288,47 @@ export class ChannelsComponent implements OnInit, OnDestroy {
     this._loadData$.next();
   }
 
+  private async _openSearch() {
+    this._canInput$.next(false);
+    const result = await this._dialogService.openInput(this._filter$.value, this._transloco.translate('common.search'), undefined, MIN_SEARCH_LENGTH);
+    this._canInput$.next(true);
+    if (typeof result === 'string') {
+      this.updateFilter(result);
+      this._cdr.markForCheck();
+    }
+  }
+
+  // Back from the results would otherwise only leave them, and clearing the search meant
+  // reopening it and deleting the text by hand.
+  private async _openLeaveSearchOptions() {
+    this._canInput$.next(false);
+    const choice = await this._dialogService.openMultiChoice(
+      this._transloco.translate('common.showingResultsFor', { filter: this._filter$.value }),
+      null,
+      [
+        { name: this._t('channels.clearSearch'), callback: () => {} },
+        { name: this._t('channels.backToCategories'), callback: () => {} },
+      ],
+    );
+    this._canInput$.next(true);
+
+    if (choice === 0) this.updateFilter('');
+    else if (choice === 1) this.activeSection = 'category';
+    this._cdr.markForCheck();
+  }
+
+  // Unlike VOD, selectedChannel is left alone: it is the stream in the preview, and clearing it
+  // would stop playback (and any recording) just because the user searched.
+  updateFilter(newFilter: string) {
+    this._filter$.next(newFilter);
+    const hasFilter = !!newFilter.trim().length;
+    this.activeCategoryIndex = 0;
+    this.activeChannelIndex = 0;
+    this.selectedCategory$.next(hasFilter ? SEARCH_CATEGORY : null);
+    this.activeSection = hasFilter ? 'channels' : 'category';
+    this.scrollCategoryIntoView();
+  }
+
   private async _openEpgDay(channel: IChannel | null) {
     if (!channel) return;
     this._canInput$.next(false);
@@ -385,6 +441,12 @@ export class ChannelsComponent implements OnInit, OnDestroy {
         let changed = false;
 
         switch (button) {
+          case 'tertiary':
+            if (!this.isPlayerFullscreen) {
+              this._openSearch();
+              changed = true;
+            }
+            break;
           case 'l1':
           case 'left':    changed = this._handleGamepadLeft();              break;
           case 'r1':
@@ -461,7 +523,10 @@ export class ChannelsComponent implements OnInit, OnDestroy {
     if (this.isPlayerFullscreen) {
       this.isPlayerFullscreen = false;
     } else if (this.activeSection === 'channels') {
-      this.activeSection = 'category';
+      if (this._filter$.value.trim()) this._openLeaveSearchOptions();
+      else this.activeSection = 'category';
+    } else if (this._filter$.value.trim()) {
+      this.updateFilter('');
     } else {
       this.goHome();
     }
@@ -471,10 +536,13 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   private _handleGamepadStart(channels: IChannel[]): boolean {
     if (this.activeSection === 'category') {
       const item = this.displayItems[this.activeCategoryIndex];
-      if (!item?.isGroup) this.showMultiChoiceDialog(item?.data.name ?? '', null);
+      // Search is not a real category, so lock/hide-all has nothing to act on.
+      if (!item?.isGroup && item?.data.name !== SEARCH_CATEGORY) this.showMultiChoiceDialog(item?.data.name ?? '', null);
     } else {
-      const activeChannel = channels[this.activeChannelIndex] ?? null;
-      this.showMultiChoiceDialog(activeChannel?.category ?? this.selectedCategory$.value!, activeChannel);
+      // A search with no results leaves the list empty, and the channel options need a channel.
+      const activeChannel = channels[this.activeChannelIndex];
+      if (!activeChannel) return false;
+      this.showMultiChoiceDialog(activeChannel.category, activeChannel);
     }
     return true;
   }
@@ -492,7 +560,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   async performCategoryRightClick(categoryIndex: number) {
     const item = this.displayItems[categoryIndex];
-    if (!item || item.isGroup) return;
+    if (!item || item.isGroup || item.data.name === SEARCH_CATEGORY) return;
     this.activeSection = 'category';
     this.activeCategoryIndex = categoryIndex;
     return this.showMultiChoiceDialog(item.data.name, null, false);
@@ -577,6 +645,9 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   /** Zapping is guarded before the cursor moves, so declining leaves the highlight put. */
   private _zapWithGuard(isDown: boolean, channels: IChannel[]) {
+    // Nothing to zap to (e.g. a search with no results) — don't offer to stop a recording for it.
+    if (!channels.length) return;
+
     const zap = () => {
       this._updateChannelIndex(isDown, channels);
       this.selectChannel(channels[this.activeChannelIndex]);

@@ -81,6 +81,11 @@ export interface LocalFolder {
   videos: LocalVideo[];
 }
 
+export interface LocalMediaInfo {
+  directPlay: boolean;
+  duration: number;
+}
+
 export interface RecordingState {
   recording: boolean;
   channelName: string | null;
@@ -161,7 +166,7 @@ declare global {
       deleteDownload(filePath: string): Promise<boolean>;
       saveDownloadProgress(filePath: string, currentTime: number, duration?: number): Promise<void>;
       probeLocalDuration(filePath: string, currentTime?: number): Promise<number>;
-      canPlayDirectly(filePath: string): Promise<boolean>;
+      getLocalMediaInfo(filePath: string): Promise<LocalMediaInfo>;
       openDownloadsFolder(): Promise<void>;
       onDownloadProgress(callback: (progress: DownloadProgress) => void): () => void;
 

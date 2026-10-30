@@ -78,7 +78,7 @@ The renderer talks to main via `window.electronAPI` (exposed in `preload.ts`). A
   `getLocalFileFlags` instead of `getFlags`, because the streaming flags carry HTTP-only
   `-reconnect*` options that abort on a local input
 - `/local-file?path=` — serves a downloaded video from disk as-is, with HTTP byte ranges (206), for
-  files `canPlayDirectly()` accepts. `<video>` decodes it natively and seeks by requesting another
+  files `readMediaHeader()` accepts. `<video>` decodes it natively and seeks by requesting another
   range — no FFmpeg, no restart. Rejects anything outside the Downloads folder
 - `/duration?url=` — probes duration via FFmpeg, caches results (remote streams only — local files
   use the `probe-local-duration` IPC, see Downloads)
@@ -121,17 +121,21 @@ downloads is stored in SQLite — the page reads the folders off disk.
 - Each video gets an optional sidecar `<name>.json` (title, poster, duration, resume position,
   season/episode). It is only an optimisation: any video file dropped into a folder under
   `Downloads/` is listed using its filename, with the shared not-found placeholder image, and its
-  duration is probed on first play via `probe-local-duration`.
+  duration and `directPlay` are read from its header on first play (`local-media-info`) and saved
+  into a new sidecar. `probe-local-duration` is only the fallback for a header that can't be read.
 - Downloads run behind a blocking modal (`components/download-dialog/`); cancelling asks for
   confirmation, then deletes the in-flight `.part` file while keeping finished episodes.
-- **Playback is direct when it can be.** Before playing, the page asks `can-play-directly`, which
-  reads the header `ffmpeg -i` prints (~150 ms): mp4/mov/mkv/webm holding H.264/VP8/VP9/AV1 with
-  AAC/MP3/Opus/Vorbis/FLAC. Those set `IChannel.directPlay`, and the player loads `/local-file`
-  instead of `/stream`: `seekOffset` stays 0 and `seekTo` just sets `video.currentTime`. Everything
-  else (HEVC, AC3/E-AC3/DTS/MP2 audio, AVI) still transcodes through `/stream`. AC3 especially must
-  not go direct — Chromium plays the picture and silently drops the audio, with no error.
+- **Playback is direct when it can be.** `electron/util/media-header.ts` reads the container header
+  in-process (MP4/MOV box tree, Matroska/WebM EBML) for codecs and duration: mp4/mov/mkv/webm
+  holding H.264/VP8/VP9/AV1 with AAC/MP3/Opus/Vorbis/FLAC can play directly. The answer goes into
+  the sidecar as `directPlay` when a download or recording finishes; the page asks
+  `local-media-info`, which answers from the sidecar, or reads the header once and saves it. Those
+  set `IChannel.directPlay`, and the player loads `/local-file` instead of `/stream`: `seekOffset`
+  stays 0 and `seekTo` just sets `video.currentTime`. Everything else (HEVC, AC3/E-AC3/DTS/MP2
+  audio, AVI) still transcodes through `/stream`. AC3 especially must not go direct — Chromium plays
+  the picture and silently drops the audio, with no error.
 - IPC: `download-vod`, `cancel-download`, `list-downloads`, `get-downloads-count`,
-  `delete-download`, `save-download-progress`, `probe-local-duration`, `can-play-directly`,
+  `delete-download`, `save-download-progress`, `probe-local-duration`, `local-media-info`,
   `open-downloads-folder`, plus `download-progress` — the one main→renderer push channel
   (`webContents.send`).
 
@@ -150,12 +154,16 @@ are illegal in Windows filenames, hence hyphens). One recording at a time.
   `cleanupPartials()` does not delete it — `recoverStrayRecordings()` finalizes leftovers at startup.
 - Stop writes `q` to FFmpeg's stdin rather than killing it; a SIGKILL truncates the final packet and
   glitches the last frame.
-- **A recording is intentionally longer than the time you recorded for.** On connecting, the
+- **The capture is a minute longer than the recording, and finalize trims it.** On connecting, the
   provider flushes its rolling buffer — measured at ~64 s of already-broadcast content arriving in
-  the first 4 seconds — before settling to real time, so 20 s of recording yields a ~77 s file that
-  starts about a minute before Record was pressed. This is kept deliberately (a free DVR rewind, so
-  the moment that prompted the recording is captured); it is not a bug to fix. Trimming it would be
-  `-sseof -<wallclock>` at finalize.
+  the first 4 seconds — before settling to real time, so 20 s of recording captures ~77 s. The
+  player's own connection got the same burst, so the screen runs that same minute behind the
+  broadcast: the capture *starts* where the picture was when Record was pressed, and its last
+  minute is content that was not on screen yet when Stop was pressed. So the remux keeps only the
+  first `stop − start` wall-clock seconds (`-t`, counted from the capture's start). Not
+  `-sseof` — that keeps the *last* seconds, which drops the moment you pressed Record for and
+  keeps the minute you never saw. A capture recovered after a crash has no known stop time and is
+  kept whole.
 - The renderer never owns the process: the page calls `start-recording` / `stop-recording`, and
   `recording-state` is pushed back so the badge also clears when a recording stops by itself
   (stream ended, disk below 1 GB).

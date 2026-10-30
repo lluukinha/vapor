@@ -68,7 +68,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke('save-download-progress', filePath, currentTime, duration),
   probeLocalDuration: (filePath: string, currentTime?: number) =>
     ipcRenderer.invoke('probe-local-duration', filePath, currentTime),
-  canPlayDirectly: (filePath: string) => ipcRenderer.invoke('can-play-directly', filePath),
+  getLocalMediaInfo: (filePath: string) => ipcRenderer.invoke('local-media-info', filePath),
   openDownloadsFolder: () => ipcRenderer.invoke('open-downloads-folder'),
   // contextIsolation means the renderer cannot be handed the raw listener, so return an unsubscribe.
   onDownloadProgress: (callback: (progress: any) => void) => {

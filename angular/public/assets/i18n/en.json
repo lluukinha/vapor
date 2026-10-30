@@ -13,6 +13,7 @@
     "showingResultsFor": "Showing results for: {{ filter }}",
     "showingAll": "Showing all",
     "search": "Search",
+    "searchMinLength": "Type at least {{ count }} characters",
     "cancel": "Cancel",
     "yes": "Yes",
     "no": "No",
@@ -87,7 +88,9 @@
     "epgNotFound": "EPG not found",
     "noProgramInfo": "No programme info",
     "favourites": "Favourites",
-    "rec": "REC"
+    "rec": "REC",
+    "clearSearch": "Clear search",
+    "backToCategories": "Back to categories"
   },
   "importPlaylist": {
     "title": "Import Playlist",

@@ -30,16 +30,24 @@ export class InputDialog implements AfterViewInit, OnDestroy {
   public cursorPos = 0;
   public heading = '';
   public maxLength: number | null = null;
+  public minLength: number | null = null;
   public isGamepad = false;
+
+  // Empty is always allowed: submitting nothing is how a search is cleared.
+  get isTooShort(): boolean {
+    const length = this.text.trim().length;
+    return this.minLength !== null && length > 0 && length < this.minLength;
+  }
 
   constructor(
     public dialogRef: MatDialogRef<InputDialog>,
-    @Inject(MAT_DIALOG_DATA) data: { filter: string; heading?: string; maxLength?: number },
+    @Inject(MAT_DIALOG_DATA) data: { filter: string; heading?: string; maxLength?: number; minLength?: number },
   ) {
     this.text = data?.filter ?? '';
     this.cursorPos = this.text.length;
     this.heading = data?.heading ?? this._transloco.translate('common.search');
     this.maxLength = data?.maxLength ?? null;
+    this.minLength = data?.minLength ?? null;
 
     this._gamepad.hasGamepad$
       .pipe(takeUntil(this._destroy$))
@@ -190,6 +198,7 @@ export class InputDialog implements AfterViewInit, OnDestroy {
   }
 
   submit() {
+    if (this.isTooShort) return;
     this.dialogRef.close(this.text.trim());
   }
 

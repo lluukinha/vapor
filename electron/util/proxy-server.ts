@@ -294,7 +294,7 @@ const VIDEO_CONTENT_TYPES: Record<string, string> = {
 };
 
 // Serves a downloaded video from disk as a plain file with byte ranges, for the files Chromium
-// decodes itself (see canPlayDirectly). <video> then seeks on its own by requesting another
+// decodes itself (see readMediaHeader). <video> then seeks on its own by requesting another
 // range, where /stream has to kill and respawn a transcode for every seek.
 const handleLocalFileEndpoint = (req: http.IncomingMessage, res: http.ServerResponse) => {
   const url = new URL(req.url ?? '', `http://localhost:${3333}`);

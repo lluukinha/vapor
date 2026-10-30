@@ -5,6 +5,7 @@ import https from 'https';
 import { ChildProcess, spawn } from 'child_process';
 import { downloadsDir, ensureDir, isInsideDownloads, VIDEO_EXTENSIONS } from './file-storage';
 import { getFfmpegPath, probeDuration } from './proxy-server';
+import { readMediaHeader } from './media-header';
 
 const PART_SUFFIX = '.part';
 const MAX_REDIRECTS = 5;
@@ -57,6 +58,8 @@ export interface Sidecar {
   fileName: string;
   poster?: string | null;
   duration: number;
+  /** Plays from disk as-is (see readMediaHeader). Missing on sidecars written before it existed. */
+  directPlay?: boolean;
   currentTime: number;
   plot?: string | null;
   show?: string | null;
@@ -234,57 +237,37 @@ export const probeLocalDuration = (filePath: string): Promise<number> => {
   });
 };
 
-// What Chromium decodes by itself. HEVC is left out because it depends on the GPU. AC3, E-AC3,
-// DTS and MP2 are not in Electron's build, and given one of those Chromium plays the picture
-// and silently drops the sound — no error, so nothing to fall back on. Those all transcode.
-const DIRECT_CONTAINERS = ['mov,mp4,m4a,3gp,3g2,mj2', 'matroska,webm'];
-const DIRECT_VIDEO_CODECS = ['h264', 'vp8', 'vp9', 'av1'];
-const DIRECT_AUDIO_CODECS = ['aac', 'mp3', 'opus', 'vorbis', 'flac'];
-
-const isDirectlyPlayable = (header: string): boolean => {
-  const container = /Input #0, (.+?), from /.exec(header)?.[1];
-  if (!container || !DIRECT_CONTAINERS.includes(container)) return false;
-
-  // Cover art is stored as a video stream. Chromium ignores it, so it must not count here.
-  const streams = [...header.matchAll(/Stream #\d+:\d+.*?: (Video|Audio): (\w+).*/g)]
-    .filter(([line]) => !line.includes('(attached pic)'));
-  const video = streams.filter(([, type]) => type === 'Video');
-  const audio = streams.filter(([, type]) => type === 'Audio');
-
-  return video.length > 0
-    && video.every(([, , codec]) => DIRECT_VIDEO_CODECS.includes(codec))
-    && audio.every(([, , codec]) => DIRECT_AUDIO_CODECS.includes(codec));
-};
+export interface LocalMediaInfo {
+  directPlay: boolean;
+  duration: number;
+}
 
 /**
- * Whether a file on disk can go to <video> untouched (through /local-file) instead of being
- * transcoded by /stream. Given no output file, FFmpeg prints the input's header and exits
- * without decoding anything, so this takes a fraction of a second.
+ * Whether a download can go to <video> untouched (through /local-file) instead of being
+ * transcoded by /stream, and its length. Read from the file's header the first time and kept in
+ * its sidecar, so after that playing it reads neither.
  */
-export const canPlayDirectly = (filePath: string): Promise<boolean> => {
-  return new Promise(resolve => {
-    if (!fs.existsSync(filePath)) return resolve(false);
+export const getLocalMediaInfo = (filePath: string): LocalMediaInfo => {
+  if (!fs.existsSync(filePath)) return { directPlay: false, duration: 0 };
 
-    const ffmpeg = spawn(getFfmpegPath(), ['-hide_banner', '-i', filePath]);
+  const existing = readSidecar(filePath);
+  if (typeof existing?.directPlay === 'boolean') {
+    return { directPlay: existing.directPlay, duration: existing.duration ?? 0 };
+  }
 
-    let header = '';
-    let settled = false;
-    const finish = (result: boolean) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeout);
-      resolve(result);
-    };
+  const header = readMediaHeader(filePath);
+  const info = { directPlay: !!header?.directPlay, duration: existing?.duration || header?.duration || 0 };
 
-    const timeout = setTimeout(() => {
-      try { ffmpeg.kill('SIGKILL'); } catch {}
-      finish(false);
-    }, 15000);
-
-    ffmpeg.stderr.on('data', data => { header += data.toString(); });
-    ffmpeg.once('error', () => finish(false));
-    ffmpeg.once('close', () => finish(isDirectlyPlayable(header)));
+  // A video copied in by hand gets its sidecar here, as it would from probe-local-duration.
+  writeSidecar(filePath, {
+    name: path.basename(filePath, path.extname(filePath)),
+    fileName: path.basename(filePath),
+    currentTime: 0,
+    ...existing,
+    ...info,
   });
+
+  return info;
 };
 
 /** Removes `.part` leftovers from a hard quit (before-quit calls app.exit(0) with no cleanup). */
@@ -603,8 +586,11 @@ export const startDownload = async (
         continue;
       }
 
+      // Read once now, from the file itself, so playing it later needs no probe at all.
+      const header = readMediaHeader(target);
+
       let duration = item.meta.duration ?? 0;
-      if (!duration) duration = await probeLocalDuration(target);
+      if (!duration) duration = header?.duration || await probeLocalDuration(target);
 
       let poster: string | null = null;
       if (item.meta.logo && /^https?:/i.test(item.meta.logo)) {
@@ -618,6 +604,7 @@ export const startDownload = async (
         fileName: path.basename(target),
         poster,
         duration,
+        directPlay: !!header?.directPlay,
         currentTime: 0,
         plot: item.meta.plot ?? null,
         show: item.meta.show ?? null,
@@ -755,6 +742,7 @@ export const saveDownloadProgress = (filePath: string, currentTime: number, dura
     fileName: path.basename(filePath),
     poster: existing?.poster ?? null,
     duration: duration && duration > 0 ? duration : (existing?.duration ?? 0),
+    directPlay: existing?.directPlay,
     currentTime: Math.floor(currentTime),
     plot: existing?.plot ?? null,
     show: existing?.show ?? null,

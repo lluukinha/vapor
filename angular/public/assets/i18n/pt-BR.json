@@ -13,6 +13,7 @@
     "showingResultsFor": "Resultados para: {{ filter }}",
     "showingAll": "Exibindo tudo",
     "search": "Pesquisar",
+    "searchMinLength": "Digite pelo menos {{ count }} caracteres",
     "cancel": "Cancelar",
     "yes": "Sim",
     "no": "Não",
@@ -87,7 +88,9 @@
     "epgNotFound": "Programação não encontrada",
     "noProgramInfo": "Sem informações de programação",
     "favourites": "Favoritos",
-    "rec": "REC"
+    "rec": "REC",
+    "clearSearch": "Limpar pesquisa",
+    "backToCategories": "Voltar para categorias"
   },
   "home": {
     "live": "Canais ao vivo",

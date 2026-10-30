@@ -3,6 +3,7 @@ import fs from 'fs';
 import { ChildProcess, spawn } from 'child_process';
 import { downloadsDir, ensureDir } from './file-storage';
 import { getFfmpegPath } from './proxy-server';
+import { readMediaHeader } from './media-header';
 import {
   downloadPoster,
   probeLocalDuration,
@@ -198,8 +199,11 @@ const stopFfmpeg = (ffmpeg: ChildProcess): Promise<void> => {
   });
 };
 
-/** Remuxes a captured TS into a seekable mp4 without re-encoding. Fast: I/O bound. */
-const remuxToMp4 = async (tempPath: string, targetPath: string): Promise<boolean> => {
+/**
+ * Remuxes a captured TS into a seekable mp4 without re-encoding. Fast: I/O bound.
+ * `keepSeconds` cuts the capture down to its first seconds — see stopRecording for why.
+ */
+const remuxToMp4 = async (tempPath: string, targetPath: string, keepSeconds?: number): Promise<boolean> => {
   // Written to a .part first: if the app is killed mid-remux, cleanupPartials() sweeps it away
   // on the next start instead of leaving a half-written mp4 on the Downloads page.
   const workPath = targetPath + '.part';
@@ -211,6 +215,8 @@ const remuxToMp4 = async (tempPath: string, targetPath: string): Promise<boolean
       '-c', 'copy',
       // "-map 0" would pull in data streams that mp4 refuses to mux.
       '-map', '0:v?', '-map', '0:a?',
+      // Counted from the start of the capture, not from the broadcast's own timestamps.
+      ...(keepSeconds ? ['-t', keepSeconds.toFixed(3)] : []),
       // Explicit, because the muxer cannot be inferred from the ".mp4.part" work file.
       '-f', 'mp4',
       '-movflags', '+faststart',
@@ -240,13 +246,15 @@ const finalize = async (
   channelName: string,
   logo: string | null,
   startedAt: number,
+  // Omitted for a capture recovered after a crash: when it stopped is not known, so it stays whole.
+  keepSeconds?: number,
 ): Promise<RecordingStopResult> => {
   if (!fs.existsSync(tempPath) || fs.statSync(tempPath).size === 0) {
     safeUnlink(tempPath);
     return { ok: false, error: 'empty' };
   }
 
-  const remuxed = await remuxToMp4(tempPath, targetPath);
+  const remuxed = await remuxToMp4(tempPath, targetPath, keepSeconds);
 
   if (!remuxed) {
     // Keep the capture rather than losing it; it can still be remuxed by hand.
@@ -254,7 +262,9 @@ const finalize = async (
     return { ok: false, error: 'remuxFailed' };
   }
 
-  const duration = await probeLocalDuration(targetPath);
+  // Read now, from the file itself, so playing it from Downloads needs no probe at all.
+  const header = readMediaHeader(targetPath);
+  const duration = header?.duration || await probeLocalDuration(targetPath);
 
   let poster: string | null = null;
   if (logo && /^https?:/i.test(logo)) {
@@ -268,6 +278,7 @@ const finalize = async (
     fileName: path.basename(targetPath),
     poster,
     duration,
+    directPlay: !!header?.directPlay,
     currentTime: 0,
     plot: null,
     show: null,
@@ -287,13 +298,20 @@ export const stopRecording = async (reason?: string): Promise<RecordingStopResul
   if (active.finalizing) return active.finalizing;
 
   const job = active;
+
+  // The capture runs about a minute ahead of the picture. On connecting, the provider sends its
+  // last minute of buffered broadcast in a burst, and the player's own connection got that same
+  // burst, so the screen shows everything a minute late. Only the first (stop - start) seconds of
+  // the capture were on screen while REC was showing; the minute after them had not aired yet.
+  const keepSeconds = (Date.now() - job.startedAt) / 1000;
+
   job.stopping = true;
   if (job.diskTimer) clearInterval(job.diskTimer);
   emit(reason);
 
   job.finalizing = (async () => {
     await stopFfmpeg(job.ffmpeg);
-    const result = await finalize(job.tempPath, job.targetPath, job.channelName, job.logo, job.startedAt);
+    const result = await finalize(job.tempPath, job.targetPath, job.channelName, job.logo, job.startedAt, keepSeconds);
     active = null;
     emit(reason);
     return result;
