@@ -4,6 +4,7 @@ import fs from 'fs';
 import { killGlobalProcess, proxyServer } from './util/proxy-server';
 import { saveUserData, downloadsDir, ensureDir, isInsideDownloads } from './util/file-storage';
 import {
+  canPlayDirectly,
   cancelDownload,
   cleanupPartials,
   countDownloads,
@@ -1089,6 +1090,12 @@ ipcMain.handle('probe-local-duration', async (_, filePath: string, currentTime =
   // Cache it so the probe only ever runs once per file.
   if (duration > 0) saveDownloadProgress(filePath, currentTime, duration);
   return duration;
+});
+
+// Whether a download can play from disk as-is, or has to be transcoded through /stream.
+ipcMain.handle('can-play-directly', (_, filePath: string) => {
+  if (!isInsideDownloads(filePath)) return false;
+  return canPlayDirectly(filePath);
 });
 
 ipcMain.handle('open-downloads-folder', () => {

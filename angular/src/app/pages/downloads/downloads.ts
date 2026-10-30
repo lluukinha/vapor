@@ -210,7 +210,7 @@ export class DownloadsComponent implements OnInit, OnDestroy {
   }
 
   /** Builds the synthetic channel the existing player expects. It has no database row. */
-  private _toChannel(video: LocalVideo, duration: number): IChannel {
+  private _toChannel(video: LocalVideo, duration: number, directPlay: boolean): IChannel {
     return {
       id: 0,
       name: video.name,
@@ -228,6 +228,7 @@ export class DownloadsComponent implements OnInit, OnDestroy {
       isHidden: false,
       isBlocked: false,
       isFavourite: false,
+      directPlay,
     };
   }
 
@@ -248,6 +249,10 @@ export class DownloadsComponent implements OnInit, OnDestroy {
       }
     }
 
+    // Most downloads are codecs Chromium decodes itself, which skip FFmpeg and play straight
+    // from disk. Not awaited yet, so the probe runs while the resume prompt is open.
+    const directPlay = window.electronAPI.canPlayDirectly(video.filePath).catch(() => false);
+
     let startTime = 0;
     if (video.currentTime > 0) {
       const choice = await this._dialogService.openMultiChoice(video.name, null, [
@@ -258,9 +263,12 @@ export class DownloadsComponent implements OnInit, OnDestroy {
       startTime = choice === 0 ? video.currentTime : 0;
     }
 
+    // Before input comes back, so a press cannot land on the list while the probe finishes.
+    const isDirect = await directPlay;
+
     this._canInput$.next(true);
     this._playingVideo = video;
-    this.selectedChannel = this._toChannel(video, duration);
+    this.selectedChannel = this._toChannel(video, duration, isDirect);
     this.currentPlayerTime = startTime;
     this.isShowingPlayer$.next(true);
     this._cdr.markForCheck();

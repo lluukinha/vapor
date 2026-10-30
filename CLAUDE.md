@@ -74,8 +74,12 @@ The renderer talks to main via `window.electronAPI` (exposed in `preload.ts`). A
 
 `electron/util/proxy-server.ts` is a local HTTP server that:
 - `/stream?url=&seek=` — spawns FFmpeg to transcode and pipe to response. Also plays **downloaded
-  files** when `url` is an absolute path; those use `getLocalFileFlags` instead of `getFlags`,
-  because the streaming flags carry HTTP-only `-reconnect*` options that abort on a local input
+  files** Chromium cannot decode itself (see `/local-file`) when `url` is an absolute path; those use
+  `getLocalFileFlags` instead of `getFlags`, because the streaming flags carry HTTP-only
+  `-reconnect*` options that abort on a local input
+- `/local-file?path=` — serves a downloaded video from disk as-is, with HTTP byte ranges (206), for
+  files `canPlayDirectly()` accepts. `<video>` decodes it natively and seeks by requesting another
+  range — no FFmpeg, no restart. Rejects anything outside the Downloads folder
 - `/duration?url=` — probes duration via FFmpeg, caches results (remote streams only — local files
   use the `probe-local-duration` IPC, see Downloads)
 - `/playlist?url=&name=` — downloads M3U playlist
@@ -120,9 +124,16 @@ downloads is stored in SQLite — the page reads the folders off disk.
   duration is probed on first play via `probe-local-duration`.
 - Downloads run behind a blocking modal (`components/download-dialog/`); cancelling asks for
   confirmation, then deletes the in-flight `.part` file while keeping finished episodes.
+- **Playback is direct when it can be.** Before playing, the page asks `can-play-directly`, which
+  reads the header `ffmpeg -i` prints (~150 ms): mp4/mov/mkv/webm holding H.264/VP8/VP9/AV1 with
+  AAC/MP3/Opus/Vorbis/FLAC. Those set `IChannel.directPlay`, and the player loads `/local-file`
+  instead of `/stream`: `seekOffset` stays 0 and `seekTo` just sets `video.currentTime`. Everything
+  else (HEVC, AC3/E-AC3/DTS/MP2 audio, AVI) still transcodes through `/stream`. AC3 especially must
+  not go direct — Chromium plays the picture and silently drops the audio, with no error.
 - IPC: `download-vod`, `cancel-download`, `list-downloads`, `get-downloads-count`,
-  `delete-download`, `save-download-progress`, `probe-local-duration`, `open-downloads-folder`,
-  plus `download-progress` — the one main→renderer push channel (`webContents.send`).
+  `delete-download`, `save-download-progress`, `probe-local-duration`, `can-play-directly`,
+  `open-downloads-folder`, plus `download-progress` — the one main→renderer push channel
+  (`webContents.send`).
 
 ### Live recording
 

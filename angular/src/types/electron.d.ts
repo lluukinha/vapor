@@ -161,6 +161,7 @@ declare global {
       deleteDownload(filePath: string): Promise<boolean>;
       saveDownloadProgress(filePath: string, currentTime: number, duration?: number): Promise<void>;
       probeLocalDuration(filePath: string, currentTime?: number): Promise<number>;
+      canPlayDirectly(filePath: string): Promise<boolean>;
       openDownloadsFolder(): Promise<void>;
       onDownloadProgress(callback: (progress: DownloadProgress) => void): () => void;
 

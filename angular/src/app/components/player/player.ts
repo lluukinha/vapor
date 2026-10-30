@@ -138,6 +138,13 @@ export class PlayerComponent implements OnDestroy {
   }
 
   async seekTo(seconds: number) {
+    // A file served from disk is seeked by the browser itself, with a byte-range request —
+    // nothing is restarted.
+    if (this.channelInfo?.directPlay) {
+      this.videoRef.nativeElement.currentTime = seconds;
+      return;
+    }
+
     this.seekOffset = seconds;
 
     if (!this.isVod || !this.channelInfo?.url) return;
@@ -162,14 +169,19 @@ export class PlayerComponent implements OnDestroy {
   }
 
   async play(url: string, seconds: number = 0) {
-    this.seekOffset = seconds;
+    const isDirect = !!this.channelInfo?.directPlay;
+    // A direct file reports its real position, so there is no restart offset to add to it.
+    this.seekOffset = isDirect ? 0 : seconds;
+    let startAt = seconds;
     const myPlayId = ++this.playId;
     this.remainingAttempts = this.attempts;
     const video = this.videoRef.nativeElement;
     console.log('▶️ Tocando via proxy:', this.channelInfo?.url);
     this.videoStatus = VideoStatus.LOADING;
 
-    const proxyUrl = `http://localhost:3333/stream?url=${encodeURIComponent(url)}&seek=${seconds}`;
+    const proxyUrl = isDirect
+      ? `http://localhost:3333/local-file?path=${encodeURIComponent(url)}`
+      : `http://localhost:3333/stream?url=${encodeURIComponent(url)}&seek=${seconds}`;
     const sourceUrl = proxyUrl;
 
     if (!video.paused || !!video.src) {
@@ -186,7 +198,8 @@ export class PlayerComponent implements OnDestroy {
     if (this.isVod && !!this.channelInfo) {
 
       let duration = this.channelInfo.duration;
-      if (!this.channelInfo.duration) {
+      // A direct file has no database row to write to; it reads its duration on loadedmetadata.
+      if (!this.channelInfo.duration && !isDirect) {
         const durationFromPlayer = await firstValueFrom(this._iptv.getDuration(this.channelInfo?.url));
         window.electronAPI.updateChannelDuration(this.channelInfo.id, durationFromPlayer.duration);
         duration = durationFromPlayer.duration;
@@ -206,7 +219,12 @@ export class PlayerComponent implements OnDestroy {
     video.load();
     this._cdr.detectChanges();
 
-    video.onloadedmetadata = () => {};
+    video.onloadedmetadata = () => {
+      if (!isDirect) return;
+      // The file knows its exact length, and starting part-way in is an ordinary seek.
+      if (Number.isFinite(video.duration)) this.videoDuration$.next(video.duration);
+      if (startAt > 0) video.currentTime = startAt;
+    };
 
     video.oncanplay = () => {
       this.videoStatus = VideoStatus.SUCCESS;
@@ -231,6 +249,8 @@ export class PlayerComponent implements OnDestroy {
         this._cdr.detectChanges();
         this.remainingAttempts -= 1;
 
+        // A direct file picks up where it failed rather than where this play() began.
+        if (isDirect && video.currentTime > 0) startAt = video.currentTime;
         video.pause();
         video.removeAttribute("src");
         video.load();
@@ -256,6 +276,7 @@ export class PlayerComponent implements OnDestroy {
           this._cdr.detectChanges();
           this.remainingAttempts -= 1;
 
+          if (isDirect && video.currentTime > 0) startAt = video.currentTime;
           video.pause();
           video.removeAttribute("src");
           video.load();

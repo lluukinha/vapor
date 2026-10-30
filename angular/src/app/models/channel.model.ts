@@ -23,6 +23,7 @@ export interface IChannel {
   isHidden: boolean;
   isBlocked: boolean;
   isFavourite: boolean;
+  directPlay?: boolean;
 }
 
 export type ChannelGroups = Record<string, IChannel[]>;

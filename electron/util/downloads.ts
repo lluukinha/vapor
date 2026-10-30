@@ -234,6 +234,59 @@ export const probeLocalDuration = (filePath: string): Promise<number> => {
   });
 };
 
+// What Chromium decodes by itself. HEVC is left out because it depends on the GPU. AC3, E-AC3,
+// DTS and MP2 are not in Electron's build, and given one of those Chromium plays the picture
+// and silently drops the sound — no error, so nothing to fall back on. Those all transcode.
+const DIRECT_CONTAINERS = ['mov,mp4,m4a,3gp,3g2,mj2', 'matroska,webm'];
+const DIRECT_VIDEO_CODECS = ['h264', 'vp8', 'vp9', 'av1'];
+const DIRECT_AUDIO_CODECS = ['aac', 'mp3', 'opus', 'vorbis', 'flac'];
+
+const isDirectlyPlayable = (header: string): boolean => {
+  const container = /Input #0, (.+?), from /.exec(header)?.[1];
+  if (!container || !DIRECT_CONTAINERS.includes(container)) return false;
+
+  // Cover art is stored as a video stream. Chromium ignores it, so it must not count here.
+  const streams = [...header.matchAll(/Stream #\d+:\d+.*?: (Video|Audio): (\w+).*/g)]
+    .filter(([line]) => !line.includes('(attached pic)'));
+  const video = streams.filter(([, type]) => type === 'Video');
+  const audio = streams.filter(([, type]) => type === 'Audio');
+
+  return video.length > 0
+    && video.every(([, , codec]) => DIRECT_VIDEO_CODECS.includes(codec))
+    && audio.every(([, , codec]) => DIRECT_AUDIO_CODECS.includes(codec));
+};
+
+/**
+ * Whether a file on disk can go to <video> untouched (through /local-file) instead of being
+ * transcoded by /stream. Given no output file, FFmpeg prints the input's header and exits
+ * without decoding anything, so this takes a fraction of a second.
+ */
+export const canPlayDirectly = (filePath: string): Promise<boolean> => {
+  return new Promise(resolve => {
+    if (!fs.existsSync(filePath)) return resolve(false);
+
+    const ffmpeg = spawn(getFfmpegPath(), ['-hide_banner', '-i', filePath]);
+
+    let header = '';
+    let settled = false;
+    const finish = (result: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      resolve(result);
+    };
+
+    const timeout = setTimeout(() => {
+      try { ffmpeg.kill('SIGKILL'); } catch {}
+      finish(false);
+    }, 15000);
+
+    ffmpeg.stderr.on('data', data => { header += data.toString(); });
+    ffmpeg.once('error', () => finish(false));
+    ffmpeg.once('close', () => finish(isDirectlyPlayable(header)));
+  });
+};
+
 /** Removes `.part` leftovers from a hard quit (before-quit calls app.exit(0) with no cleanup). */
 export const cleanupPartials = () => {
   const root = downloadsDir();

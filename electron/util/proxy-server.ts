@@ -2,6 +2,7 @@ import { app } from 'electron';
 import path from 'path';
 import http from 'http';
 import { ChildProcess, spawn } from 'child_process';
+import { pipeline } from 'stream';
 import fs from 'fs';
 import { getPlaylistFilePath, isInsideDownloads, savePlaylist } from './file-storage';
 
@@ -285,6 +286,76 @@ const handleLocalImageEndpoint = (req: http.IncomingMessage, res: http.ServerRes
   return stream.pipe(res);
 };
 
+const VIDEO_CONTENT_TYPES: Record<string, string> = {
+  '.mp4': 'video/mp4',
+  '.mov': 'video/quicktime',
+  '.mkv': 'video/x-matroska',
+  '.webm': 'video/webm',
+};
+
+// Serves a downloaded video from disk as a plain file with byte ranges, for the files Chromium
+// decodes itself (see canPlayDirectly). <video> then seeks on its own by requesting another
+// range, where /stream has to kill and respawn a transcode for every seek.
+const handleLocalFileEndpoint = (req: http.IncomingMessage, res: http.ServerResponse) => {
+  const url = new URL(req.url ?? '', `http://localhost:${3333}`);
+  const target = url.searchParams.get('path');
+
+  res.setHeader('Access-Control-Allow-Origin', '*');
+
+  // Same rule as /stream: nothing outside Downloads may be read through this server.
+  if (!target || !isInsideDownloads(target)) {
+    res.writeHead(404);
+    return res.end();
+  }
+
+  const contentType = VIDEO_CONTENT_TYPES[path.extname(target).toLowerCase()];
+  if (!contentType) {
+    res.writeHead(415);
+    return res.end();
+  }
+
+  let size: number;
+  try {
+    size = fs.statSync(target).size;
+  } catch {
+    res.writeHead(404);
+    return res.end();
+  }
+
+  const headers: http.OutgoingHttpHeaders = { 'Content-Type': contentType, 'Accept-Ranges': 'bytes' };
+  let start = 0;
+  let end = size - 1;
+
+  // Only the single-range form browsers send for media. Anything else gets the whole file,
+  // which is a valid answer to a Range request.
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+  if (range && (range[1] || range[2])) {
+    if (range[1]) {
+      start = Number(range[1]);
+      if (range[2]) end = Math.min(Number(range[2]), size - 1);
+    } else {
+      // "bytes=-N" asks for the last N bytes.
+      start = Math.max(size - Number(range[2]), 0);
+    }
+
+    if (start >= size || start > end) {
+      res.writeHead(416, { 'Content-Range': `bytes */${size}` });
+      return res.end();
+    }
+
+    res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
+  } else {
+    res.writeHead(200, { ...headers, 'Content-Length': size });
+  }
+
+  // An empty file has no byte range to read.
+  if (req.method === 'HEAD' || size === 0) return res.end();
+
+  // pipeline() closes the file when the browser drops the request, which it does on every
+  // seek. A bare pipe() would leave the handle open, and on Windows that blocks deleting it.
+  pipeline(fs.createReadStream(target, { start, end }), res, () => {});
+};
+
 export const proxyServer = http.createServer(async (req, res) => {
   if (req.url === '/kill-ffmpeg') {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -312,6 +383,10 @@ export const proxyServer = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && req.url?.startsWith('/local-image')) {
     return handleLocalImageEndpoint(req, res);
+  }
+
+  if ((req.method === 'GET' || req.method === 'HEAD') && req.url?.startsWith('/local-file')) {
+    return handleLocalFileEndpoint(req, res);
   }
 
   if (req.url?.startsWith('/radio-stream')) {
