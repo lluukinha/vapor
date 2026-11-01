@@ -9,8 +9,37 @@ describe('input and import forms',()=>{
     const {component:p,ref}=unit(InputDialog,{data:{filter:'',minLength:3,maxLength:4}});p.onNativeInput({target:{value:'ab'}});p.submit();expect(ref.close).not.toHaveBeenCalled();
     p.onNativeInput({target:{value:'abcdef'}});expect(p.text).toBe('abcd');p.submit();expect(ref.close).toHaveBeenCalledWith('abcd');p.text='';p.submit();expect(ref.close).toHaveBeenLastCalledWith('');
   });
-  it('inserts and removes virtual keys at the cursor position',()=>{
-    const {component:p}=unit(InputDialog,{data:{filter:'ac',maxLength:4}});p.cursorPos=1;p.onVkKey('b');expect(p.text).toBe('abc');p.onVkKey('backspace');expect(p.text).toBe('ac');
+  it('accepts native text with repeated letters and preserves editing and IME composition',()=>{
+    const {component:p,ref,gamepad}=unit(InputDialog,{data:{filter:'',maxLength:30}});
+    gamepad.hasGamepad$.next(true);
+    for (const key of ['b','Backspace','ArrowLeft',' ','Tab']) {
+      const event=new KeyboardEvent('keydown',{key,cancelable:true});
+      p.onNativeKeyDown(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    p.onNativeInput({target:{value:'book café 日本語'}});
+    const composing=new KeyboardEvent('keydown',{key:'Enter',isComposing:true,cancelable:true});
+    p.onNativeKeyDown(composing);
+    expect(composing.defaultPrevented).toBe(false);
+    expect(ref.close).not.toHaveBeenCalled();
+    p.onNativeKeyDown(new KeyboardEvent('keydown',{key:'Enter',cancelable:true}));
+    expect(ref.close).toHaveBeenCalledWith('book café 日本語');
+  });
+  it('navigates the native field and buttons with a controller and unsubscribes on destruction',()=>{
+    const {component:p,ref,buttons}=unit(InputDialog,{data:{filter:'book'}});
+    const container=document.createElement('div');
+    const input=document.createElement('input'),cancel=document.createElement('button'),ok=document.createElement('button');
+    container.append(input,cancel,ok);document.body.append(container);
+    p.nativeInputRef=new ElementRef(input);p.cancelBtnRef=new ElementRef(cancel);p.okBtnRef=new ElementRef(ok);
+    try {
+      input.focus();buttons.next('confirm');expect(ref.close).not.toHaveBeenCalled();
+      buttons.next('down');expect(document.activeElement).toBe(cancel);
+      buttons.next('right');expect(document.activeElement).toBe(ok);
+      buttons.next('confirm');expect(ref.close).toHaveBeenLastCalledWith('book');
+      buttons.next('left');buttons.next('confirm');expect(ref.close).toHaveBeenLastCalledWith(null);
+      buttons.next('up');expect(document.activeElement).toBe(input);
+      p.ngOnDestroy();ref.close.mockClear();buttons.next('start');expect(ref.close).not.toHaveBeenCalled();
+    } finally { container.remove(); }
   });
   it('does not submit an incomplete provider login',async()=>{
     const {component:p,system,ref}=unit(ImportPlaylistDialog);p.values={name:'Provider',host:'http://example.invalid',username:'',password:'',url:''};await p.import();expect(system.importPlaylist).not.toHaveBeenCalled();expect(ref.close).not.toHaveBeenCalled();

@@ -6,7 +6,6 @@ import { MultiChoiceDialog } from './multi-choice-dialog/multi-choice-dialog';
 import { EpgDayDialog } from './epg-day-dialog/epg-day-dialog';
 import { VodInfoDialog } from './vod-info-dialog/vod-info-dialog';
 import { SeriesInfoDialog } from './series-info-dialog/series-info-dialog';
-import { VirtualKeyboardComponent } from './virtual-keyboard/virtual-keyboard';
 
 describe('PIN and confirmation dialogs',()=>{
   it('accepts the saved PIN and rejects an incorrect one without closing',async()=>{
@@ -53,13 +52,5 @@ describe('metadata dialogs and programme navigation',()=>{
   it('a nested series options dialog prevents the same controller press selecting an episode',async()=>{
     const pending=deferred();const episode=channel();const {component:p,buttons,ref}=unit(SeriesInfoDialog,{data:{show:{name:'Show',seasons:[{season:1,episodes:[episode]}]},seriesInfo:null,resumeEpisode:null,resumeTime:0,onOptions:()=>pending.promise}});
     p.openSeasons();buttons.next('start');buttons.next('confirm');expect(ref.close).not.toHaveBeenCalled();pending.resolve(undefined);await Promise.resolve();await Promise.resolve();buttons.next('confirm');expect(ref.close).toHaveBeenCalledWith({episode,startTime:0});
-  });
-});
-describe('virtual keyboard',()=>{
-  it('emits upper/lower case and control keys without emitting caps itself',()=>{
-    const {component:p}=unit(VirtualKeyboardComponent);const keys=vi.fn();p.keyPressed.subscribe(keys);p.pressKey('a');p.pressKey('caps');p.pressKey('a');p.pressKey('backspace');p.pressKey('spacebar');p.pressKey('✓');expect(keys.mock.calls.map(c=>c[0])).toEqual(['a','A','backspace','spacebar','✓']);
-  });
-  it('ignores controller input while hidden and bounds columns when moving to a shorter row',()=>{
-    const {component:p,buttons}=unit(VirtualKeyboardComponent);p.ngOnInit();buttons.next('right');expect(p.activeCol).toBe(0);p.visible=true;p.activeCol=11;p.activeRow=1;buttons.next('down');expect(p.activeCol).toBeLessThan(p.rows[p.activeRow].length);p.ngOnDestroy();const row=p.activeRow;buttons.next('down');expect(p.activeRow).toBe(row);
   });
 });

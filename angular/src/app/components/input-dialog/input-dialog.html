@@ -1,8 +1,6 @@
 <div
-  #container
-  tabindex="0"
   class="outline-none flex flex-col gap-4 p-6 bg-gray-900 text-white select-none w-full"
-  (keydown)="onKeyDown($event)"
+  (keydown)="$event.stopPropagation()"
 >
   <div class="flex items-center justify-between gap-4">
     <h3 class="text-sm font-semibold tracking-widest text-gray-400 uppercase">{{ heading }}</h3>
@@ -11,47 +9,36 @@
     }
   </div>
 
-  @if (isGamepad) {
-    <!-- Text display (gamepad mode) -->
-    <div class="bg-gray-800 px-4 py-3 rounded-lg text-lg font-mono flex items-center min-h-12">
-      <span>{{ text.slice(0, cursorPos) }}</span>
-      <span class="inline-block w-0.5 h-5 bg-white animate-pulse mx-px"></span>
-      <span>{{ text.slice(cursorPos) }}</span>
-    </div>
-  } @else {
-    <!-- Native input (keyboard/mouse mode) -->
-    <input
-      #nativeInput
-      cdkFocusInitial
-      type="search"
-      [value]="text"
-      [attr.maxlength]="maxLength"
-      class="bg-gray-800 px-4 py-3 rounded-lg text-lg font-mono min-h-12 text-white outline-none border border-gray-700 focus:border-gray-400 transition-colors"
-      (input)="onNativeInput($event)"
-      (keydown)="onNativeKeyDown($event)"
-    />
+  <input
+    #nativeInput
+    cdkFocusInitial
+    type="search"
+    [value]="text"
+    [attr.aria-label]="heading"
+    [attr.maxlength]="maxLength"
+    class="bg-gray-800 px-4 py-3 rounded-lg text-lg font-mono min-h-12 text-white outline-none border border-gray-700 focus:border-gray-400 transition-colors"
+    (input)="onNativeInput($event)"
+    (keydown)="onNativeKeyDown($event)"
+  />
 
-    <div class="flex gap-3 justify-end mt-2">
-      <button
-        #cancelBtn
-        type="button"
-        class="px-5 py-2 rounded-lg bg-gray-700 hover:bg-gray-600 focus:bg-gray-600 text-white text-sm font-medium transition-colors outline-none"
-        (click)="cancel()"
-        (keydown)="onButtonKeyDown($event, 'cancel')"
-      >
-        {{ 'common.cancel' | transloco }}
-      </button>
-      <button
-        #okBtn
-        type="button"
-        class="px-5 py-2 rounded-lg bg-white text-black text-sm font-medium hover:bg-gray-200 focus:bg-gray-200 transition-colors outline-none"
-        (click)="submit()"
-        (keydown)="onButtonKeyDown($event, 'ok')"
-      >
-        {{ 'common.apply' | transloco }}
-      </button>
-    </div>
-  }
-
-  <app-virtual-keyboard #vk [visible]="isGamepad" (keyPressed)="onVkKey($event)" />
+  <div class="flex gap-3 justify-end mt-2">
+    <button
+      #cancelBtn
+      type="button"
+      class="px-5 py-2 rounded-lg bg-gray-700 hover:bg-gray-600 focus:bg-gray-600 text-white text-sm font-medium transition-colors outline-none"
+      (click)="cancel()"
+      (keydown)="onButtonKeyDown($event, 'cancel')"
+    >
+      {{ 'common.cancel' | transloco }}
+    </button>
+    <button
+      #okBtn
+      type="button"
+      class="px-5 py-2 rounded-lg bg-white text-black text-sm font-medium hover:bg-gray-200 focus:bg-gray-200 transition-colors outline-none"
+      (click)="submit()"
+      (keydown)="onButtonKeyDown($event, 'ok')"
+    >
+      {{ 'common.apply' | transloco }}
+    </button>
+  </div>
 </div>
