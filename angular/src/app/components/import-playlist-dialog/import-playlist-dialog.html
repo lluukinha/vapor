@@ -1,7 +1,7 @@
 <div
   #container
   tabindex="0"
-  class="outline-none flex flex-col bg-gray-900 text-white select-none"
+  class="outline-hidden flex flex-col bg-gray-900 text-white select-none"
   (keydown)="onKeyDown($event)"
 >
 
@@ -54,7 +54,7 @@
       <div class="flex flex-col gap-1">
         <label class="text-xs text-white/40 uppercase tracking-widest">{{ 'importPlaylist.fieldName' | transloco }}</label>
         <div
-          class="flex items-center justify-between bg-gray-800 border rounded px-4 py-3 transition-colors hover:border-white"
+          class="flex items-center justify-between bg-gray-800 border rounded-sm px-4 py-3 transition-colors hover:border-white"
           [class.border-white]="isActiveField('name')"
           [class.border-white/10]="!isActiveField('name')"
           (click)="_editField('name')"
@@ -68,7 +68,7 @@
         <div class="flex flex-col gap-1">
           <label class="text-xs text-white/40 uppercase tracking-widest">URL</label>
           <div
-            class="flex items-center justify-between bg-gray-800 border rounded px-4 py-3 transition-colors hover:border-white"
+            class="flex items-center justify-between bg-gray-800 border rounded-sm px-4 py-3 transition-colors hover:border-white"
             [class.border-white]="isActiveField('url')"
             [class.border-white/10]="!isActiveField('url')"
             (click)="_editField('url')"
@@ -83,7 +83,7 @@
         <div class="flex flex-col gap-1">
           <label class="text-xs text-white/40 uppercase tracking-widest">{{ 'importPlaylist.fieldHost' | transloco }}</label>
           <div
-            class="flex items-center justify-between bg-gray-800 border rounded px-4 py-3 transition-colors hover:border-white"
+            class="flex items-center justify-between bg-gray-800 border rounded-sm px-4 py-3 transition-colors hover:border-white"
             [class.border-white]="isActiveField('host')"
             [class.border-white/10]="!isActiveField('host')"
             (click)="_editField('host')"
@@ -95,7 +95,7 @@
         <div class="flex flex-col gap-1">
           <label class="text-xs text-white/40 uppercase tracking-widest">{{ 'importPlaylist.fieldUsername' | transloco }}</label>
           <div
-            class="flex items-center justify-between bg-gray-800 border rounded px-4 py-3 transition-colors hover:border-white"
+            class="flex items-center justify-between bg-gray-800 border rounded-sm px-4 py-3 transition-colors hover:border-white"
             [class.border-white]="isActiveField('username')"
             [class.border-white/10]="!isActiveField('username')"
             (click)="_editField('username')"
@@ -107,7 +107,7 @@
         <div class="flex flex-col gap-1">
           <label class="text-xs text-white/40 uppercase tracking-widest">{{ 'importPlaylist.fieldPassword' | transloco }}</label>
           <div
-            class="flex items-center justify-between bg-gray-800 border rounded px-4 py-3 transition-colors hover:border-white"
+            class="flex items-center justify-between bg-gray-800 border rounded-sm px-4 py-3 transition-colors hover:border-white"
             [class.border-white]="isActiveField('password')"
             [class.border-white/10]="!isActiveField('password')"
             (click)="_editField('password')"
@@ -127,7 +127,7 @@
             <input #fileInput type="file" accept=".m3u,.m3u8" class="hidden" (change)="onFileSelected($event)" />
             <button
               (click)="fileInput.click()"
-              class="px-4 py-2 rounded border border-white/10 hover:border-white/40 text-white/60 hover:text-white text-sm transition-colors"
+              class="px-4 py-2 rounded-sm border border-white/10 hover:border-white/40 text-white/60 hover:text-white text-sm transition-colors"
             >{{ 'importPlaylist.chooseFile' | transloco }}</button>
             @if (selectedFileName) {
               <span class="text-sm text-white/60 truncate">{{ selectedFileName }}</span>
@@ -143,7 +143,7 @@
       <div class="flex gap-3">
         <button
           (click)="closeDialog()"
-          class="px-4 py-2 rounded border text-sm transition-colors"
+          class="px-4 py-2 rounded-sm border text-sm transition-colors"
           [class.border-white]="isActiveField('cancel')"
           [class.text-white]="isActiveField('cancel')"
           [class.border-white/10]="!isActiveField('cancel')"
@@ -152,7 +152,7 @@
         <button
           (click)="import()"
           [disabled]="!isFormValid"
-          class="px-4 py-2 rounded text-sm font-semibold transition-colors border"
+          class="px-4 py-2 rounded-sm text-sm font-semibold transition-colors border"
           [ngClass]="{
             'bg-white text-gray-900 hover:bg-gray-100 border-transparent': isFormValid && !isActiveField('import'),
             'bg-white text-gray-900 border-gray-400 ring-2 ring-white': isFormValid && isActiveField('import'),

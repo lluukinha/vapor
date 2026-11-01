@@ -35,10 +35,10 @@ npm run dist:mac
 
 ### Native Module Rebuild
 
-After changing Electron version or Node version, rebuild native modules:
+better-sqlite3 13 ships Node-API prebuilds and does not need an Electron ABI rebuild. To refresh its installation:
 
 ```bash
-npm run rebuild    # electron-rebuild for better-sqlite3
+npm run rebuild    # npm rebuild better-sqlite3
 ```
 
 ### Angular (from angular/ directory or via npm scripts)
@@ -188,7 +188,7 @@ Standalone components (Angular 21, no NgModules). Key structure:
 
 Catalogue grids use `components/virtual-grid/` (CDK row virtualization) and `utils/paged-catalogue.ts` (bounded, on-demand IPC pages). Keep controller indices independent of rendered element indices. Series grids load summaries, then fetch all episodes for the selected show. Page-owned replay streams must use reference counting to release data/subscriptions on navigation. Routes/dialogs load lazily; desktop fonts are local system fonts.
 
-See `PERFORMANCE_CHANGES.md` for playback selection, cache behavior, validation, and remaining platform checks. Run `npm run test:native` for Electron-ABI native tests and `npm run test:renderer` for Angular regressions.
+See `PERFORMANCE_CHANGES.md` for playback selection and cache behavior, `DEPENDENCY_UPGRADE.md` for the current dependency/runtime requirements, and `CONTROLLER_INPUT.md` for SteamOS input validation. Run `npm run test:native` for native integration tests in Electron and `npm run test:renderer` for Angular regressions.
 
 The experimental remote-native/remux/probing playback changes have been withdrawn after regressions. Preserve the established FFmpeg live/radio/VOD flags and local direct-play distinction. Full movie duration must never be inferred from a transcoded fragment's browser metadata. See `PLAYBACK_RECOVERY.md`. Existing automated tests await redesign and do not establish release readiness.
 

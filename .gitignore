@@ -7,5 +7,6 @@ renderer
 resources/ffmpeg-win/
 resources/ffmpeg-linux/
 resources/ffmpeg-mac/
+resources/native-input/
 test-results/
 angular/coverage/

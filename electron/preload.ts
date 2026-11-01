@@ -1,4 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import { readFileSync } from 'node:fs';
+import { detectLaunchContext } from './util/launch-context';
+
+let osRelease = '';
+if (process.platform === 'linux') {
+  try { osRelease = readFileSync('/etc/os-release', 'utf8'); } catch {}
+}
+const launchContext = detectLaunchContext(process.platform, process.env, osRelease);
 
 contextBridge.exposeInMainWorld('iptv', {
   fetchText: async (url: string) => {
@@ -8,6 +16,14 @@ contextBridge.exposeInMainWorld('iptv', {
 });
 
 contextBridge.exposeInMainWorld('electronAPI', {
+  launchContext,
+  setTextInputActive: (active: boolean) => ipcRenderer.send('text-input-active', active),
+  getNativeInputState: () => ipcRenderer.invoke('get-native-input-state'),
+  onNativeInputState: (callback: (state: unknown) => void) => {
+    const listener = (_event: unknown, state: unknown) => callback(state);
+    ipcRenderer.on('native-input-state', listener);
+    return () => ipcRenderer.removeListener('native-input-state', listener);
+  },
   fetchText: (url: string) => ipcRenderer.invoke('fetch-text', url),
   saveSession: (data: any) => ipcRenderer.invoke('save-session', data),
   loadSession: () => ipcRenderer.invoke('load-session'),

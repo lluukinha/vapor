@@ -1,9 +1,18 @@
 import { isPlatformBrowser } from "@angular/common";
-import { Inject, Injectable, PLATFORM_ID } from "@angular/core";
+import { Inject, Injectable, OnDestroy, PLATFORM_ID } from "@angular/core";
 import { BehaviorSubject, firstValueFrom, Subject } from "rxjs";
+import type { NativeInputState } from '../../types/electron';
+
+interface InputGamepad {
+  index: number;
+  id: string;
+  vendor?: number;
+  buttons: readonly { pressed: boolean }[];
+  axes: readonly number[];
+}
 
 @Injectable({ providedIn: 'root' })
-export class GamepadService {
+export class GamepadService implements OnDestroy {
   private _gamepadIndex$ = new BehaviorSubject<number | null>(null);
   private DEAD_ZONE = 0.5;
   private DELAY = 180;
@@ -15,106 +24,149 @@ export class GamepadService {
   private _lastGamepadButtonTime = 0;
   private _prevButtons = new Map<number, boolean[]>();
   private readonly _actions = Object.keys(GAMEPAD_MAPPING) as UiAction[];
+  private readonly _keyboardActions = new Map<string, UiAction>();
+  private _usingNative = false;
+  private _textInputActive = false;
+  private _waitForNeutralAxes = false;
+  private _nativeGamepads: InputGamepad[] = [];
+  private _nativeUnsubscribe?: () => void;
+  private _destroyed = false;
+  private readonly _removeListeners: (() => void)[] = [];
+  private readonly _pendingKeyboard = new Set<ReturnType<typeof setTimeout>>();
 
   public buttonPressed$ = new Subject<UiAction | null>();
   public hasGamepad$ = new BehaviorSubject<boolean>(false);
   public controllerType$ = new BehaviorSubject<ControllerType>(ControllerType.Keyboard);
+  public readonly keyboardBindings = KEYBOARD_BINDINGS;
+  public readonly nativeInputState$ = new BehaviorSubject<NativeInputState>({ available: false, active: false, controllers: [] });
 
   constructor(@Inject(PLATFORM_ID) platformId: Object) {
     this._isBrowser = isPlatformBrowser(platformId);
 
     if (!this._isBrowser) return;
 
-    window.addEventListener('gamepadconnected', (event: GamepadEvent) => {
-      console.log('Gamepad connected => ', event.gamepad);
-      this._gamepadIndex$.next(event.gamepad.index);
-      this.hasGamepad$.next(true);
-      this.controllerType$.next(detectControllerType(event.gamepad));
-      this._startPolling();
-    });
-
-    window.addEventListener('gamepaddisconnected', (event: GamepadEvent) => {
-      console.log('Gamepad disconnected => ', event.gamepad);
-      this._prevButtons.delete(event.gamepad.index);
-      const stillConnected = navigator.getGamepads().find(g => g !== null && g.index !== event.gamepad.index) ?? null;
-      this.hasGamepad$.next(!!stillConnected);
-      if (!stillConnected) {
-        this._gamepadIndex$.next(null);
-        this.controllerType$.next(ControllerType.Keyboard);
-        this._stopPolling();
-      } else {
-        if (this._gamepadIndex$.getValue() === event.gamepad.index) {
-          this._gamepadIndex$.next(stillConnected.index);
-          this.controllerType$.next(detectControllerType(stillConnected));
-        }
-      }
-    });
-
-    // A gamepad may already be connected before the page loaded
-    const existing = navigator.getGamepads().find(g => g !== null);
-    if (existing) {
-      this._gamepadIndex$.next(existing.index);
-      this.hasGamepad$.next(true);
-      this.controllerType$.next(detectControllerType(existing));
-      this._startPolling();
+    const context = window.electronAPI?.launchContext;
+    const requestedProfile = new URLSearchParams(window.location.search).get('inputProfile');
+    const profile = requestedProfile === 'keyboard' || requestedProfile === 'steam-desktop'
+      ? requestedProfile : context?.inputProfile;
+    this.keyboardBindings = profile === 'steam-desktop' ? STEAM_DESKTOP_BINDINGS : KEYBOARD_BINDINGS;
+    for (const [action, binding] of Object.entries(this.keyboardBindings)) {
+      for (const code of binding.codes) this._keyboardActions.set(code, action as UiAction);
     }
 
-    document.addEventListener('keydown', (event) => {
-      // Suppress keyboard events that arrive shortly after a gamepad button press.
-      // Steam Deck injects keyboard events alongside its gamepad button events.
-      if (Date.now() - this._lastGamepadButtonTime < 200) return;
+    const connected = () => this._syncGamepads();
+    const disconnected = (event: GamepadEvent) => {
+      this._prevButtons.delete(event.gamepad.index);
+      this._syncGamepads();
+    };
+    window.addEventListener('gamepadconnected', connected);
+    window.addEventListener('gamepaddisconnected', disconnected);
+    this._removeListeners.push(() => window.removeEventListener('gamepadconnected', connected),
+      () => window.removeEventListener('gamepaddisconnected', disconnected));
+    this._syncGamepads();
 
-      let buttonPressed: UiAction | null = null;
-      switch (event.code) {
-        case 'Space':
-          buttonPressed = 'confirm';
-        break;
-        case 'Enter':
-        case 'NumpadEnter':
-          buttonPressed = 'start';
-        break;
-        case 'ControlLeft':
-        case 'ControlRight':
-          buttonPressed = 'tertiary';
-        break;
-        case 'AltRight':
-        case 'AltLeft':
-          buttonPressed = 'select';
-        break;
-        case 'ShiftLeft':
-          buttonPressed = 'secondary';
-        break;
-        case 'ShiftRight':
-          buttonPressed = 'select';
-        break;
-        case 'Escape':
-          buttonPressed = 'cancel';
-        break;
-        case 'ArrowDown':
-          buttonPressed = 'down';
-        break;
-        case 'ArrowUp':
-          buttonPressed = 'up';
-        break;
-        case 'ArrowLeft':
-          buttonPressed = 'left';
-        break;
-        case 'ArrowRight':
-          buttonPressed = 'right';
-        break;
-        case '[':
-          buttonPressed = 'l1';
-        break;
-        case ']':
-          buttonPressed = 'r1';
-        break;
-      }
+    const api = window.electronAPI;
+    const updateTextInput = () => {
+      if (this._destroyed) return;
+      const active = isEditable(document.activeElement);
+      if (active === this._textInputActive) return;
+      this._textInputActive = active;
+      this._waitForNeutralAxes = true;
+      this._clearPendingKeyboard();
+      this.lastFire = {};
+      // Do not replay a button used on the OSK when focus leaves the field.
+      for (const pad of this._gamepads()) this._prevButtons.set(pad.index, pad.buttons.map(button => button.pressed));
+      api?.setTextInputActive?.(active);
+    };
+    const focusout = () => queueMicrotask(updateTextInput);
+    document.addEventListener('focusin', updateTextInput);
+    document.addEventListener('focusout', focusout);
+    this._removeListeners.push(() => document.removeEventListener('focusin', updateTextInput),
+      () => document.removeEventListener('focusout', focusout));
+    updateTextInput();
+    if (api?.onNativeInputState && api?.getNativeInputState) {
+      let receivedState = false;
+      this._nativeUnsubscribe = api.onNativeInputState(state => {
+        receivedState = true;
+        if (!this._destroyed) this._receiveNativeState(state);
+      });
+      void api.getNativeInputState().then(state => {
+        if (!this._destroyed && !receivedState) this._receiveNativeState(state);
+      }).catch(() => {}); // Browser input remains available if the native bridge is unavailable.
+    }
 
-      if (buttonPressed !== null) {
+    const keydown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
+      const target = event.target;
+      if (isEditable(target)) return;
+
+      const code = keyboardCode(event);
+      // Keep shortcuts such as Ctrl+Q, Alt+Left and Meta+E out of UI navigation.
+      if ((event.ctrlKey || event.altKey || event.metaKey) && !/^(Control|Alt|Shift)(Left|Right)$/.test(code)) return;
+      const action = this._keyboardActions.get(code);
+      if (action !== undefined) {
         event.preventDefault();
-        this.setButtonPressed(buttonPressed);
+        // Intercept emulated keys before PIN handlers, focused buttons and CDK's
+        // Escape dispatcher. Cancelling them in document bubble is already too late.
+        if (this.hasGamepad$.value) event.stopPropagation();
+        // Consume duplicate emulated keys too, so Enter cannot activate a focused Back button.
+        if (Date.now() - this._lastGamepadButtonTime < 200) return;
+        if (this.hasGamepad$.value) {
+          if (event.repeat) return; // Held controller buttons are handled by polling.
+          // Steam's emulated key may precede its native packet by one polling interval.
+          const pending = setTimeout(() => { this._pendingKeyboard.delete(pending); this.setButtonPressed(action); }, 40);
+          this._pendingKeyboard.add(pending);
+        } else this.setButtonPressed(action);
       }
-    });
+    };
+    const captureKeydown = (event: KeyboardEvent) => {
+      if (this.hasGamepad$.value) keydown(event);
+    };
+    document.addEventListener('keydown', captureKeydown, true);
+    document.addEventListener('keydown', keydown);
+    this._removeListeners.push(() => document.removeEventListener('keydown', captureKeydown, true),
+      () => document.removeEventListener('keydown', keydown));
+  }
+
+  private _gamepads(): InputGamepad[] {
+    return this._usingNative ? this._nativeGamepads : navigator.getGamepads().filter((g): g is Gamepad => g !== null);
+  }
+
+  private _syncGamepads() {
+    const pads = this._gamepads();
+    if (this.hasGamepad$.value !== (pads.length > 0)) this.hasGamepad$.next(pads.length > 0);
+    const active = pads.find(pad => pad.index === this._gamepadIndex$.value) ?? pads[0];
+    if (this._gamepadIndex$.value !== (active?.index ?? null)) this._gamepadIndex$.next(active?.index ?? null);
+    const type = active ? detectControllerType(active) : ControllerType.Keyboard;
+    if (this.controllerType$.value !== type) this.controllerType$.next(type);
+    if (active) this._startPolling();
+    else this._stopPolling();
+  }
+
+  private _receiveNativeState(state: NativeInputState) {
+    this.nativeInputState$.next(state);
+    const usingNative = state.available && state.active && state.controllers.length > 0;
+    if (usingNative !== this._usingNative) {
+      this._prevButtons.clear();
+      this.lastFire = {};
+      this._gamepadIndex$.next(null);
+      this._clearPendingKeyboard();
+    }
+    this._usingNative = usingNative;
+    this._nativeGamepads = state.controllers.map(pad => ({ index: pad.id, id: pad.name, vendor: pad.vendor,
+      buttons: pad.buttons.map(value => ({ pressed: value > 0.5 })), axes: pad.axes }));
+    // Reacquiring after focus/overlay changes must not activate a button still held
+    // from launching the app or interacting with the other window.
+    if (usingNative) for (const pad of this._nativeGamepads) {
+      if (!this._prevButtons.has(pad.index)) this._prevButtons.set(pad.index, pad.buttons.map(button => button.pressed));
+    }
+    this._syncGamepads();
+    if (usingNative) this._pollGamepad();
+  }
+
+  private _clearPendingKeyboard() {
+    for (const pending of this._pendingKeyboard) clearTimeout(pending);
+    this._pendingKeyboard.clear();
   }
 
   private _startPolling() {
@@ -135,7 +187,10 @@ export class GamepadService {
   }
 
   private _pollGamepad() {
-    const gamepads = navigator.getGamepads().filter((g): g is Gamepad => g !== null);
+    // Steam's OSK owns controller input while typing. This also gates browser
+    // fallback while Electron releases its SDL devices for text entry.
+    if (this._textInputActive) return;
+    const gamepads = this._gamepads();
     if (gamepads.length === 0) return;
 
     const now = Date.now();
@@ -148,6 +203,7 @@ export class GamepadService {
         const wasPressed = prev[i] ?? false;
         if (btn.pressed && !wasPressed) {
           this._lastGamepadButtonTime = now;
+          this._clearPendingKeyboard();
           if (gp.index !== activeIndex) {
             this._gamepadIndex$.next(gp.index);
             this.controllerType$.next(detectControllerType(gp));
@@ -161,8 +217,12 @@ export class GamepadService {
     }
 
     // Axes: only the active gamepad
-    const activeGp = navigator.getGamepads()[this._gamepadIndex$.getValue() ?? -1];
+    const activeGp = gamepads.find(pad => pad.index === this._gamepadIndex$.value);
     if (!activeGp) return;
+    if (this._waitForNeutralAxes) {
+      if (activeGp.axes.some(value => Math.abs(value) > this.DEAD_ZONE)) return;
+      this._waitForNeutralAxes = false;
+    }
 
     for (const actionKey of this._actions) {
       const cfg = GAMEPAD_MAPPING[actionKey];
@@ -176,6 +236,7 @@ export class GamepadService {
       if (active) {
         if (this.canFire(actionKey, now)) {
           this._lastGamepadButtonTime = now;
+          this._clearPendingKeyboard();
           this.setButtonPressed(actionKey);
         }
       } else {
@@ -187,7 +248,17 @@ export class GamepadService {
   public async getGamepad() {
     const index = await firstValueFrom(this._gamepadIndex$);
     if (!this._isBrowser || index === null) return null;
-    return navigator.getGamepads()[index];
+    return this._gamepads().find(pad => pad.index === index) ?? null;
+  }
+
+  ngOnDestroy() {
+    if (this._destroyed) return;
+    this._destroyed = true;
+    if (this._textInputActive) window.electronAPI?.setTextInputActive?.(false);
+    this._nativeUnsubscribe?.();
+    this._removeListeners.forEach(remove => remove());
+    this._clearPendingKeyboard();
+    this._stopPolling();
   }
 
   public setButtonPressed(action: UiAction | null) {
@@ -209,6 +280,10 @@ export class GamepadService {
   }
 }
 
+function isEditable(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && !!target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+}
+
 export type UiAction =
   | 'up'
   | 'down'
@@ -224,6 +299,51 @@ export type UiAction =
   | 'l2'
   | 'r1'
   | 'l1';
+
+// Keyboard events from Steam Input use the same actions as native gamepad buttons.
+// This is the app's fallback profile; Steam's per-app bindings can be customized.
+export const KEYBOARD_BINDINGS: Record<UiAction, { label: string; codes: string[] }> = {
+  confirm:   { label: 'SPACE',   codes: ['Space'] },
+  cancel:    { label: 'ESC',     codes: ['Escape'] },
+  secondary: { label: 'L.SHIFT', codes: ['ShiftLeft'] },
+  tertiary:  { label: 'CTRL',    codes: ['ControlLeft', 'ControlRight'] },
+  start:     { label: 'ENTER',   codes: ['Enter', 'NumpadEnter'] },
+  select:    { label: 'R.SHIFT', codes: ['ShiftRight', 'AltLeft', 'AltRight'] },
+  up:        { label: '',        codes: ['ArrowUp'] },
+  down:      { label: '',        codes: ['ArrowDown'] },
+  left:      { label: '',        codes: ['ArrowLeft'] },
+  right:     { label: '',        codes: ['ArrowRight'] },
+  l1:        { label: '[',       codes: ['BracketLeft'] },
+  r1:        { label: ']',       codes: ['BracketRight'] },
+  l2:        { label: 'Q',       codes: ['KeyQ'] },
+  r2:        { label: 'E',       codes: ['KeyE'] },
+};
+
+// SteamOS's desktop template sends A=Enter, Y=Space, L1=Ctrl and R1=Alt.
+// Its B and Start both send Escape, so Start needs a distinct Steam binding (F10).
+const STEAM_DESKTOP_BINDINGS: typeof KEYBOARD_BINDINGS = {
+  ...KEYBOARD_BINDINGS,
+  confirm:   { label: 'ENTER', codes: ['Enter', 'NumpadEnter'] },
+  tertiary:  { label: 'SPACE', codes: ['Space'] },
+  start:     { label: 'F10', codes: ['F10'] },
+  select:    { label: 'TAB', codes: ['Tab', 'ShiftRight'] },
+  l1:        { label: 'CTRL', codes: ['ControlLeft', 'ControlRight', 'BracketLeft'] },
+  r1:        { label: 'ALT', codes: ['AltLeft', 'AltRight', 'BracketRight'] },
+};
+
+function keyboardCode(event: KeyboardEvent): string {
+  if (event.code && event.code !== 'Unidentified') return event.code;
+  // Some emulated events provide a logical key without a physical key code.
+  switch (event.key) {
+    case ' ': return 'Space';
+    case '[': return 'BracketLeft';
+    case ']': return 'BracketRight';
+    case 'Shift': return event.location === 2 ? 'ShiftRight' : 'ShiftLeft';
+    case 'Control': return 'ControlLeft';
+    case 'Alt': return 'AltLeft';
+    default: return /^[a-z]$/i.test(event.key) ? `Key${event.key.toUpperCase()}` : event.key;
+  }
+}
 
 const getUIActionFromButton = (button: number): UiAction | null => {
   switch (button) {
@@ -253,11 +373,11 @@ export enum ControllerType {
   Generic     = 'generic',
 }
 
-function detectControllerType(gamepad: Gamepad): ControllerType {
+function detectControllerType(gamepad: InputGamepad): ControllerType {
   const id = gamepad.id.toLowerCase();
-  if (id.includes('054c') || id.includes('dualshock') || id.includes('dualsense') || id.includes('playstation'))
+  if (gamepad.vendor === 0x054c || id.includes('054c') || id.includes('dualshock') || id.includes('dualsense') || id.includes('playstation'))
     return ControllerType.PlayStation;
-  if (id.includes('045e') || id.includes('xbox') || id.includes('xinput'))
+  if (gamepad.vendor === 0x045e || id.includes('045e') || id.includes('xbox') || id.includes('xinput'))
     return ControllerType.Xbox;
   if (id.includes('valve') || id.includes('steam'))
     return ControllerType.Steam;

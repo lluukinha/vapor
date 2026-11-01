@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, inject, OnDestroy } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { GamepadService, UiAction } from '../../services/gamepad.service';
 import { MediaTypeEnum } from '../../models/channel.model';
@@ -15,6 +15,7 @@ import { ControllerActionComponent } from "../../components/controller-action/co
   selector: 'app-home',
   imports: [CommonModule, TranslocoModule, ActionBarComponent, ControllerActionComponent],
   templateUrl: './home.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './home.scss',
 })
 export class HomeComponent implements OnDestroy {

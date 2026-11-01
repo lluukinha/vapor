@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, ElementRef, inject, Inject, OnDestroy, AfterViewInit, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, inject, Inject, OnDestroy, AfterViewInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -9,6 +9,7 @@ import { GamepadService } from '../../services/gamepad.service';
   standalone: true,
   selector: 'app-confirm-dialog',
   imports: [CommonModule, TranslocoModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './confirm-dialog.html',
 })
 export class ConfirmDialog implements AfterViewInit, OnDestroy {
@@ -63,6 +64,7 @@ export class ConfirmDialog implements AfterViewInit, OnDestroy {
           case 'right':
             if (!this.okOnly) this.activeIndex = this.activeIndex === 0 ? 1 : 0;
             break;
+          case 'start':
           case 'confirm':
             this.dialogRef.close(this.activeIndex === 1);
             break;

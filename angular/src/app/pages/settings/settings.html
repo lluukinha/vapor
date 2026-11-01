@@ -10,7 +10,7 @@
       <div class="flex flex-col gap-2">
         <label class="text-gray-400 text-sm uppercase tracking-wider">{{ 'settings.appName' | transloco }}</label>
         <div
-          class="flex items-center justify-between bg-gray-800 border rounded px-4 py-3 transition-colors"
+          class="flex items-center justify-between bg-gray-800 border rounded-sm px-4 py-3 transition-colors"
           [class.border-white]="isActiveItem('name')"
           [class.border-gray-600]="!isActiveItem('name')"
         >
@@ -25,7 +25,7 @@
       <div class="flex flex-col gap-2">
         <label class="text-gray-400 text-sm uppercase tracking-wider">{{ 'settings.pin' | transloco }}</label>
         <div
-          class="flex items-center justify-between bg-gray-800 border rounded px-4 py-3 transition-colors"
+          class="flex items-center justify-between bg-gray-800 border rounded-sm px-4 py-3 transition-colors"
           [class.border-white]="isActiveItem('pin')"
           [class.border-gray-600]="!isActiveItem('pin')"
         >
@@ -40,7 +40,7 @@
       <div class="flex flex-col gap-2">
         <label class="text-gray-400 text-sm uppercase tracking-wider">{{ 'settings.language' | transloco }}</label>
         <div
-          class="flex items-center justify-between bg-gray-800 border rounded px-4 py-3 transition-colors cursor-pointer"
+          class="flex items-center justify-between bg-gray-800 border rounded-sm px-4 py-3 transition-colors cursor-pointer"
           [class.border-white]="isActiveItem('language')"
           [class.border-gray-600]="!isActiveItem('language')"
           (click)="_cycleLang()"
@@ -55,7 +55,7 @@
       <div class="flex flex-col gap-3">
         <button
           (click)="chooseBg()"
-          class="py-2 rounded border transition-colors text-gray-300"
+          class="py-2 rounded-sm border transition-colors text-gray-300"
           [class.border-white]="isActiveItem('chooseBg')"
           [class.text-white]="isActiveItem('chooseBg')"
           [class.border-gray-500]="!isActiveItem('chooseBg')"
@@ -64,7 +64,7 @@
         <button
             (click)="openFolder()"
             title="Open backgrounds folder"
-            class="w-full py-3 rounded border transition-colors text-gray-300 flex items-center justify-center gap-2"
+            class="w-full py-3 rounded-sm border transition-colors text-gray-300 flex items-center justify-center gap-2"
             [class.border-white]="isActiveItem('openFolder')"
             [class.text-white]="isActiveItem('openFolder')"
             [class.border-gray-500]="!isActiveItem('openFolder')"

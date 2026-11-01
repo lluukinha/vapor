@@ -4,6 +4,22 @@ import { IChannel } from "../app/models/channel.model";
 
 export {};
 
+export interface NativeGamepad {
+  id: number;
+  name: string;
+  vendor: number;
+  product: number;
+  buttons: number[];
+  axes: number[];
+}
+
+export interface NativeInputState {
+  available: boolean;
+  active: boolean;
+  controllers: NativeGamepad[];
+  error?: string;
+}
+
 import { EpgEntry, EpgProgram } from '../app/models/channel.model';
 
 export interface VodInfo {
@@ -108,6 +124,15 @@ export interface RecordingStopResult {
 declare global {
   interface Window {
     electronAPI: {
+      getNativeInputState(): Promise<NativeInputState>;
+      setTextInputActive?(active: boolean): void;
+      onNativeInputState(callback: (state: NativeInputState) => void): () => void;
+      readonly launchContext: {
+        sessionMode: 'gaming' | 'desktop';
+        isSteamOS: boolean;
+        launchedBySteam: boolean;
+        inputProfile: 'keyboard' | 'steam-desktop';
+      };
       fetchText(url: string): Promise<string>;
       saveSession(data: ISession): Promise<boolean>;
       loadSession(): Promise<ISession>;

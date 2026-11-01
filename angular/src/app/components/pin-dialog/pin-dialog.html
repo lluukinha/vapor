@@ -1,7 +1,7 @@
 <div
   #container
   tabindex="0"
-  class="outline-none flex flex-col items-center gap-4 p-6 bg-gray-900 text-white select-none"
+  class="outline-hidden flex flex-col items-center gap-4 p-6 bg-gray-900 text-white select-none"
   (keydown)="onKeyDown($event)"
 >
   <h3 class="text-lg font-semibold tracking-wide text-gray-200">{{ (isEnterMode ? 'pinDialog.newPin' : 'pinDialog.enterPin') | transloco }}</h3>
@@ -22,7 +22,7 @@
   <div class="grid grid-cols-3 gap-2 w-full mt-2">
     @for (key of keypad; track key; let i = $index) {
       <button
-        class="py-3 rounded text-lg font-medium transition-colors"
+        class="py-3 rounded-sm text-lg font-medium transition-colors"
         [ngClass]="activeKeyIndex === i
           ? 'bg-white text-black'
           : 'bg-gray-700 hover:bg-gray-600 text-white'"

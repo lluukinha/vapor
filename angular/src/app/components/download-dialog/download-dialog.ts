@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, inject, Inject, OnDestroy } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, Inject, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { firstValueFrom, Subject, takeUntil } from 'rxjs';
@@ -16,6 +16,7 @@ export interface DownloadDialogData {
   standalone: true,
   selector: 'app-download-dialog',
   imports: [CommonModule, TranslocoModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './download-dialog.html',
 })
 export class DownloadDialog implements OnDestroy {

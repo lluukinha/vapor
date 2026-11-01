@@ -4,23 +4,6 @@ import { ControllerType, GamepadService, UiAction } from '../../services/gamepad
 
 const FACE_BUTTONS = new Set<UiAction>(['confirm', 'cancel', 'secondary', 'tertiary']);
 
-const KEYBOARD_LABELS: Record<UiAction, string> = {
-  confirm:   'SPACE',
-  cancel:    'ESC',
-  secondary: 'L.SHIFT',
-  tertiary:  'CTRL',
-  start:     'ENTER',
-  select:    'R.SHIFT',
-  left:      '',
-  right:     '',
-  up:        '',
-  down:      '',
-  l1:        '[',
-  r1:        ']',
-  l2:        'Q',
-  r2:        'E',
-};
-
 const XBOX_LABELS: Record<UiAction, string> = {
   confirm:   'A',
   cancel:    'B',
@@ -92,7 +75,7 @@ export class ControllerActionComponent {
   }
 
   protected getKeyboardLabel(): string {
-    return KEYBOARD_LABELS[this.action];
+    return this._gamepad.keyboardBindings[this.action].label;
   }
 
   protected getLabel(type: ControllerType): string {

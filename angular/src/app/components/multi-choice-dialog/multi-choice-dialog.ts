@@ -1,5 +1,5 @@
 import { CommonModule } from "@angular/common";
-import { ChangeDetectorRef, Component, inject } from "@angular/core";
+import { ChangeDetectorRef, Component, inject, ChangeDetectionStrategy } from "@angular/core";
 import { MAT_DIALOG_DATA, MatDialogRef } from "@angular/material/dialog";
 import { Subject, takeUntil } from "rxjs";
 import { GamepadService } from "../../services/gamepad.service";
@@ -17,6 +17,7 @@ interface IMultiChoiceDialogData {
   selector: 'app-multi-choice-dialog',
   imports: [CommonModule],
   templateUrl: './multi-choice-dialog.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './multi-choice-dialog.scss',
 })
 export class MultiChoiceDialog {

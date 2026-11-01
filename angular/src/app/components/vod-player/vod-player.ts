@@ -1,4 +1,4 @@
-import { inject, Component, ElementRef, EventEmitter, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectorRef } from '@angular/core';
+import { inject, Component, ElementRef, EventEmitter, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
 import { IChannel } from '../../models/channel.model';
 import { BehaviorSubject, Subject, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
@@ -17,6 +17,7 @@ type ButtonType = 'prev' | 'pausePlay' | 'next' | 'fit';
   selector: 'app-vod-player',
   imports: [CommonModule, TranslocoModule, PlayerComponent, DurationFormatPipe, ActionBarComponent, ControllerActionComponent],
   templateUrl: './vod-player.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './vod-player.scss',
 })
 export class VodPlayerComponent implements OnInit, OnDestroy {

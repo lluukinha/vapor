@@ -2,7 +2,7 @@
 
 <!-- Mini ON AIR badge (background mode) -->
 @if (playingChannel) {
-  <div class="absolute top-4 right-4 flex items-center gap-2 bg-black/40 backdrop-blur-sm rounded-full px-4 py-2 z-10">
+  <div class="absolute top-4 right-4 flex items-center gap-2 bg-black/40 backdrop-blur-xs rounded-full px-4 py-2 z-10">
     @if (playingChannel.logo) {
       <img loading="lazy" decoding="async" [src]="playingChannel.logo" class="w-6 h-6 rounded-full object-cover" />
     }

@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, ElementRef, EventEmitter, inject, Input, OnDestroy, Output, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, EventEmitter, inject, Input, OnDestroy, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { IChannel } from '../../models/channel.model';
 import { BehaviorSubject, distinctUntilChanged, firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
@@ -17,6 +17,7 @@ enum VideoStatus {
   selector: 'app-player',
   imports: [CommonModule, TranslocoModule],
   templateUrl: './player.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './player.scss',
 })
 export class PlayerComponent implements OnDestroy {

@@ -34,13 +34,13 @@
   }
 
   @if (isShowingDetails && !isVod && (isFullscreen$ | async)) {
-    <div class="absolute inset-x-0 top-0 bg-gradient-to-b from-black/80 to-transparent px-8 py-6 flex items-center gap-4" (click)="playerClicked.emit()">
+    <div class="absolute inset-x-0 top-0 bg-linear-to-b from-black/80 to-transparent px-8 py-6 flex items-center gap-4" (click)="playerClicked.emit()">
       <h1 class="text-2xl font-bold text-white drop-shadow-lg truncate">{{ channelInfo!.name }}</h1>
     </div>
   }
 
   @if (isRecording) {
-    <div class="absolute bottom-4 right-4 flex items-center gap-2 bg-black/40 backdrop-blur-sm rounded-full px-3 py-1.5 z-10">
+    <div class="absolute bottom-4 right-4 flex items-center gap-2 bg-black/40 backdrop-blur-xs rounded-full px-3 py-1.5 z-10">
       <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
       <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'channels.rec' | transloco }}</span>
       @if (recordingElapsed) {

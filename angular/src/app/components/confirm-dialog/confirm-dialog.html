@@ -1,7 +1,7 @@
 <div
   #container
   tabindex="0"
-  class="outline-none flex flex-col bg-gray-900 text-white select-none"
+  class="outline-hidden flex flex-col bg-gray-900 text-white select-none"
   (keydown)="onKeyDown($event)"
 >
   <!-- Message -->
@@ -14,7 +14,7 @@
     @if (!okOnly) {
       <button
         (click)="dialogRef.close(false)"
-        class="px-5 py-2 rounded border text-sm font-medium transition-colors"
+        class="px-5 py-2 rounded-sm border text-sm font-medium transition-colors"
         [class.border-white]="activeIndex === 0"
         [class.text-white]="activeIndex === 0"
         [class.border-white/20]="activeIndex !== 0"
@@ -23,7 +23,7 @@
     }
     <button
       (click)="dialogRef.close(true)"
-      class="px-5 py-2 rounded border text-sm font-medium transition-colors"
+      class="px-5 py-2 rounded-sm border text-sm font-medium transition-colors"
       [class.border-white]="activeIndex === 1"
       [class.bg-red-500]="activeIndex === 1 && !isNeutral"
       [class.bg-white/15]="activeIndex === 1 && isNeutral"

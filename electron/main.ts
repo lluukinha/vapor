@@ -1,3 +1,5 @@
+// This side-effect import must stay first: GTK reads its IM module during startup.
+import './util/steam-text-input';
 import { app, BrowserWindow, ipcMain, powerSaveBlocker, shell } from 'electron';
 import path from 'path';
 import fs from 'fs';
@@ -27,6 +29,7 @@ import {
 } from './util/recording';
 import Database from 'better-sqlite3';
 import { CatalogueWorker, CATALOGUE_CHANNELS } from './util/catalogue-worker-client';
+import { NativeInput } from './util/native-input';
 
 const SESSION_FILE = 'session.json';
 const dbDir = app.getPath('userData');
@@ -60,6 +63,17 @@ for (const channel of CATALOGUE_CHANNELS) {
 }
 
 let win: BrowserWindow | null = null;
+const nativeInput = new NativeInput(app.isPackaged ? process.resourcesPath : path.join(__dirname, '..', 'resources'), app.isPackaged, state => {
+  if (win && !win.isDestroyed()) win.webContents.send('native-input-state', state);
+});
+ipcMain.handle('get-native-input-state', () => nativeInput.state);
+let textInputActive = false;
+const updateNativeInputActivity = () => nativeInput.setActive(!!win && !win.isDestroyed() && win.isFocused() && !textInputActive);
+ipcMain.on('text-input-active', (event, active: unknown) => {
+  if (event.sender !== win?.webContents || typeof active !== 'boolean') return;
+  textInputActive = active;
+  updateNativeInputActivity();
+});
 
 function createWindow() {
   const isDev = !app.isPackaged;
@@ -73,6 +87,15 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: true
     }
+  });
+
+  win.on('focus', updateNativeInputActivity);
+  win.on('blur', () => nativeInput.setActive(false));
+  win.on('closed', () => nativeInput.setActive(false));
+  nativeInput.setActive(win.isFocused());
+  win.webContents.on('did-start-loading', () => {
+    textInputActive = false;
+    updateNativeInputActivity();
   });
 
   if (isDev) {
@@ -221,6 +244,7 @@ app.on('before-quit', async (event) => {
     try { await stopRecording('quit'); } catch {}
   }
   await catalogue.stop();
+  await nativeInput.stop();
   db.close();
   app.exit(0);
 });
@@ -232,6 +256,7 @@ proxyServer.listen(3333, () => {
 app.whenReady().then(async () => {
   await catalogue.ready;
   createWindow();
+  nativeInput.start();
   setImmediate(() => seedDefaultBackgrounds());
   // A hard quit mid-download leaves *.part behind — clear it before the Downloads page reads the folder.
   setImmediate(() => cleanupPartials());

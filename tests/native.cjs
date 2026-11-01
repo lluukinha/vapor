@@ -1,4 +1,7 @@
 require('./helpers/environment.cjs');
+require('./launch-context.test.cjs');
+require('./steam-text-input.test.cjs');
+require('./native-input.test.cjs');
 require('./catalogue.test.cjs');
 require('./playback.test.cjs');
 require('./migration.test.cjs');

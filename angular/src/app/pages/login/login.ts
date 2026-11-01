@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ElectronService } from '../../services/electron.service';
 import { IptvService } from '../../services/iptv.service';
@@ -16,6 +16,7 @@ enum LoginTypeEnum {
   selector: 'app-login',
   templateUrl: './login.html',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [CommonModule, FormsModule, TranslocoModule]
 })
 export class LoginComponent {

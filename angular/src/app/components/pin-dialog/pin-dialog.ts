@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, ElementRef, inject, Inject, OnDestroy, AfterViewInit, Optional, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, inject, Inject, OnDestroy, AfterViewInit, Optional, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { firstValueFrom, Subject, takeUntil } from 'rxjs';
@@ -10,6 +10,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   standalone: true,
   selector: 'app-pin-dialog',
   imports: [CommonModule, TranslocoModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './pin-dialog.html',
 })
 export class PinDialog implements AfterViewInit, OnDestroy {
@@ -43,6 +44,7 @@ export class PinDialog implements AfterViewInit, OnDestroy {
           case 'left':      this._moveKey(-1, 0); break;
           case 'right':     this._moveKey( 1, 0); break;
           case 'confirm':   this.pressKey(this.keypad[this.activeKeyIndex]); break;
+          case 'start':     this.pressKey('✓'); break;
           case 'secondary': this.pressKey('⌫'); break;
           case 'cancel':    this.cancel(); break;
         }
@@ -69,7 +71,7 @@ export class PinDialog implements AfterViewInit, OnDestroy {
       this.pin = this.pin.slice(0, -1);
       this.error = false;
     } else if (key === '✓') {
-      if (this.pin.length > 0) {
+      if (this.pin.length === 4) {
         this.isEnterMode ? this.dialogRef.close(this.pin) : this.verify();
       }
     } else {
@@ -85,6 +87,7 @@ export class PinDialog implements AfterViewInit, OnDestroy {
   }
 
   onKeyDown(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.isComposing) return;
     if (/^\d$/.test(event.key)) {
       this.pressKey(event.key);
     } else if (event.key === 'Backspace') {
@@ -93,10 +96,15 @@ export class PinDialog implements AfterViewInit, OnDestroy {
       this.pressKey('✓');
     } else if (event.key === 'Escape') {
       this.cancel();
-    }
+    } else return;
+    // Numeric keys remain available to physical keyboards. Handled keys must
+    // not also click the focused keypad button or reach global navigation.
+    event.preventDefault();
+    event.stopPropagation();
   }
 
   async verify() {
+    if (this.pin.length !== 4) return;
     const settings = await firstValueFrom(this._system.settings$);
     if (this.pin === settings?.pin) {
       this.dialogRef.close(true);

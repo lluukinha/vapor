@@ -15,6 +15,17 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const evaluate=script=>win.webContents.executeJavaScript(script);
 async function waitFor(script,timeout=30000){const deadline=Date.now()+timeout;while(Date.now()<deadline){if(await evaluate(script))return;await delay(100);}throw new Error('Timed out: '+script);}
 function check(name,details={}){report.checks.push({name,...details});console.log('PASS',name,JSON.stringify(details));}
+// Simulate the two event streams produced by Steam desktop layouts. Real SDL
+// hardware/IPC is covered separately; these checks exercise actual DOM/CDK routing.
+async function controllerPacket(button) {
+  await evaluate(`window.fixtureGamepad._receiveNativeState({available:true,active:true,controllers:[{id:42,name:'Steam Controller',vendor:0x28de,product:0x1304,buttons:Array.from({length:17},(_,i)=>Number(i===${button ?? -1})),axes:[0,0,0,0]}]})`);
+}
+async function controllerPress(button,key,nativeFirst=true) {
+  const keyboard=async()=>{win.webContents.sendInputEvent({type:'keyDown',keyCode:key});win.webContents.sendInputEvent({type:'keyUp',keyCode:key});await evaluate('true');};
+  if(nativeFirst){await controllerPacket(button);await keyboard();}
+  else {await keyboard();await delay(16);await controllerPacket(button);}
+  await controllerPacket();await delay(201);
+}
 async function navigate(route,selector){await evaluate(`window.ng.getComponent(document.querySelector('app-root'))._router.navigateByUrl(${JSON.stringify('/'+route)})`);await waitFor(`!!document.querySelector(${JSON.stringify(selector)})`);}
 async function idle(){await delay(300);await evaluate(`window.electronAPI.killProcess()`);await delay(300);}
 async function observe(selector,label){
@@ -63,7 +74,7 @@ async function run(){
   class TestWindow extends BrowserWindow{
     constructor(options){super({...options,show:false,fullscreen:false,width:1280,height:800,webPreferences:{...options.webPreferences,backgroundThrottling:false}});win=this;
       this.loadURL=()=>this.loadFile(path.join(root,'angular/dist/e2e/browser/index.html'));
-      this.webContents.on('console-message',(_event,level,message)=>{if(level>=3)report.rendererErrors.push(String(message));});
+      this.webContents.on('console-message',details=>{if(details.level==='error')report.rendererErrors.push(String(details.message));});
     }
   }
   Module._load=function(id,parent,...args){if(id==='electron'&&parent?.filename===mainFile)return {...electron,BrowserWindow:TestWindow};return load.call(this,id,parent,...args);};
@@ -85,6 +96,44 @@ async function run(){
   const saved=await evaluate(`window.electronAPI.getSettings()`);assert.equal(saved.name,'Persisted fixture');assert.equal(saved.pin,'5678');assert.equal(saved.defaultPlaylistId,id);check('settings/default playlist survive renderer reload');
   await navigate('channels','app-channels');await evaluate(`(async()=>{const p=window.ng.getComponent(document.querySelector('app-channels'));await p.selectCategory({name:'Live',quantity:330},0);})()`);
   await waitFor(`window.ng.getComponent(document.querySelector('app-channels'))._latestChannels.length>0`);
+  await evaluate(`void(window.fixtureGamepad=window.ng.getComponent(document.querySelector('app-channels'))._gamepad)`);
+  await controllerPacket();
+  win.webContents.focus();
+  for(const nativeFirst of [true,false]) {
+    await evaluate(`void window.ng.getComponent(document.querySelector('app-channels'))._requirePin().then(result=>window.fixturePinResult=result)`);
+    await waitFor(`!!document.querySelector('app-pin-dialog')`);
+    await controllerPress(15,'RIGHT',nativeFirst);await controllerPress(13,'DOWN',nativeFirst); // 5
+    await controllerPress(0,'ENTER',nativeFirst);
+    assert.deepEqual(await evaluate(`(()=>{const p=window.ng.getComponent(document.querySelector('app-pin-dialog'));return {pin:p.pin,error:p.error}})()`),{pin:'5',error:false});
+    await controllerPress(15,'RIGHT',nativeFirst);await controllerPress(0,'ENTER',nativeFirst); // 6
+    await controllerPress(13,'DOWN',nativeFirst);await controllerPress(14,'LEFT',nativeFirst);await controllerPress(14,'LEFT',nativeFirst);
+    await controllerPress(0,'ENTER',nativeFirst); // 7
+    await controllerPress(15,'RIGHT',nativeFirst);await controllerPress(0,'ENTER',nativeFirst); // 8
+    await waitFor(`!document.querySelector('app-pin-dialog')&&window.fixturePinResult===true`);
+    await controllerPress(9,'ESCAPE',nativeFirst);
+    await waitFor(`!!document.querySelector('app-multi-choice-dialog')`);
+    assert.equal(await evaluate(`!!document.querySelector('app-channels')`),true);
+    // Give the real overlay time to process Escape; the menu must remain open.
+    await delay(250);assert.equal(await evaluate(`!!document.querySelector('app-multi-choice-dialog')`),true);
+    await controllerPress(1,'ESCAPE',nativeFirst);
+    await waitFor(`!document.querySelector('app-multi-choice-dialog')`);
+  }
+  await evaluate(`window.fixtureGamepad._receiveNativeState({available:false,active:false,controllers:[]});delete window.fixtureGamepad`);
+  check('Steam desktop paired native/key events enter the PIN and keep Start menus open in both arrival orders');
+  await evaluate(`void window.ng.getComponent(document.querySelector('app-channels'))._openSearch()`);
+  await waitFor(`document.activeElement===document.querySelector('app-input-dialog input')`);
+  win.webContents.focus();
+  for(const key of 'book coffee')win.webContents.sendInputEvent({type:'char',keyCode:key});
+  await waitFor(`window.ng.getComponent(document.querySelector('app-input-dialog')).text==='book coffee'`);
+  const textStyle=await evaluate(`(()=>{const el=document.querySelector('app-input-dialog input');const s=getComputedStyle(el);return {fontSize:s.fontSize,minHeight:s.minHeight,color:s.color,background:s.backgroundColor}})()`);
+  assert.equal(textStyle.fontSize,'18px');assert.equal(textStyle.minHeight,'48px');
+  assert.notEqual(textStyle.background,'rgba(0, 0, 0, 0)');
+  const nativeDuringText=await evaluate(`window.electronAPI.getNativeInputState()`);
+  assert.equal(nativeDuringText.active,false);
+  win.webContents.sendInputEvent({type:'keyDown',keyCode:'ESCAPE'});
+  win.webContents.sendInputEvent({type:'keyUp',keyCode:'ESCAPE'});
+  await waitFor(`!document.querySelector('app-input-dialog')`);
+  check('real Angular search input keeps repeated letters, native editing, Tailwind utilities and paused controller input');
   await evaluate(`(async()=>{const p=window.ng.getComponent(document.querySelector('app-channels'));await p.selectChannel(p._latestChannels[0],0);p._cdr.markForCheck();})()`);
   await observe('app-player video','live TV');assert.equal(report.mediaRequests.live,1,'Live startup opened extra provider connections');
   const shortcut=await evaluate(`(()=>{const p=window.ng.getComponent(document.querySelector('app-channels'));p.activeChannelIndex=7;document.dispatchEvent(new KeyboardEvent('keydown',{code:'ShiftLeft',bubbles:true}));const fullscreen=p.isPlayerFullscreen;document.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',bubbles:true}));return {fullscreen,afterBack:p.isPlayerFullscreen,index:p.activeChannelIndex}})()`);

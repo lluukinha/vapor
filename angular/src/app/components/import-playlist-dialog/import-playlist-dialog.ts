@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, ViewChild } from "@angular/core";
+import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, ViewChild, ChangeDetectionStrategy } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { MAT_DIALOG_DATA, MatDialogRef } from "@angular/material/dialog";
 import { BehaviorSubject, Subject, takeUntil } from "rxjs";
@@ -24,6 +24,7 @@ const FIELDS_BY_TAB: Record<LoginTypeEnum, FieldId[]> = {
   standalone: true,
   selector: 'app-import-playlist-dialog',
   imports: [CommonModule, MatProgressSpinnerModule, TranslocoModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './import-playlist-dialog.html',
 })
 export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
@@ -245,6 +246,7 @@ export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
       });
       this.isLoading = false;
       this._canInput$.next(true);
+      this._cdr.markForCheck();
       this.closeDialog();
       return;
     }
@@ -256,10 +258,12 @@ export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
 
     this.isLoading = false;
     this._canInput$.next(true);
+    // The closing animation keeps this view alive; refresh the loading branch
+    // before the dialog detaches it (Angular 22 also checks that closing view).
+    this._cdr.markForCheck();
 
     if (!importResponse) {
       this.outputMessage = this._transloco.translate('importPlaylist.errorImporting') as string;
-      this._cdr.markForCheck();
       return;
     }
 

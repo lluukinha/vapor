@@ -2,7 +2,7 @@ import { APP_INITIALIZER, ApplicationConfig, isDevMode, provideBrowserGlobalErro
 import { provideRouter, withHashLocation } from '@angular/router';
 
 import { routes } from './app.routes';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { MAT_DIALOG_DEFAULT_OPTIONS, MatDialogConfig } from '@angular/material/dialog';
 import { provideTransloco, TranslocoService } from '@jsverse/transloco';
 import { TranslocoHttpLoader } from './transloco-loader';
@@ -26,7 +26,7 @@ function initLanguage(transloco: TranslocoService) {
 
 export const appConfig: ApplicationConfig = {
   providers: [
-    provideHttpClient(),
+    provideHttpClient(withXhr()),
     provideBrowserGlobalErrorListeners(),
     // Electron loads index.html from disk. Hash routes keep reloads on that file.
     provideRouter(routes, withHashLocation()),
