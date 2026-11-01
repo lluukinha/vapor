@@ -46,7 +46,8 @@ export class PlayerComponent implements OnDestroy {
     const update = () => {
       const duration = this.videoDuration$.value;
       if (duration > 0) {
-        this.progressPercent = (this.getLogicalCurrentTime() / duration) * 100;
+        const percent = (this.getLogicalCurrentTime() / duration) * 100;
+        this.progressPercent = Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : 0;
         if (!this.endCalled && this.videoRef.nativeElement.ended) {
           this.endCalled = true;
           this.ended.emit();
@@ -87,7 +88,7 @@ export class PlayerComponent implements OnDestroy {
 
   public isPaused: boolean = false;
   public isPlayerFullscreen: boolean = false;
-  public showDetailsTimeout: NodeJS.Timeout | undefined = undefined;
+  public showDetailsTimeout: ReturnType<typeof setTimeout> | undefined;
 
   @Input({ required: true }) set channel(v: IChannel | null) {
     if (!v) return;
@@ -156,6 +157,7 @@ export class PlayerComponent implements OnDestroy {
   }
 
   private showDetails() {
+    clearTimeout(this.showDetailsTimeout);
     this.isShowingDetails = true;
     this.showDetailsTimeout = setTimeout(() => {
       this.isShowingDetails = false;
@@ -195,16 +197,26 @@ export class PlayerComponent implements OnDestroy {
       video.onerror = null;
     }
 
-    if (this.isVod && !!this.channelInfo) {
-
-      let duration = this.channelInfo.duration;
-      // A direct file has no database row to write to; it reads its duration on loadedmetadata.
-      if (!this.channelInfo.duration && !isDirect) {
-        const durationFromPlayer = await firstValueFrom(this._iptv.getDuration(this.channelInfo?.url));
-        window.electronAPI.updateChannelDuration(this.channelInfo.id, durationFromPlayer.duration);
-        duration = durationFromPlayer.duration;
+    const channel = this.channelInfo;
+    if (this.isVod && channel) {
+      const savedDuration = Number(channel.duration);
+      let duration = Number.isFinite(savedDuration) && savedDuration > 0 ? savedDuration : 0;
+      // Remote playback is transcoded: only provider/probed duration is the full movie length.
+      // Native metadata is trusted only for the existing direct local-file path below.
+      if (!duration && !isDirect) {
+        try {
+          const info = await firstValueFrom(this._iptv.getDuration(url));
+          if (myPlayId !== this.playId) return;
+          const probedDuration = Number(info.duration);
+          if (Number.isFinite(probedDuration) && probedDuration > 0) {
+            duration = probedDuration;
+            channel.duration = duration;
+            if (channel.id > 0) void window.electronAPI.updateChannelDuration(channel.id, duration);
+          }
+        } catch {
+          // A failed metadata lookup must not prevent playback.
+        }
       }
-
       this.videoDuration$.next(duration);
     }
 

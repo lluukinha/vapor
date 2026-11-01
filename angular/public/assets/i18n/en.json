@@ -69,6 +69,7 @@
     "cast": "Cast"
   },
   "actionBar": {
+    "fullscreen": "Fullscreen",
     "back": "Back",
     "categories": "Categories",
     "navigate": "Navigate",
@@ -174,6 +175,9 @@
     "empty": "No downloads yet. Download a movie, a season or an episode to watch it offline.",
     "rootFolder": "Downloads",
     "deleteConfirm": "Delete \"{{ name }}\" from this device?",
+    "deleteFolder": "Delete folder",
+    "deleteFolderConfirm": "Permanently delete the folder \"{{ name }}\" and all files inside it?",
+    "deleteFolderError": "Could not delete the folder. It may be in use by a download or recording, or unavailable.",
     "openFolder": "Open downloads folder",
     "goToDownloads": "Go to Downloads",
     "skipped": "{{ count }} were already downloaded and were skipped.",

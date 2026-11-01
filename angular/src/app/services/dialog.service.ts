@@ -2,13 +2,8 @@ import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import { IChannel } from '../models/channel.model';
-import { PinDialog } from '../components/pin-dialog/pin-dialog';
-import { InputDialog } from '../components/input-dialog/input-dialog';
-import { MultiChoiceDialog } from '../components/multi-choice-dialog/multi-choice-dialog';
-import { ConfirmDialog } from '../components/confirm-dialog/confirm-dialog';
-import { EpgDayDialog } from '../components/epg-day-dialog/epg-day-dialog';
-import { VodInfoDialog, VodInfoDialogData, VodInfoDialogResult } from '../components/vod-info-dialog/vod-info-dialog';
-import { SeriesInfoDialog, SeriesInfoDialogData, SeriesInfoDialogResult } from '../components/series-info-dialog/series-info-dialog';
+import type { VodInfoDialogData, VodInfoDialogResult } from '../components/vod-info-dialog/vod-info-dialog';
+import type { SeriesInfoDialogData, SeriesInfoDialogResult } from '../components/series-info-dialog/series-info-dialog';
 import { VodInfo } from '../../types/electron';
 
 export type { VodInfoDialogResult, SeriesInfoDialogResult };
@@ -24,18 +19,21 @@ export class DialogService {
   private readonly _dialog = inject(MatDialog);
 
   async openPin(): Promise<boolean> {
+    const { PinDialog } = await import('../components/pin-dialog/pin-dialog');
     const ref = this._dialog.open(PinDialog, { width: '280px' });
     const result = await firstValueFrom(ref.afterClosed());
     return result === true;
   }
 
   async openPinEntry(): Promise<string | null> {
+    const { PinDialog } = await import('../components/pin-dialog/pin-dialog');
     const ref = this._dialog.open(PinDialog, { width: '280px', data: { mode: 'enter' } });
     const result = await firstValueFrom(ref.afterClosed());
     return typeof result === 'string' ? result : null;
   }
 
   async openInput(filter: string = '', heading?: string, maxLength?: number, minLength?: number): Promise<string | null> {
+    const { InputDialog } = await import('../components/input-dialog/input-dialog');
     const ref = this._dialog.open(InputDialog, {
       data: { filter, heading, maxLength, minLength },
       width: '700px',
@@ -44,6 +42,7 @@ export class DialogService {
   }
 
   async openMultiChoice(categoryName: string, channel: IChannel | null, options: IDialogOption[]): Promise<number | null> {
+    const { MultiChoiceDialog } = await import('../components/multi-choice-dialog/multi-choice-dialog');
     const ref = this._dialog.open(MultiChoiceDialog, {
       width: '400px',
       data: { categoryName, channel, options },
@@ -53,6 +52,7 @@ export class DialogService {
   }
 
   async openEpgDay(channel: IChannel, playlistId: number): Promise<void> {
+    const { EpgDayDialog } = await import('../components/epg-day-dialog/epg-day-dialog');
     const ref = this._dialog.open(EpgDayDialog, {
       width: '500px',
       data: { channel, playlistId },
@@ -61,6 +61,7 @@ export class DialogService {
   }
 
   async openVodInfo(channel: IChannel, savedTime: number, infoPromise: Promise<VodInfo | null>): Promise<VodInfoDialogResult | null> {
+    const { VodInfoDialog } = await import('../components/vod-info-dialog/vod-info-dialog');
     const ref = this._dialog.open(VodInfoDialog, {
       width: '100vw',
       height: '100vh',
@@ -73,6 +74,7 @@ export class DialogService {
   }
 
   async openSeriesInfo(data: SeriesInfoDialogData): Promise<SeriesInfoDialogResult | null> {
+    const { SeriesInfoDialog } = await import('../components/series-info-dialog/series-info-dialog');
     const ref = this._dialog.open(SeriesInfoDialog, {
       width: '100vw',
       height: '100vh',
@@ -85,6 +87,7 @@ export class DialogService {
   }
 
   async openConfirm(message: string): Promise<boolean> {
+    const { ConfirmDialog } = await import('../components/confirm-dialog/confirm-dialog');
     const ref = this._dialog.open(ConfirmDialog, {
       width: '360px',
       data: { message },
@@ -95,6 +98,7 @@ export class DialogService {
 
   /** Informational popup — same dialog, single OK button. */
   async openMessage(message: string): Promise<void> {
+    const { ConfirmDialog } = await import('../components/confirm-dialog/confirm-dialog');
     const ref = this._dialog.open(ConfirmDialog, {
       width: '360px',
       data: { message, okOnly: true },
@@ -107,6 +111,7 @@ export class DialogService {
    * Resolves true when the action was picked.
    */
   async openMessageWithAction(message: string, confirmLabelKey: string): Promise<boolean> {
+    const { ConfirmDialog } = await import('../components/confirm-dialog/confirm-dialog');
     const ref = this._dialog.open(ConfirmDialog, {
       width: '360px',
       data: { message, confirmLabelKey, cancelLabelKey: 'common.ok', neutral: true },

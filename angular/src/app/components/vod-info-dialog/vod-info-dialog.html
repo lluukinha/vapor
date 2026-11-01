@@ -22,7 +22,7 @@
     <!-- Backdrop -->
     @if (backdrop) {
       <div class="absolute inset-0">
-        <img [src]="backdrop" class="w-full h-full object-cover" />
+        <img loading="lazy" decoding="async" [src]="backdrop" class="w-full h-full object-cover" />
         <div class="absolute inset-0 bg-gradient-to-r from-gray-950 via-gray-950/80 to-gray-950/30"></div>
         <div class="absolute inset-0 bg-gradient-to-t from-gray-950 via-transparent to-gray-950/60"></div>
       </div>
@@ -34,7 +34,7 @@
       <!-- Poster -->
       @if (poster) {
         <div class="shrink-0 w-52 rounded-lg overflow-hidden shadow-2xl self-center">
-          <img [src]="poster" class="w-full object-cover" style="aspect-ratio: 2/3;" />
+          <img loading="lazy" decoding="async" [src]="poster" class="w-full object-cover" style="aspect-ratio: 2/3;" />
         </div>
       }
 

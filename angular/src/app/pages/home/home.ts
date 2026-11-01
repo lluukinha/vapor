@@ -4,7 +4,7 @@ import { GamepadService, UiAction } from '../../services/gamepad.service';
 import { MediaTypeEnum } from '../../models/channel.model';
 import { CommonModule } from '@angular/common';
 import { TranslocoModule } from '@jsverse/transloco';
-import { firstValueFrom, map, Observable, of, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
+import { combineLatest, firstValueFrom, map, Observable, of, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { ElectronService } from '../../services/electron.service';
 import { SystemService } from '../../services/system.service';
 import { ActionBarComponent } from "../../components/action-bar/action-bar";
@@ -34,9 +34,9 @@ export class HomeComponent implements OnDestroy {
   public isBgPaused$ = this._system.bgVideoPaused$;
   public selectedSectionIndex = 0;
 
-  protected sections$: Observable<{ name: string, id: string, method: () => void; }[]> = this._system.defaultPlaylistId$
+  protected sections$: Observable<{ name: string, id: string, method: () => void; }[]> = combineLatest([this._system.defaultPlaylistId$, this._system.playlists$])
     .pipe(
-      switchMap(async (defaultPlaylistId) => {
+      switchMap(async ([defaultPlaylistId]) => {
         // Downloads live on disk, so they are counted independently of the playlist.
         const downloadsCount = await this._downloadsCount();
         if (!defaultPlaylistId) return { homeSettings: [] as any[], downloadsCount };
@@ -96,17 +96,15 @@ export class HomeComponent implements OnDestroy {
 
         return sections;
       }),
-      shareReplay(1)
+      shareReplay({ bufferSize: 1, refCount: true })
     );
 
   constructor() {
     this._gamepad.buttonPressed$
       .pipe(
-        withLatestFrom(this.isStartupLoading$),
         takeUntil(this._destroy$)
       )
-      .subscribe(async ([button, isLoading]) => {
-        if (isLoading) return;
+      .subscribe(async button => {
         const sections = await firstValueFrom(this.sections$);
         switch (button) {
           case 'up':

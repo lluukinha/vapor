@@ -91,15 +91,10 @@
         </div>
       </div>
 
-      <!-- Channel grid -->
-      <div
-        class="overflow-auto flex-1 p-4"
-        [class.opacity-50]="activeSection !== 'channels'"
-      >
-        <div class="grid grid-cols-5 gap-4">
-          @for (channel of visibleChannels$ | async; track channel.id; let i = $index) {
+<app-virtual-grid #catalogueGrid [items]="visibleChannels$ | async" class="p-4" (rangeChanged)="onCatalogueRange($event)">
+      <ng-template let-channel let-i="index">
             <div
-              #channelItem
+
               role="button"
               class="flex flex-col rounded-lg overflow-hidden border-2 cursor-pointer select-none transition-all duration-150"
               [ngClass]="{
@@ -112,7 +107,7 @@
               (auxclick)="performChannelRightClick(channel)"
             >
               <div class="aspect-[2/3] bg-gray-800 flex items-center justify-center overflow-hidden relative">
-                <img [src]="channel.logo" class="w-full h-full object-contain" />
+                <img loading="lazy" decoding="async" [src]="channel.logo" class="w-full h-full object-contain" />
 
                 <div class="bg-gradient-to-t from-black via-black/80 to-transparent px-2 pt-10 pb-3 flex items-center justify-between gap-1 absolute w-full bottom-0">
                   <span class="text-xl text-white truncate leading-tight">
@@ -141,10 +136,10 @@
                 }
               </div>
             </div>
-          }
-        </div>
-      </div>
-  </main>
+
+      </ng-template>
+    </app-virtual-grid>
+    </main>
 </div>
 
 @if (selectedChannel && (isShowingPlayer$ | async)) {

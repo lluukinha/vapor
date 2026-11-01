@@ -1,8 +1,7 @@
 import { APP_INITIALIZER, ApplicationConfig, isDevMode, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withHashLocation } from '@angular/router';
 
 import { routes } from './app.routes';
-import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
 import { provideHttpClient } from '@angular/common/http';
 import { MAT_DIALOG_DEFAULT_OPTIONS, MatDialogConfig } from '@angular/material/dialog';
 import { provideTransloco, TranslocoService } from '@jsverse/transloco';
@@ -29,8 +28,8 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideHttpClient(),
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes),
-    provideClientHydration(withEventReplay()),
+    // Electron loads index.html from disk. Hash routes keep reloads on that file.
+    provideRouter(routes, withHashLocation()),
     { provide: MAT_DIALOG_DEFAULT_OPTIONS, useValue: dialogDefaults },
     provideTransloco({
       config: {

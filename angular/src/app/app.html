@@ -16,7 +16,7 @@
       class="w-full h-full object-cover"
       [class.hidden]="!bgIsVideo"
     ></video>
-    <img
+    <img loading="lazy" decoding="async"
       [attr.src]="!bgIsVideo ? bgUrl : null"
       class="w-full h-full object-cover"
       [class.hidden]="bgIsVideo"

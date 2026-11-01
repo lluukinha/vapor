@@ -1,0 +1,36 @@
+import { SettingsComponent } from './settings';
+import { unit, deferred } from '../../../testing/unit';
+describe('persistent settings', () => {
+  async function setup() { const h = unit(SettingsComponent); await h.component.ngOnInit(); return { ...h, p: h.component }; }
+  it('loads saved name and PIN, trims a new name and persists it', async () => {
+    const { p, dialog, system } = await setup(); expect(p.name).toBe('Fixture'); expect(p.pin).toBe('1234');
+    dialog.openInput.mockResolvedValue(' New name '); await p.editName(); expect(system.updateSettings).toHaveBeenCalledWith('New name', '1234', 'en');
+  });
+  it.each([null, '', '   '])('does not save an empty or cancelled name (%s)', async value => {
+    const { p, dialog, system } = await setup(); dialog.openInput.mockResolvedValue(value); await p.editName(); expect(system.updateSettings).not.toHaveBeenCalled(); expect(p.name).toBe('Fixture');
+  });
+  it('requires the current PIN before accepting a new one', async () => {
+    const { p, dialog, system } = await setup(); dialog.openPin.mockResolvedValue(false); await p.editPin(); expect(dialog.openPinEntry).not.toHaveBeenCalled();
+    dialog.openPin.mockResolvedValue(true); dialog.openPinEntry.mockResolvedValue('5678'); await p.editPin(); expect(system.updateSettings).toHaveBeenCalledWith('Fixture','5678','en');
+  });
+  it('cancelling the new PIN leaves it unchanged', async () => {
+    const { p, dialog, system } = await setup(); dialog.openPin.mockResolvedValue(true); await p.editPin(); expect(system.updateSettings).not.toHaveBeenCalled(); expect(p.pin).toBe('1234');
+  });
+  it('changes language and persists it with the other settings', async () => {
+    const { p, translate, system } = await setup(); await p.setLanguage('pt-BR'); expect(translate.setActiveLang).toHaveBeenCalledWith('pt-BR'); expect(system.updateSettings).toHaveBeenCalledWith('Fixture','1234','pt-BR');
+  });
+  it('clears only the requested history after confirmation', async () => {
+    const { p, dialog, api } = await setup(); dialog.openConfirm.mockResolvedValue(false); await p.deleteHistory('vod'); expect(api.clearAllProgress).not.toHaveBeenCalled();
+    dialog.openConfirm.mockResolvedValue(true); await p.deleteHistory('series'); expect(api.clearAllProgress).toHaveBeenCalledWith(1,'series');
+  });
+  it('blocks background navigation while a settings dialog is open', async () => {
+    const { p, dialog, buttons } = await setup(); const pending = deferred(); dialog.openInput.mockReturnValue(pending.promise); const task = p.editName();
+    buttons.next('down'); expect(p.activeSettingIndex).toBe(0); pending.resolve(null); await task; buttons.next('down'); expect(p.activeSettingIndex).toBe(1);
+  });
+});
+describe('background selection',()=>{
+  it('selects a saved background and reloads settings',async()=>{
+    const {component:p,dialog,api,system}=unit(SettingsComponent,{api:{listBackgrounds:vi.fn().mockResolvedValue(['fixture.mp4'])}});dialog.openMultiChoice.mockResolvedValue(1);await p.chooseBg();expect(api.setBackground).toHaveBeenCalledWith('fixture.mp4');expect(system.loadSettings).toHaveBeenCalled();
+    dialog.openMultiChoice.mockResolvedValue(0);await p.chooseBg();expect(api.removeBackground).toHaveBeenCalledTimes(1);
+  });
+});

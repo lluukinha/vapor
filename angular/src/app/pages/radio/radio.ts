@@ -173,13 +173,18 @@ export class RadioComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   stopPlayback() {
+    // Invalidate a retry that may be waiting through its one-second delay.
+    this._playId++;
     if (!isPlatformBrowser(this._platformId)) return;
     const audio = this.audioRef?.nativeElement;
     if (!audio) return;
+    audio.onplaying = null;
+    audio.onerror = null;
     audio.pause();
     audio.removeAttribute('src');
     audio.load();
     this.playingChannel = null;
+    this.isLoadingAudio = false;
     this._cdr.markForCheck();
   }
 

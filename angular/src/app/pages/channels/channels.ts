@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, Observable, of, ReplaySubject, shareReplay, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
+import { VirtualGridComponent } from '../../components/virtual-grid/virtual-grid';
+import { PagedCatalogue } from '../../utils/paged-catalogue';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren, ViewChild } from '@angular/core';import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, Observable, of, ReplaySubject, shareReplay, skip, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { ChannelCategory, EpgEntry, EpgProgram, FAVOURITES_CATEGORY, IChannel, MediaTypeEnum, SEARCH_CATEGORY } from '../../models/channel.model';
 import { buildCategoryDisplayItems, CategoryDisplayItem, stripGroupPrefix } from '../../utils/category-group';
 import { CommonModule } from '@angular/common';
@@ -18,12 +20,15 @@ const MIN_SEARCH_LENGTH = 3;
 @Component({
   standalone: true,
   selector: 'app-channels',
-  imports: [CommonModule, PlayerComponent, TranslocoModule, ControllerActionComponent, ActionBarComponent],
+  imports: [VirtualGridComponent, CommonModule, PlayerComponent, TranslocoModule, ControllerActionComponent, ActionBarComponent],
   templateUrl: './channels.html',
   styleUrl: './channels.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChannelsComponent implements OnInit, OnDestroy {
+  @ViewChild('catalogueGrid') catalogueGrid?: VirtualGridComponent;
+  private readonly _catalogue = new PagedCatalogue();
+  onCatalogueRange(index: number) { this._catalogue.ensureIndex(index + 50); }
   @ViewChildren('categoryItem') categoryItems!: QueryList<ElementRef<HTMLElement>>;
   @ViewChildren('channelItem') channelItems!: QueryList<ElementRef<HTMLElement>>;
 
@@ -83,7 +88,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
   public filter$ = this._filter$
     .asObservable()
-    .pipe(distinctUntilChanged(), shareReplay(1));
+    .pipe(distinctUntilChanged(), shareReplay({ bufferSize: 1, refCount: true }));
   public hasFilter$ = this.filter$.pipe(map(f => !!f.trim().length));
 
   public liveCategories$: Observable<ChannelCategory[]> = combineLatest([this._system.defaultPlaylistId$, this.filter$, this._loadData$])
@@ -94,7 +99,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
         .map(c => ({ ...c, isFullyLocked: !!c.isFullyLocked, isFullyHidden: !!c.isFullyHidden }))
         .sort((a: any, b: any) => a.isFullyLocked - b.isFullyLocked)
       ),
-      shareReplay(1),
+      shareReplay({ bufferSize: 1, refCount: true }),
     );
 
   public activeCategoryIndex: number = 0;
@@ -116,8 +121,8 @@ export class ChannelsComponent implements OnInit, OnDestroy {
       distinctUntilChanged(),
       withLatestFrom(this._system.defaultPlaylistId$),
       filter(([_, defaultPlaylistId]) => !!defaultPlaylistId),
-      switchMap(([[filter, category], defaultPlaylistId]) => !category ? of([]) : window.electronAPI.getChannels(defaultPlaylistId, MediaTypeEnum.LIVE, category!, filter)),
-      shareReplay(1)
+      switchMap(([[filter, category], defaultPlaylistId]) => !category ? of([]) : this._catalogue.open(defaultPlaylistId, MediaTypeEnum.LIVE, category, filter, this.systemConfig.isShowingHiddenChannels)),
+      shareReplay({ bufferSize: 1, refCount: true })
     );
 
   // Results span every category, so each row also says which one it comes from.
@@ -128,7 +133,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   public visibleChannels$ = this.channels$
     .pipe(
       map(channels => channels.filter(c => !c.isHidden || this.systemConfig.isShowingHiddenChannels)),
-      shareReplay(1)
+      shareReplay({ bufferSize: 1, refCount: true })
     );
 
   private get _t() {
@@ -387,20 +392,25 @@ export class ChannelsComponent implements OnInit, OnDestroy {
     return entry.start < this._windowEnd && entry.stop > this._windowStart;
   }
 
+  private _epgRequest = 0;
+  private async _loadEpg(): Promise<void> {
+    const request=++this._epgRequest;
+    const playlistId=await firstValueFrom(this._system.defaultPlaylistId$);
+    if (!playlistId) return;
+    const keys=this._latestChannels.map(c=>c.tvgId || c.tvgName || '').filter(Boolean);
+    const programs=await window.electronAPI.getEpgPrograms(playlistId,keys);
+    if (request!==this._epgRequest) return;
+    this.epgAvailable=programs!==null;
+    this.epgPrograms=programs ?? {};
+    this._cdr.markForCheck();
+  }
+
   ngOnInit() {
     this._system.bgVideoPaused$.next(true);
     this._rebuildEpgTimeLabels();
     this.loadData();
+    this._system.catalogueChanged$.pipe(skip(1), takeUntil(this._destroy$)).subscribe(() => this.loadData());
 
-    firstValueFrom(this._system.defaultPlaylistId$).then(playlistId => {
-      if (playlistId) {
-        window.electronAPI.getEpgPrograms(playlistId).then(programs => {
-          this.epgAvailable = programs !== null;
-          this.epgPrograms = programs ?? {};
-          this._cdr.markForCheck();
-        });
-      }
-    });
 
     // Retick every 30s so block widths/positions shift as real time passes
     this._epgTick = setInterval(() => {
@@ -408,6 +418,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
       this._windowStart = this._now - this.EPG_PAST_MS;
       this._windowEnd   = this._now + this.EPG_WINDOW_MS - this.EPG_PAST_MS;
       this._rebuildEpgTimeLabels();
+      void this._loadEpg();
       this._cdr.markForCheck();
     }, 30_000);
 
@@ -430,7 +441,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
 
     this.visibleChannels$
       .pipe(takeUntil(this._destroy$))
-      .subscribe(channels => this._latestChannels = channels);
+      .subscribe(channels => { this._latestChannels = channels; void this._loadEpg(); });
 
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
@@ -460,6 +471,9 @@ export class ChannelsComponent implements OnInit, OnDestroy {
           case 'secondary':
             if (this.isPlayerFullscreen) {
               this.videoFit = this.videoFit === 'cover' ? 'contain' : 'cover';
+              changed = true;
+            } else if (this.selectedChannel) {
+              this.isPlayerFullscreen = true;
               changed = true;
             }
             break;
@@ -678,8 +692,8 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   }
 
   private scrollChannelIntoView() {
-    const el = this.channelItems?.get(this.activeChannelIndex);
-    el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    this._catalogue.ensureIndex(this.activeChannelIndex + 50);
+    this.catalogueGrid?.scrollToItem(this.activeChannelIndex);
   }
 
   private _updateCategoryIndex(isDown: boolean) {
@@ -705,6 +719,7 @@ export class ChannelsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this._epgRequest++;
     this._system.bgVideoPaused$.next(false);
     if (this._epgTick) clearInterval(this._epgTick);
     // Leaving the page ends playback, so save whatever was being recorded. No dialog is possible

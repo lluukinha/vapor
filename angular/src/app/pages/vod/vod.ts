@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
+import { VirtualGridComponent } from '../../components/virtual-grid/virtual-grid';
+import { PagedCatalogue } from '../../utils/paged-catalogue';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren, ViewChild } from '@angular/core';
 import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, from, map, Observable, of, ReplaySubject, shareReplay, skip, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { ChannelCategory, IChannel, MediaTypeEnum } from '../../models/channel.model';
 import { buildCategoryDisplayItems, CategoryDisplayItem, stripGroupPrefix } from '../../utils/category-group';
@@ -16,12 +18,15 @@ import { ActionBarComponent } from "../../components/action-bar/action-bar";
 @Component({
   standalone: true,
   selector: 'app-vod',
-  imports: [CommonModule, VodPlayerComponent, TranslocoModule, ControllerActionComponent, ActionBarComponent],
+  imports: [VirtualGridComponent, CommonModule, VodPlayerComponent, TranslocoModule, ControllerActionComponent, ActionBarComponent],
   templateUrl: './vod.html',
   styleUrl: './vod.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VodComponent implements OnInit, OnDestroy {
+  @ViewChild('catalogueGrid') catalogueGrid?: VirtualGridComponent;
+  private readonly _catalogue = new PagedCatalogue();
+  onCatalogueRange(index: number) { this._catalogue.ensureIndex(index + 50); }
   @ViewChildren('categoryItem') categoryItems!: QueryList<ElementRef<HTMLElement>>;
   @ViewChildren('channelItem') channelItems!: QueryList<ElementRef<HTMLElement>>;
 
@@ -65,7 +70,7 @@ export class VodComponent implements OnInit, OnDestroy {
     .asObservable()
     .pipe(
       distinctUntilChanged(),
-      shareReplay(1)
+      shareReplay({ bufferSize: 1, refCount: true })
     );
   public hasFilter$ = this.filter$.pipe(map(f => !!f.trim().length));
 
@@ -90,7 +95,7 @@ export class VodComponent implements OnInit, OnDestroy {
         }
         return filtered as ChannelCategory[];
       }),
-      shareReplay(1)
+      shareReplay({ bufferSize: 1, refCount: true })
     );
 
   public channels$ = combineLatest([this.filter$, this.selectedCategory$, this._loadData$])
@@ -103,18 +108,17 @@ export class VodComponent implements OnInit, OnDestroy {
         if (category === this.CONTINUE_WATCHING) {
           return window.electronAPI.getResumeChannels(defaultPlaylistId, MediaTypeEnum.VOD) as unknown as Observable<IChannel[]>;
         }
-        return window.electronAPI.getChannels(defaultPlaylistId, MediaTypeEnum.VOD, category!, filter);
+        return this._catalogue.open(defaultPlaylistId, MediaTypeEnum.VOD, category!, filter, this.systemConfig.isShowingHiddenChannels);
       }),
-      shareReplay(1)
+      shareReplay({ bufferSize: 1, refCount: true })
     );
 
   public visibleChannels$ = this.channels$
     .pipe(
       map(channels => channels
         .filter(c => !c.isHidden || this.systemConfig.isShowingHiddenChannels)
-        .sort((a, b) => a.name.localeCompare(b.name))
       ),
-      shareReplay(1)
+      shareReplay({ bufferSize: 1, refCount: true })
     );
 
   public isCategoryLocked(cat: ChannelCategory): boolean {
@@ -310,6 +314,7 @@ export class VodComponent implements OnInit, OnDestroy {
   ngOnInit() {
     this._system.bgVideoPaused$.next(true);
     this.loadData();
+    this._system.catalogueChanged$.pipe(skip(1), takeUntil(this._destroy$)).subscribe(() => this.loadData());
 
     this.filteredCategories$
       .pipe(takeUntil(this._destroy$))
@@ -531,9 +536,11 @@ export class VodComponent implements OnInit, OnDestroy {
     if (isXtream) {
       const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
       const infoPromise = window.electronAPI.getVodInfo(playlistId, channel.url).then(info => {
-        if (info?.duration_secs && !channel.duration) {
-          channel.duration = info.duration_secs;
-          window.electronAPI.updateChannelDuration(channel.id, info.duration_secs);
+        const duration = Number(info?.duration_secs);
+        if (Number.isFinite(duration) && duration > 0 && duration !== channel.duration) {
+          // Provider metadata also repairs an incorrect duration saved by an earlier lookup.
+          channel.duration = duration;
+          window.electronAPI.updateChannelDuration(channel.id, duration);
         }
         return info;
       });
@@ -632,8 +639,8 @@ export class VodComponent implements OnInit, OnDestroy {
   }
 
   private scrollChannelIntoView() {
-    const el = this.channelItems?.get(this.activeChannelIndex);
-    el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    this._catalogue.ensureIndex(this.activeChannelIndex + 50);
+    this.catalogueGrid?.scrollToItem(this.activeChannelIndex);
   }
 
   ngOnDestroy(): void {

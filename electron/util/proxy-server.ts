@@ -256,6 +256,7 @@ const IMAGE_CONTENT_TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.gif': 'image/gif',
+  '.bmp': 'image/bmp',
 };
 
 // Serves posters saved next to a downloaded video. The renderer runs from file:// (production)
@@ -314,6 +315,20 @@ const handleLocalFileEndpoint = (req: http.IncomingMessage, res: http.ServerResp
     return res.end();
   }
 
+  return serveRangedFile(req,res,target,contentType);
+};
+
+const handleBackgroundEndpoint = (req: http.IncomingMessage, res: http.ServerResponse) => {
+  const url = new URL(req.url ?? '', 'http://localhost:3333');
+  const name = url.searchParams.get('name');
+  if (!name || path.basename(name)!==name) return res.writeHead(404).end();
+  const contentType = VIDEO_CONTENT_TYPES[path.extname(name).toLowerCase()] ?? IMAGE_CONTENT_TYPES[path.extname(name).toLowerCase()];
+  if (!contentType) return res.writeHead(415).end();
+  res.setHeader('Access-Control-Allow-Origin','*');
+  return serveRangedFile(req,res,path.join(app.getPath('userData'),'backgrounds',name),contentType);
+};
+
+const serveRangedFile = (req: http.IncomingMessage, res: http.ServerResponse, target: string, contentType: string) => {
   let size: number;
   try {
     size = fs.statSync(target).size;
@@ -357,6 +372,8 @@ const handleLocalFileEndpoint = (req: http.IncomingMessage, res: http.ServerResp
 };
 
 export const proxyServer = http.createServer(async (req, res) => {
+  try {
+  if ((req.method === 'GET' || req.method === 'HEAD') && req.url?.startsWith('/background?')) return handleBackgroundEndpoint(req,res);
   if (req.url === '/kill-ffmpeg') {
     res.setHeader('Access-Control-Allow-Origin', '*');
     if (!!currentFfmpeg) await killProcess(currentFfmpeg);
@@ -399,6 +416,9 @@ export const proxyServer = http.createServer(async (req, res) => {
 
   res.writeHead(404);
   return res.end();
+  } catch {
+    if (!res.destroyed) { if (!res.headersSent) res.writeHead(500); res.end(); }
+  }
 });
 
 const killProcess = (proc: ChildProcess | null): Promise<void> => {

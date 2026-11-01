@@ -60,6 +60,8 @@ electron/preload.ts       ← IPC bridge (contextIsolation)
 angular/src/              ← Renderer process (Angular SPA)
 electron/util/
   proxy-server.ts         ← HTTP server on :3333 (FFmpeg, playlists)
+  catalogue-worker.ts     ← SQLite catalogue/import/refresh + EPG processing
+  catalogue-worker-client.ts ← Main-process RPC bridge to the worker
   file-storage.ts         ← User data persistence to userData/
 ```
 
@@ -93,7 +95,7 @@ FFmpeg binaries are bundled in `resources/ffmpeg-win/` and `resources/ffmpeg-mac
 
 ### Database (SQLite)
 
-Database lives at `{userData}/app.db`. Schema managed directly in `electron/main.ts` via `better-sqlite3`:
+Database lives at `{userData}/app.db`. Schema and bulk operations are managed in `electron/util/catalogue-worker.ts` via `better-sqlite3`, with WAL enabled. `main.ts` forwards catalogue IPC through `CatalogueWorker`; its small background-settings operations use a separate connection. The worker handles FTS5 trigram indexing and preserves stable channel IDs and user progress during incremental refreshes:
 - `playlists` — IPTV sources (URL, host, credentials, or local file flag)
 - `channels` — full channel metadata with FK to playlists; indexed on `(playlistId, type)` and `(playlistId, type, category)`
 - `settings` — key/value app config (PIN, default playlist)
@@ -183,6 +185,12 @@ Standalone components (Angular 21, no NgModules). Key structure:
 - `angular/src/app/services/` — `electron.service.ts` wraps all `window.electronAPI` calls
 - `angular/src/app/models/` — shared TypeScript interfaces
 - Styling: Tailwind CSS + Angular Material
+
+Catalogue grids use `components/virtual-grid/` (CDK row virtualization) and `utils/paged-catalogue.ts` (bounded, on-demand IPC pages). Keep controller indices independent of rendered element indices. Series grids load summaries, then fetch all episodes for the selected show. Page-owned replay streams must use reference counting to release data/subscriptions on navigation. Routes/dialogs load lazily; desktop fonts are local system fonts.
+
+See `PERFORMANCE_CHANGES.md` for playback selection, cache behavior, validation, and remaining platform checks. Run `npm run test:native` for Electron-ABI native tests and `npm run test:renderer` for Angular regressions.
+
+The experimental remote-native/remux/probing playback changes have been withdrawn after regressions. Preserve the established FFmpeg live/radio/VOD flags and local direct-play distinction. Full movie duration must never be inferred from a transcoded fragment's browser metadata. See `PLAYBACK_RECOVERY.md`. Existing automated tests await redesign and do not establish release readiness.
 
 ### Build Output Flow
 

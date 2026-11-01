@@ -18,12 +18,13 @@
             'bg-white/20 text-white/80': activeCategoryIndex === i && selectedFolderName !== folder.name
           }"
           (click)="selectFolder(i)"
+          (contextmenu)="$event.preventDefault(); performFolderRightClick(i)"
           (mouseenter)="onCategoryHover(i)"
         >
           @if (selectedFolderName === folder.name) {
             <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-full bg-white"></span>
           }
-          <span class="flex items-center gap-2 pl-2 w-full">
+          <span class="flex flex-1 min-w-0 items-center gap-2 pl-2">
             <span class="flex-1 text-sm font-medium truncate">{{ folderLabel(folder) }}</span>
             <span class="text-xs px-1.5 py-0.5 rounded-full shrink-0"
               [ngClass]="{
@@ -31,6 +32,21 @@
                 'bg-white/8 text-white/40': selectedFolderName !== folder.name
               }">{{ folder.videos.length }}</span>
           </span>
+          @if (!folder.isRoot) {
+            <button
+              type="button"
+              class="shrink-0 rounded p-1 text-white/50 hover:bg-white/10 hover:text-white"
+              [attr.aria-label]="'actionBar.actions' | transloco"
+              [title]="'actionBar.actions' | transloco"
+              (click)="$event.stopPropagation(); performFolderRightClick(i)"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4" aria-hidden="true">
+                <circle cx="12" cy="5" r="2" />
+                <circle cx="12" cy="12" r="2" />
+                <circle cx="12" cy="19" r="2" />
+              </svg>
+            </button>
+          }
         </div>
       }
     </nav>
@@ -49,10 +65,10 @@
         <span class="text-white/40 text-sm text-center max-w-md">{{ 'downloads.empty' | transloco }}</span>
       </div>
     } @else {
-      <div class="flex-1 overflow-y-auto" [class.opacity-50]="activeSection !== 'videos'">
-        @for (video of videos; track video.filePath; let i = $index) {
+      <app-virtual-grid #catalogueGrid [items]="videos" [columns]="1" [itemHeight]="64">
+        <ng-template let-video let-i="index">
           <div
-            #videoItem
+
             role="button"
             class="relative h-16 flex items-center gap-3 px-4 border-b border-white/10 select-none transition-colors duration-100 hover:bg-white/6 cursor-pointer"
             [ngClass]="{
@@ -63,7 +79,7 @@
             (auxclick)="performVideoRightClick(video, i)"
             (mouseenter)="onVideoHover(i)"
           >
-            <img
+            <img loading="lazy" decoding="async"
               [src]="posterUrl(video)"
               (error)="onPosterError($event)"
               class="w-10 h-14 object-contain shrink-0"
@@ -86,8 +102,8 @@
               </div>
             }
           </div>
-        }
-      </div>
+        </ng-template>
+      </app-virtual-grid>
     }
   </main>
 </div>
@@ -106,7 +122,7 @@
       <app-controller-action [action]="'select'" />
       <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.globalActions' | transloco }}</span>
     </div>
-    @if (activeSection === 'videos') {
+    @if (activeSection === 'videos' || (folders[activeCategoryIndex] && !folders[activeCategoryIndex].isRoot)) {
       <div class="flex gap-2 items-center h-full hover:bg-gray-800 cursor-pointer px-3" (click)="fakePress('start')">
         <app-controller-action [action]="'start'" />
         <span class="text-white text-xs font-bold uppercase tracking-widest">{{ 'actionBar.actions' | transloco }}</span>

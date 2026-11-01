@@ -22,6 +22,7 @@ export class SystemService {
   private _isBrowser = false;
   private _logoTimeout: ReturnType<typeof setTimeout> | null = null;
   private _buttonsTimeout: ReturnType<typeof setTimeout> | null = null;
+  public catalogueChanged$ = new BehaviorSubject<number>(0);
   public isLoaded$ = new BehaviorSubject<boolean>(false);
   public isStartupLoading$ = new BehaviorSubject<boolean>(false);
   public isHome$: Observable<boolean>;
@@ -122,8 +123,8 @@ export class SystemService {
           this.isShowingButtons$.next(false);
           this.isShowingLogo$.next(false);
         } else {
-          this._logoTimeout = setTimeout(() => this.isShowingLogo$.next(true), 2000);
-          this._buttonsTimeout = setTimeout(() => this.isShowingButtons$.next(true), 3000);
+          this._logoTimeout = setTimeout(() => this.isShowingLogo$.next(true), 0);
+          this._buttonsTimeout = setTimeout(() => this.isShowingButtons$.next(true), 0);
         }
       });
   }
@@ -178,7 +179,10 @@ export class SystemService {
 
   async refreshPlaylist(playlistId: number, force = false): Promise<{ success: boolean }> {
     const result = await window.electronAPI.refreshPlaylist(playlistId, force);
-    if (result?.success) this.loadPlaylists();
+    if (result?.success) {
+      this.loadPlaylists();
+      this.catalogueChanged$.next(this.catalogueChanged$.value + 1);
+    }
     return result;
   }
 

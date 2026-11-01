@@ -15,8 +15,14 @@
       ],
       "category": "Video",
       "extraResources": [
-        { "from": "resources/ffmpeg-linux", "to": "ffmpeg-linux" },
-        { "from": "backgrounds", "to": "backgrounds" }
+        {
+          "from": "resources/ffmpeg-linux",
+          "to": "ffmpeg-linux"
+        },
+        {
+          "from": "backgrounds",
+          "to": "backgrounds"
+        }
       ]
     },
     "mac": {
@@ -26,8 +32,14 @@
       ],
       "category": "public.app-category.entertainment",
       "extraResources": [
-        { "from": "resources/ffmpeg-mac", "to": "ffmpeg-mac" },
-        { "from": "backgrounds", "to": "backgrounds" }
+        {
+          "from": "resources/ffmpeg-mac",
+          "to": "ffmpeg-mac"
+        },
+        {
+          "from": "backgrounds",
+          "to": "backgrounds"
+        }
       ]
     },
     "win": {
@@ -41,8 +53,14 @@
         }
       ],
       "extraResources": [
-        { "from": "resources/ffmpeg-win/bin", "to": "ffmpeg-win" },
-        { "from": "backgrounds", "to": "backgrounds" }
+        {
+          "from": "resources/ffmpeg-win/bin",
+          "to": "ffmpeg-win"
+        },
+        {
+          "from": "backgrounds",
+          "to": "backgrounds"
+        }
       ]
     },
     "files": [
@@ -58,15 +76,20 @@
     "start": "npm run electron:build && electron .",
     "dev": "npm run start",
     "dev:ng": "cd angular && npx ng serve",
-    "build:ng": "cd angular && npx ng build --configuration production --base-href ./ --deploy-url ./",
+    "build:ng": "cd angular && npx ng build --configuration production --base-href index.html --deploy-url ./",
     "copy:renderer": "node scripts/copy-renderer.js",
     "build:renderer": "npm run build:ng && npm run copy:renderer",
     "dist:win": "npm run build && npm run build:renderer && electron-builder --win && node scripts/copy-steam-assets.js win",
     "dist:linux": "npm run build && npm run build:renderer && electron-builder --linux && node scripts/copy-steam-assets.js linux",
     "dist:linux64": "npm run build && npm run build:renderer && electron-builder --linux --x64 && node scripts/copy-steam-assets.js linux",
     "dist:mac": "npm run build && npm run build:renderer && electron-builder --mac && node scripts/copy-steam-assets.js mac",
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "rebuild": "electron-rebuild -f -w better-sqlite3"
+    "test": "npm run test:native && npm run test:renderer",
+    "rebuild": "electron-rebuild -f -w better-sqlite3",
+    "test:native": "npm run electron:build && node scripts/run-native-tests.js",
+    "test:renderer": "npm --prefix angular test -- --watch=false",
+    "test:e2e:build": "cd angular && npx ng build --configuration development --base-href index.html --deploy-url ./ --output-path dist/e2e",
+    "test:e2e": "npm run electron:build && npm run test:e2e:build && node scripts/run-electron-tests.js",
+    "test:all": "npm test && npm run test:e2e"
   },
   "author": "Lucas D.S.",
   "license": "ISC",

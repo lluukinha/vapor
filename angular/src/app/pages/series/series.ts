@@ -1,4 +1,7 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
+import { groupSeries } from '../../utils/group-series';
+import { VirtualGridComponent } from '../../components/virtual-grid/virtual-grid';
+import { PagedCatalogue } from '../../utils/paged-catalogue';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren, ViewChild } from '@angular/core';
 import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, from, map, Observable, of, ReplaySubject, shareReplay, skip, Subject, switchMap, takeUntil, withLatestFrom } from 'rxjs';
 import { IChannel, ISeriesSeason, ISeriesShow, MediaTypeEnum, SeriesCategory } from '../../models/channel.model';
 import { buildCategoryDisplayItems, CategoryDisplayItem, stripGroupPrefix } from '../../utils/category-group';
@@ -17,12 +20,15 @@ import { ActionBarComponent } from "../../components/action-bar/action-bar";
 @Component({
   standalone: true,
   selector: 'app-series',
-  imports: [CommonModule, VodPlayerComponent, TranslocoModule, ControllerActionComponent, ActionBarComponent],
+  imports: [VirtualGridComponent, CommonModule, VodPlayerComponent, TranslocoModule, ControllerActionComponent, ActionBarComponent],
   templateUrl: './series.html',
   styleUrl: './series.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SeriesComponent implements OnInit, OnDestroy {
+  @ViewChild('catalogueGrid') catalogueGrid?: VirtualGridComponent;
+  private readonly _catalogue = new PagedCatalogue();
+  onCatalogueRange(index: number) { this._catalogue.ensureIndex(index + 50); }
   @ViewChildren('categoryItem') categoryItems!: QueryList<ElementRef<HTMLElement>>;
   @ViewChildren('seriesItem') seriesItems!: QueryList<ElementRef<HTMLElement>>;
 
@@ -70,7 +76,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   public filter$ = this._filter$
     .asObservable()
-    .pipe(distinctUntilChanged(), shareReplay(1));
+    .pipe(distinctUntilChanged(), shareReplay({ bufferSize: 1, refCount: true }));
   public hasFilter$ = this.filter$.pipe(map(f => !!f.trim().length));
   public selectedCategory$ = new BehaviorSubject<string | null>(null);
   public readonly CONTINUE_WATCHING = 'Continue watching';
@@ -122,7 +128,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
         }
         return filtered as SeriesCategory[];
       }),
-      shareReplay(1)
+      shareReplay({ bufferSize: 1, refCount: true })
     );
 
   private _channels$ = combineLatest([this.filter$, this.selectedCategory$, this._loadData$])
@@ -135,15 +141,15 @@ export class SeriesComponent implements OnInit, OnDestroy {
         if (category === this.CONTINUE_WATCHING) {
           return window.electronAPI.getResumeChannels(defaultPlaylistId, MediaTypeEnum.SERIES) as unknown as Observable<IChannel[]>;
         }
-        return window.electronAPI.getChannels(defaultPlaylistId, MediaTypeEnum.SERIES, category!, filter);
+        return this._catalogue.open(defaultPlaylistId, MediaTypeEnum.SERIES, category!, filter, this.systemConfig.isShowingHiddenChannels);
       }),
-      shareReplay(1)
+      shareReplay({ bufferSize: 1, refCount: true })
     );
 
   public series$ = this._channels$
     .pipe(
       map(channels => this.setSeasonsFromSeries(channels)),
-      shareReplay(1)
+      shareReplay({ bufferSize: 1, refCount: true })
     );
 
   public isCategoryLocked(cat: SeriesCategory): boolean {
@@ -318,6 +324,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
   ngOnInit() {
     this._system.bgVideoPaused$.next(true);
     this.loadData();
+    this._system.catalogueChanged$.pipe(skip(1), takeUntil(this._destroy$)).subscribe(() => this.loadData());
     this._system.defaultPlaylistId$.pipe(
       filter(id => !!id),
       takeUntil(this._destroy$)
@@ -535,12 +542,17 @@ export class SeriesComponent implements OnInit, OnDestroy {
    * (playing or downloading) has to go through here first. Returns null when the fetch failed.
    */
   private async _ensureEpisodes(series: ISeriesShow): Promise<ISeriesShow | null> {
-    const rawInfo = this._seriesInfoMap[series.name];
+    const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+    const rawInfo = await window.electronAPI.getSeriesInfo(playlistId, series.name);
+    if (rawInfo) this._seriesInfoMap[series.name] = rawInfo;
     const allEps = series.seasons.flatMap(s => s.episodes);
     const isPlaceholderOnly = allEps.length === 1 && allEps[0].season === 0 && allEps[0].episode === 0;
     const needsFetch = rawInfo && (rawInfo['episodesFetched'] === 0 || isPlaceholderOnly);
 
-    if (!needsFetch) return series;
+    if (!needsFetch) {
+      const episodes = await window.electronAPI.getShowEpisodes(playlistId, series.name);
+      return this.setSeasonsFromSeries(episodes)[0] ?? series;
+    }
 
     const placeholder = series.seasons[0]?.episodes[0];
     if (!placeholder) return null;
@@ -548,7 +560,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.loadingSeriesIndex = this.activeSeriesIndex;
     this._cdr.markForCheck();
 
-    const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
     let result: { success: boolean } | null = null;
     try {
       result = await window.electronAPI.fetchSeriesEpisodes(playlistId, placeholder.id);
@@ -566,8 +577,8 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
     this._seriesInfoMap[series.name] = { ...rawInfo, episodesFetched: 1 };
     this.loadData();
-    const updated = await firstValueFrom(this.series$.pipe(skip(1)));
-    return updated.find(s => s.name === series.name) ?? series;
+    const episodes = await window.electronAPI.getShowEpisodes(playlistId, series.name);
+    return this.setSeasonsFromSeries(episodes)[0] ?? series;
   }
 
   /** Whole show, episode by episode. */
@@ -629,7 +640,9 @@ export class SeriesComponent implements OnInit, OnDestroy {
     }
 
     // Build seriesInfo for dialog
-    const rawInfo = this._seriesInfoMap[show.name];
+    const playlistId = await firstValueFrom(this._system.defaultPlaylistId$);
+    const rawInfo = await window.electronAPI.getSeriesInfo(playlistId, show.name);
+    if (rawInfo) this._seriesInfoMap[show.name] = rawInfo;
     const seriesInfo: SeriesInfoData | null = rawInfo ? {
       cover:       rawInfo['cover']       ?? '',
       backdrop:    rawInfo['backdrop']    ?? '',
@@ -823,33 +836,12 @@ export class SeriesComponent implements OnInit, OnDestroy {
   }
 
   private scrollSeriesIntoView() {
-    const el = this.seriesItems?.get(this.activeSeriesIndex);
-    el?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    this._catalogue.ensureIndex(this.activeSeriesIndex + 50);
+    this.catalogueGrid?.scrollToItem(this.activeSeriesIndex);
   }
 
   private setSeasonsFromSeries(channels: IChannel[]): ISeriesShow[] {
-    const visible = channels.filter(c => !c.isHidden || this.systemConfig.isShowingHiddenChannels);
-    const seriesList: ISeriesShow[] = [];
-
-    visible.forEach(c => {
-      let series = seriesList.find(s => s.name === c.show);
-      if (!!series && series.logo.length === 0 && c.logo!.length > 0) {
-        series.logo = c.logo!;
-      } else if (!series) {
-        series = { name: c.show!, seasons: [], logo: c.logo! };
-        seriesList.push(series);
-      }
-
-      let seasonObj = series.seasons.find(s => s.season === c.season);
-      if (!seasonObj) {
-        seasonObj = { season: c.season!, episodes: [] };
-        series.seasons.push(seasonObj);
-      }
-
-      seasonObj.episodes.push({ ...{ ...c, type: MediaTypeEnum.SERIES } as IChannel, episode: c.episode });
-    });
-
-    return seriesList.sort((a, b) => a.name.localeCompare(b.name));
+    return groupSeries(channels, this.systemConfig.isShowingHiddenChannels);
   }
 
   ngOnDestroy(): void {

@@ -84,7 +84,8 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
 
   get displayProgressPercent(): number {
     const duration = this.videoDuration$.value;
-    return duration ? (this.currentTime / duration) * 100 : 0;
+    if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(this.currentTime)) return 0;
+    return Math.max(0, Math.min(100, (this.currentTime / duration) * 100));
   }
 
   // Buttons enabled for navigation (subset of all 3)
@@ -350,8 +351,10 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
   onProgressBarClick(event: MouseEvent) {
     const el = event.currentTarget as HTMLElement;
     const rect = el.getBoundingClientRect();
-    const percent = (event.clientX - rect.left) / rect.width;
-    const targetTime = Math.floor(percent * this.playerRef.videoDuration$.value);
+    const duration = this.playerRef.videoDuration$.value;
+    if (rect.width <= 0 || !Number.isFinite(duration) || duration <= 0) return;
+    const percent = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const targetTime = Math.floor(percent * duration);
     this.playerRef.seekTo(targetTime);
     this._resetHideTimer();
   }
@@ -375,6 +378,7 @@ export class VodPlayerComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     clearTimeout(this._hideTimeout);
     clearTimeout(this._seekDebounce);
+    clearTimeout(this._nextPromptTimeout);
     this._stopTick();
     this._destroy$.next();
     this._destroy$.complete();

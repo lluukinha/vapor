@@ -167,6 +167,7 @@ export const parseXtreamJSON = (
 export interface XtreamFetchResult {
   channels: Channel[];
   seriesInfo: XtreamSeriesListItem[];
+  complete: boolean;
 }
 
 export const fetchXtreamChannels = async (
@@ -179,12 +180,12 @@ export const fetchXtreamChannels = async (
     `${base}/player_api.php?username=${username}&password=${password}&action=${action}`;
 
   const [liveCatRes, vodCatRes, seriesCatRes, liveRes, vodRes, seriesRes] = await Promise.all([
-    fetch(api('get_live_categories'), { headers: HEADERS }),
-    fetch(api('get_vod_categories'), { headers: HEADERS }),
-    fetch(api('get_series_categories'), { headers: HEADERS }),
-    fetch(api('get_live_streams'), { headers: HEADERS }),
-    fetch(api('get_vod_streams'), { headers: HEADERS }),
-    fetch(api('get_series'), { headers: HEADERS })
+    fetch(api('get_live_categories'), { headers: HEADERS, signal: AbortSignal.timeout(60000) }),
+    fetch(api('get_vod_categories'), { headers: HEADERS, signal: AbortSignal.timeout(60000) }),
+    fetch(api('get_series_categories'), { headers: HEADERS, signal: AbortSignal.timeout(60000) }),
+    fetch(api('get_live_streams'), { headers: HEADERS, signal: AbortSignal.timeout(60000) }),
+    fetch(api('get_vod_streams'), { headers: HEADERS, signal: AbortSignal.timeout(60000) }),
+    fetch(api('get_series'), { headers: HEADERS, signal: AbortSignal.timeout(60000) })
   ]);
 
   if (!liveRes.ok && !vodRes.ok && !seriesRes.ok) return null;
@@ -249,7 +250,7 @@ export const fetchXtreamChannels = async (
     }
   }
 
-  return { channels, seriesInfo };
+  return { channels, seriesInfo, complete: [liveCatRes,vodCatRes,seriesCatRes,liveRes,vodRes,seriesRes].every(res=>res.ok) };
 };
 
 const isRadio = (category: string): boolean => {

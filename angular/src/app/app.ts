@@ -25,7 +25,7 @@ export class App implements OnInit, OnDestroy {
   }
 
   private readonly _destroy$ = new Subject<void>();
-  private _blobUrl: string | null = null;
+  private _backgroundRequest = 0;
 
   protected readonly title = signal('Vapor IPTV');
   private readonly _electron = inject(ElectronService);
@@ -56,30 +56,28 @@ export class App implements OnInit, OnDestroy {
     this._system.backgroundFile$
       .pipe(takeUntil(this._destroy$))
       .subscribe(async filename => {
-        if (this._blobUrl) {
-          URL.revokeObjectURL(this._blobUrl);
-          this._blobUrl = null;
-        }
-
+        const request=++this._backgroundRequest;
         if (filename) {
           const result = await window.electronAPI.getBackground();
+          if (request!==this._backgroundRequest) return;
           if (result) {
             const ext = '.' + result.filename.split('.').pop()!.toLowerCase();
             this.bgIsVideo = !IMAGE_EXTS.includes(ext);
-            const blob = new Blob([result.buffer], { type: this.bgIsVideo ? 'video/mp4' : 'image/jpeg' });
-            this._blobUrl = URL.createObjectURL(blob);
-            this.bgUrl = this._blobUrl;
+            this.bgUrl = result.url;
           }
         } else {
           this.bgIsVideo = true;
           this.bgUrl = 'assets/videos/bg1.mp4';
         }
 
+        this._cdr.detectChanges();
         if (this.bgIsVideo) {
-          this.bgVideoRef.nativeElement.load();
+          const video=this.bgVideoRef.nativeElement;
+          video.load();
+          if (this._system.bgVideoPaused$.value) video.pause();
+          else void video.play().catch(()=>{});
         }
 
-        this._cdr.detectChanges();
       });
 
     this._system.bgVideoPaused$
@@ -89,13 +87,13 @@ export class App implements OnInit, OnDestroy {
         if (paused) {
           this.bgVideoRef.nativeElement.pause();
         } else {
-          this.bgVideoRef.nativeElement.play();
+          void this.bgVideoRef.nativeElement.play().catch(()=>{});
         }
       });
   }
 
   ngOnDestroy(): void {
-    if (this._blobUrl) URL.revokeObjectURL(this._blobUrl);
+    this._backgroundRequest++;
     this._destroy$.next();
     this._destroy$.complete();
   }

@@ -69,6 +69,7 @@
     "cast": "Elenco"
   },
   "actionBar": {
+    "fullscreen": "Tela cheia",
     "back": "Voltar",
     "categories": "Categorias",
     "navigate": "Navegar",
@@ -174,6 +175,9 @@
     "empty": "Nenhum download ainda. Baixe um filme, uma temporada ou um episódio para assistir offline.",
     "rootFolder": "Downloads",
     "deleteConfirm": "Excluir \"{{ name }}\" deste dispositivo?",
+    "deleteFolder": "Excluir pasta",
+    "deleteFolderConfirm": "Excluir permanentemente a pasta \"{{ name }}\" e todos os arquivos dentro dela?",
+    "deleteFolderError": "Não foi possível excluir a pasta. Ela pode estar em uso por um download ou gravação, ou indisponível.",
     "openFolder": "Abrir pasta de downloads",
     "goToDownloads": "Ir para Downloads",
     "skipped": "{{ count }} já estavam baixados e foram ignorados.",

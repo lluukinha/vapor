@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
+import { VirtualGridComponent } from '../../components/virtual-grid/virtual-grid';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, QueryList, ViewChildren, ViewChild } from '@angular/core';
 import { BehaviorSubject, Subject, takeUntil, withLatestFrom } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
@@ -16,12 +17,13 @@ import { DurationFormatPipe } from '../../pipes/duration-format-pipe';
 @Component({
   standalone: true,
   selector: 'app-downloads',
-  imports: [CommonModule, VodPlayerComponent, TranslocoModule, ControllerActionComponent, ActionBarComponent, DurationFormatPipe],
+  imports: [VirtualGridComponent, CommonModule, VodPlayerComponent, TranslocoModule, ControllerActionComponent, ActionBarComponent, DurationFormatPipe],
   templateUrl: './downloads.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DownloadsComponent implements OnInit, OnDestroy {
   @ViewChildren('categoryItem') categoryItems!: QueryList<ElementRef<HTMLElement>>;
+  @ViewChild('catalogueGrid') catalogueGrid?: VirtualGridComponent;
   @ViewChildren('videoItem') videoItems!: QueryList<ElementRef<HTMLElement>>;
 
   private readonly _router = inject(Router);
@@ -113,6 +115,9 @@ export class DownloadsComponent implements OnInit, OnDestroy {
     } else {
       // A delete can empty the folder we were in, so clamp back into range.
       if (this.activeCategoryIndex > this.folders.length - 1) this.activeCategoryIndex = this.folders.length - 1;
+      if (this.selectedFolderName !== null && !this.folders.some(folder => folder.name === this.selectedFolderName)) {
+        this.selectedFolderName = this.folders[this.activeCategoryIndex].name;
+      }
       const videos = this.videos;
       if (this.activeVideoIndex > videos.length - 1) this.activeVideoIndex = Math.max(videos.length - 1, 0);
       if (!videos.length) this.activeSection = 'category';
@@ -169,9 +174,13 @@ export class DownloadsComponent implements OnInit, OnDestroy {
   }
 
   private _handleStart() {
-    if (this.activeSection !== 'videos') return;
-    const video = this.videos[this.activeVideoIndex];
-    if (video) this._showVideoOptions(video);
+    if (this.activeSection === 'category') {
+      const folder = this.folders[this.activeCategoryIndex];
+      if (folder) void this._showFolderOptions(folder);
+    } else {
+      const video = this.videos[this.activeVideoIndex];
+      if (video) this._showVideoOptions(video);
+    }
   }
 
   selectFolder(index: number) {
@@ -196,7 +205,7 @@ export class DownloadsComponent implements OnInit, OnDestroy {
   }
 
   private _scrollVideoIntoView() {
-    this.videoItems?.get(this.activeVideoIndex)?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    this.catalogueGrid?.scrollToItem(this.activeVideoIndex);
   }
 
   onCategoryHover(index: number) {
@@ -293,6 +302,42 @@ export class DownloadsComponent implements OnInit, OnDestroy {
     this.activeSection = 'videos';
     this.activeVideoIndex = index;
     await this._showVideoOptions(video);
+  }
+
+  async performFolderRightClick(index: number) {
+    if (!this._canInput$.value || this.isShowingPlayer$.value) return;
+    const folder = this.folders[index];
+    if (!folder || folder.isRoot) return;
+    this.activeSection = 'category';
+    this.activeCategoryIndex = index;
+    this.activeVideoIndex = 0;
+    this._cdr.markForCheck();
+    await this._showFolderOptions(folder);
+  }
+
+  private async _showFolderOptions(folder: LocalFolder) {
+    if (folder.isRoot || !this._canInput$.value || this.isShowingPlayer$.value) return;
+    this._canInput$.next(false);
+    try {
+      const result = await this._dialogService.openMultiChoice(this.folderLabel(folder), null, [
+        { name: this._t('downloads.deleteFolder'), callback: () => {} },
+      ]);
+      if (result !== 0) return;
+      const confirmed = await this._dialogService.openConfirm(this._t('downloads.deleteFolderConfirm', { name: folder.name }));
+      if (!confirmed) return;
+      if (!await window.electronAPI.deleteDownloadFolder(folder.name)) {
+        await this._dialogService.openMessage(this._t('downloads.deleteFolderError'));
+        return;
+      }
+      this.activeSection = 'category';
+      this.activeVideoIndex = 0;
+      await this.loadData();
+    } catch {
+      await this._dialogService.openMessage(this._t('downloads.deleteFolderError'));
+    } finally {
+      this._canInput$.next(true);
+      this._cdr.markForCheck();
+    }
   }
 
   private async _showVideoOptions(video: LocalVideo) {

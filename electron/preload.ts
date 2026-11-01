@@ -30,6 +30,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getHome: (playlistId: number) => ipcRenderer.invoke('get-home', playlistId),
   getCategories: (playlistId: number, type: string, filter?: string) => ipcRenderer.invoke('get-categories', playlistId, type, filter),
   getChannels: (playlistId: number, type: string, category: string, filter?: string) => ipcRenderer.invoke('get-channels', playlistId, type, category, filter),
+  getChannelPage: (...args: any[]) => ipcRenderer.invoke('get-channel-page', ...args),
+  getSeriesInfo: (playlistId: number, name: string) => ipcRenderer.invoke('get-series-info', playlistId, name),
   getShowEpisodes: (playlistId: number, showName: string) => ipcRenderer.invoke('get-show-episodes', playlistId, showName),
   fetchSeriesEpisodes: (playlistId: number, channelId: number) => ipcRenderer.invoke('fetch-series-episodes', playlistId, channelId),
   getSeriesInfoMap: (playlistId: number) => ipcRenderer.invoke('get-series-info-map', playlistId),
@@ -50,7 +52,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   quit: () => ipcRenderer.invoke('quit'),
   openExternal: (url: string) => ipcRenderer.invoke('open-external', url),
   downloadEpg: (playlistId: number) => ipcRenderer.invoke('download-epg', playlistId),
-  getEpgPrograms: (playlistId: number) => ipcRenderer.invoke('get-epg-programs', playlistId),
+  getEpgPrograms: (playlistId: number, keys?: string[]) => ipcRenderer.invoke('get-epg-programs', playlistId, keys),
   getEpgDay: (playlistId: number, channelKey: string) => ipcRenderer.invoke('get-epg-day', playlistId, channelKey),
   favouriteChannel: (channelId: number, isFavourite: boolean) => ipcRenderer.invoke('favourite-channel', channelId, isFavourite),
   updatePlaylist: (playlistId: number, playlistInfo: any) => ipcRenderer.invoke('update-playlist', playlistId, playlistInfo),
@@ -64,6 +66,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   listDownloads: () => ipcRenderer.invoke('list-downloads'),
   getDownloadsCount: () => ipcRenderer.invoke('get-downloads-count'),
   deleteDownload: (filePath: string) => ipcRenderer.invoke('delete-download', filePath),
+  deleteDownloadFolder: (name: string) => ipcRenderer.invoke('delete-download-folder', name),
   saveDownloadProgress: (filePath: string, currentTime: number, duration?: number) =>
     ipcRenderer.invoke('save-download-progress', filePath, currentTime, duration),
   probeLocalDuration: (filePath: string, currentTime?: number) =>

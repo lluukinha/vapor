@@ -634,13 +634,16 @@ export const cancelDownload = () => {
 
 export const isDownloading = () => !!activeJob;
 
-const toLocalVideo = (dir: string, folderName: string, isRoot: boolean, fileName: string): LocalVideo => {
+const toLocalVideo = async (dir: string, folderName: string, fileName: string): Promise<LocalVideo> => {
   const filePath = path.join(dir, fileName);
-  const sidecar = readSidecar(filePath);
+  let sidecar: Sidecar | null = null;
+  try { sidecar = JSON.parse(await fs.promises.readFile(sidecarPathFor(filePath),'utf-8')); } catch {}
   const posterPath = sidecar?.poster ? path.join(dir, sidecar.poster) : null;
 
   let size = 0;
-  try { size = fs.statSync(filePath).size; } catch {}
+  try { size = (await fs.promises.stat(filePath)).size; } catch {}
+  let poster: string | null = null;
+  if (posterPath) { try { await fs.promises.access(posterPath); poster=posterPath; } catch {} }
 
   return {
     // Everything falls back to the file itself: a video copied in by hand needs no sidecar.
@@ -648,7 +651,7 @@ const toLocalVideo = (dir: string, folderName: string, isRoot: boolean, fileName
     fileName,
     filePath,
     folder: folderName,
-    poster: posterPath && fs.existsSync(posterPath) ? posterPath : null,
+    poster,
     duration: sidecar?.duration ?? 0,
     currentTime: sidecar?.currentTime ?? 0,
     plot: sidecar?.plot ?? null,
@@ -659,9 +662,9 @@ const toLocalVideo = (dir: string, folderName: string, isRoot: boolean, fileName
   };
 };
 
-const listVideoFiles = (dir: string): string[] => {
+const listVideoFiles = async (dir: string): Promise<string[]> => {
   try {
-    return fs.readdirSync(dir, { withFileTypes: true })
+    return (await fs.promises.readdir(dir, { withFileTypes: true }))
       .filter(entry => entry.isFile() && VIDEO_EXTENSIONS.includes(path.extname(entry.name).toLowerCase()))
       .map(entry => entry.name)
       .sort((a, b) => a.localeCompare(b));
@@ -671,26 +674,27 @@ const listVideoFiles = (dir: string): string[] => {
 };
 
 /** Reads the Downloads tree off disk. Driven by the video files, not by the sidecars. */
-export const listDownloads = (): LocalFolder[] => {
+export const listDownloads = async (): Promise<LocalFolder[]> => {
   const root = downloadsDir();
-  if (!fs.existsSync(root)) return [];
+  let entries: fs.Dirent[];
+  try { entries = await fs.promises.readdir(root, { withFileTypes: true }); } catch { return []; }
 
   const folders: LocalFolder[] = [];
 
   // Files dropped straight into Downloads/ still need to be reachable.
-  const rootVideos = listVideoFiles(root);
+  const rootVideos = await listVideoFiles(root);
   if (rootVideos.length) {
     folders.push({
       name: '',
       isRoot: true,
-      videos: rootVideos.map(file => toLocalVideo(root, '', true, file)),
+      videos: await readVideos(root, '', rootVideos),
     });
   }
 
   // Named folders (series) first and alphabetical, since those are the ones you go looking for
   // by name; date folders after them, newest first.
   const isDateFolder = (name: string) => /^\d{4}-\d{2}-\d{2}$/.test(name);
-  const dirs = fs.readdirSync(root, { withFileTypes: true })
+  const dirs = entries
     .filter(entry => entry.isDirectory())
     .map(entry => entry.name)
     .sort((a, b) => {
@@ -701,16 +705,34 @@ export const listDownloads = (): LocalFolder[] => {
     });
 
   for (const name of dirs) {
-    const videos = listVideoFiles(path.join(root, name))
-      .map(file => toLocalVideo(path.join(root, name), name, false, file));
+    const videos = await readVideos(path.join(root,name),name,await listVideoFiles(path.join(root,name)));
     if (videos.length) folders.push({ name, isRoot: false, videos });
   }
 
   return folders;
 };
 
-export const countDownloads = (): number =>
-  listDownloads().reduce((total, folder) => total + folder.videos.length, 0);
+async function readVideos(dir: string, folderName: string, files: string[]): Promise<LocalVideo[]> {
+  const videos: LocalVideo[]=[];
+  for (let i=0;i<files.length;i+=16) {
+    videos.push(...await Promise.all(files.slice(i,i+16).map(file=>toLocalVideo(dir,folderName,file))));
+  }
+  return videos;
+}
+
+export const countDownloads = async (): Promise<number> => {
+  const root = downloadsDir();
+  try {
+    const entries = await fs.promises.readdir(root, { withFileTypes: true });
+    const isVideo = (entry: fs.Dirent) => entry.isFile() && VIDEO_EXTENSIONS.includes(path.extname(entry.name).toLowerCase());
+    let count = entries.filter(isVideo).length;
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      try { count += (await fs.promises.readdir(path.join(root, entry.name), { withFileTypes: true })).filter(isVideo).length; } catch {}
+    }
+    return count;
+  } catch { return 0; }
+};
 
 export const deleteDownload = (filePath: string): boolean => {
   if (!isInsideDownloads(filePath) || !fs.existsSync(filePath)) return false;
@@ -730,6 +752,23 @@ export const deleteDownload = (filePath: string): boolean => {
   } catch {}
 
   return true;
+};
+
+/** Deletes a real child folder, including its videos, posters and metadata. */
+export const deleteDownloadFolder = async (name: string): Promise<boolean> => {
+  if (activeJob || typeof name !== 'string' || !name || name === '.' || name === '..' || path.basename(name) !== name) return false;
+  try {
+    const root = downloadsDir();
+    const target = path.join(root, name);
+    const stat = await fs.promises.lstat(target);
+    if (!stat.isDirectory() || stat.isSymbolicLink()) return false;
+    const [realRoot, realTarget] = await Promise.all([fs.promises.realpath(root), fs.promises.realpath(target)]);
+    if (activeJob || path.dirname(realTarget) !== realRoot) return false;
+    await fs.promises.rm(realTarget, { recursive: true, force: false, maxRetries: 2, retryDelay: 100 });
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 /** Stores the resume position (and a probed duration) without touching the database. */

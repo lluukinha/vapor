@@ -118,7 +118,7 @@ declare global {
       updateSettings(name: string, pin: string, language: string): any;
       saveBackground(filename: string, buffer: ArrayBuffer): Promise<boolean>;
       removeBackground(): Promise<boolean>;
-      getBackground(): Promise<{ buffer: ArrayBuffer; filename: string } | null>;
+      getBackground(): Promise<{ url: string; filename: string } | null>;
       openBackgroundsFolder(): Promise<void>;
       listBackgrounds(): Promise<string[]>;
       setBackground(filename: string): Promise<boolean>;
@@ -130,6 +130,8 @@ declare global {
       getHome(playlistId: number): any[];
       getCategories(playlistId: number, type: string, filter?: string): Observable<{ name: string, quantity: number, isFullyLocked: number, isFullyHidden: number }[]>;
       getChannels(playlistId: number, type: string, category: string, filter?: string): Observable<IChannel[]>;
+      getChannelPage(playlistId: number, type: string, category: string, filter: string, showHidden: boolean, offset: number, limit: number): Promise<{ items: IChannel[]; hasMore: boolean }>;
+      getSeriesInfo(playlistId: number, name: string): Promise<any>;
       getShowEpisodes(playlistId: number, showName: string): Promise<IChannel[]>;
       fetchSeriesEpisodes(playlistId: number, channelId: number): Promise<{ success: boolean }>;
       getSeriesInfoMap(playlistId: number): Promise<Record<string, { seriesId: number; name: string; cover: string; backdrop: string; plot: string; cast: string; director: string; genre: string; releaseDate: string; rating: string; episodesFetched: number }>>;
@@ -150,7 +152,7 @@ declare global {
       quit(): void;
       openExternal(url: string): Promise<void>;
       downloadEpg(playlistId: number): Promise<void>;
-      getEpgPrograms(playlistId: number): Promise<Record<string, EpgProgram> | null>;
+      getEpgPrograms(playlistId: number, keys?: string[]): Promise<Record<string, EpgProgram> | null>;
       getEpgDay(playlistId: number, channelKey: string): Promise<EpgEntry[] | null>;
       favouriteChannel(channelId: number, isFavourite: boolean): Promise<void>;
       updatePlaylist(playlistId: number, playlistInfo: any): Promise<boolean>;
@@ -164,6 +166,7 @@ declare global {
       listDownloads(): Promise<LocalFolder[]>;
       getDownloadsCount(): Promise<number>;
       deleteDownload(filePath: string): Promise<boolean>;
+      deleteDownloadFolder(name: string): Promise<boolean>;
       saveDownloadProgress(filePath: string, currentTime: number, duration?: number): Promise<void>;
       probeLocalDuration(filePath: string, currentTime?: number): Promise<number>;
       getLocalMediaInfo(filePath: string): Promise<LocalMediaInfo>;

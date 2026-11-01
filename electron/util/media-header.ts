@@ -17,6 +17,8 @@ const MAX_ELEMENT_BYTES = 4 * 1024 * 1024;
 
 export interface MediaHeader {
   directPlay: boolean;
+  videoCodec?: string;
+  audioCodec?: string;
   duration: number;   // seconds, 0 when the header does not say
 }
 
@@ -307,7 +309,8 @@ export const readMediaHeader = (filePath: string): MediaHeader | null => {
     fd = fs.openSync(filePath, 'r');
     const parsed = reader(fd, fs.fstatSync(fd).size);
     if (!parsed) return null;
-    return { directPlay: isDirectlyPlayable(parsed.streams), duration: parsed.duration };
+    return { directPlay: isDirectlyPlayable(parsed.streams), duration: parsed.duration,
+      videoCodec: parsed.streams.find(s=>s.kind==='video')?.codec, audioCodec: parsed.streams.find(s=>s.kind==='audio')?.codec };
   } catch {
     return null;
   } finally {
