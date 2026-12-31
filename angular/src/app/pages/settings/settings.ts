@@ -10,7 +10,9 @@ import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { ActionBarComponent } from "../../components/action-bar/action-bar";
 import { ControllerActionComponent } from "../../components/controller-action/controller-action";
 
-type NavItem = 'name' | 'pin' | 'language' | 'deleteMoviesHistory' | 'deleteSeriesHistory' | 'chooseBg' | 'openFolder';
+import type { LayoutResolution } from '../../../types/electron';
+
+type NavItem = 'resolution' | 'name' | 'pin' | 'language' | 'deleteMoviesHistory' | 'deleteSeriesHistory' | 'chooseBg' | 'openFolder';
 
 @Component({
   standalone: true,
@@ -35,13 +37,49 @@ export class SettingsComponent implements OnInit, OnDestroy {
   public readonly availableLangs = this._transloco.getAvailableLangs() as string[];
   public readonly MediaTypeEnum = MediaTypeEnum;
 
-  private readonly _navItems: NavItem[] = ['name', 'pin', 'language', 'chooseBg', 'openFolder'];
+  private readonly _navItems: NavItem[] = ['name', 'pin', 'language', 'resolution', 'chooseBg', 'openFolder'];
 
   public activeSettingIndex = 0;
   public systemName$ = this._system.systemName$;
   public backgroundFile$ = this._system.backgroundFile$;
   public name = '';
   public pin = '';
+
+  layout?: LayoutResolution;
+  private unsubscribeResolution?: () => void;
+
+  resolutionLabel(size: { width: number; height: number }, auto = false) {
+    const dimensions = size.width + ' × ' + size.height;
+    return auto ? this._transloco.translate('settings.automatic') + ' · ' + dimensions : dimensions;
+  }
+
+  get currentResolution() {
+    const layout = this.layout;
+    if (!layout) return '';
+    const choice = layout.options.find(option => option.height === layout.selected);
+    return this.resolutionLabel(choice ?? layout.automatic, !choice);
+  }
+
+  async chooseResolution() {
+    if (!this.layout || !this._canInput$.value) return;
+    this._canInput$.next(false);
+    try {
+      const layout = this.layout;
+      const options = [layout.automatic, ...layout.options].map((size, index) => {
+        const height = index === 0 ? 0 : size.height;
+        return {
+          name: (layout.selected === height ? '✓ ' : '') + this.resolutionLabel(size, index === 0),
+          callback: () => window.electronAPI.setResolution(height),
+        };
+      });
+      const result = await this._dialogService.openMultiChoice(
+        this._transloco.translate('settings.resolution'), null, options);
+      if (result != null) this.layout = await options[result].callback();
+    } finally {
+      this._canInput$.next(true);
+      this._cdr.markForCheck();
+    }
+  }
 
   get activeLang(): string {
     return this._transloco.getActiveLang();
@@ -58,6 +96,11 @@ export class SettingsComponent implements OnInit, OnDestroy {
   }
 
   async ngOnInit() {
+    this.unsubscribeResolution = window.electronAPI.onResolutionChanged?.(layout => {
+      this.layout = layout;
+      this._cdr.markForCheck();
+    });
+    this.layout = await window.electronAPI.getResolution?.();
     const settings = await firstValueFrom(this._system.settings$);
     this.name = settings?.name ?? '';
     this.pin = settings?.pin ?? '';
@@ -95,6 +138,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
     switch (this._navItems[this.activeSettingIndex]) {
       case 'name':       this.editName(); break;
       case 'pin':        this.editPin(); break;
+      case 'resolution': this.chooseResolution(); break;
       case 'language':             this._cycleLang(); break;
       case 'deleteMoviesHistory':  this.deleteHistory(MediaTypeEnum.VOD); break;
       case 'deleteSeriesHistory':  this.deleteHistory(MediaTypeEnum.SERIES); break;
@@ -185,6 +229,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.unsubscribeResolution?.();
     this._destroy$.next();
     this._destroy$.complete();
   }

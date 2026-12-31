@@ -17,6 +17,13 @@ contextBridge.exposeInMainWorld('iptv', {
 
 contextBridge.exposeInMainWorld('electronAPI', {
   launchContext,
+  getResolution: () => ipcRenderer.invoke('get-resolution'),
+  setResolution: (height: number) => ipcRenderer.invoke('set-resolution', height),
+  onResolutionChanged: (callback: (layout: unknown) => void) => {
+    const listener = (_event: unknown, layout: unknown) => callback(layout);
+    ipcRenderer.on('resolution-changed', listener);
+    return () => ipcRenderer.removeListener('resolution-changed', listener);
+  },
   setTextInputActive: (active: boolean) => ipcRenderer.send('text-input-active', active),
   getNativeInputState: () => ipcRenderer.invoke('get-native-input-state'),
   onNativeInputState: (callback: (state: unknown) => void) => {

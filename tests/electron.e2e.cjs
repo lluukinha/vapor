@@ -72,7 +72,7 @@ async function run(){
   // Keep the actual main/preload intact. Adapt only its development-server/window launch.
   const Module=require('module'),load=Module._load;const mainFile=path.join(root,'dist-electron/main.js');
   class TestWindow extends BrowserWindow{
-    constructor(options){super({...options,show:false,fullscreen:false,width:1280,height:800,webPreferences:{...options.webPreferences,backgroundThrottling:false}});win=this;
+    constructor(options){super({...options,show:false,fullscreen:false,width:1280,height:720,webPreferences:{...options.webPreferences,backgroundThrottling:false}});win=this;
       this.loadURL=()=>this.loadFile(path.join(root,'angular/dist/e2e/browser/index.html'));
       this.webContents.on('console-message',details=>{if(details.level==='error')report.rendererErrors.push(String(details.message));});
     }
@@ -91,7 +91,28 @@ async function run(){
   await evaluate(`window.electronAPI.setDefaultPlaylist(${id})`);await evaluate(`window.ng.getComponent(document.querySelector('app-root'))._system.loadSettings()`);
   const pages=await evaluate(`(async()=>{const first=await window.electronAPI.getChannelPage(${id},'live','Live','',false,0,150);const second=await window.electronAPI.getChannelPage(${id},'live','Live','',false,150,150);return [...first.items,...second.items].map(c=>c.name)})()`);
   assert.equal(pages[0],'Channel 330');assert.equal(pages[150],'Channel 180');assert.equal(new Set(pages).size,300);check('import dialog reaches real worker and preserves ordering across pages');
-  await navigate('settings','app-settings');await evaluate(`(async()=>{const p=window.ng.getComponent(document.querySelector('app-settings'));await p.setLanguage('pt-BR');await window.electronAPI.updateSettings('Persisted fixture','5678','en');})()`);
+  await navigate('settings','app-settings');
+  const layout = await evaluate('window.electronAPI.getResolution()');
+  if (layout.options.some(o => o.height === 720)) {
+    await evaluate('window.electronAPI.setResolution(720)');
+    await waitFor('Math.abs(innerHeight - 720) <= 1 && document.querySelector("#resolution")?.textContent.includes("720")', 4000);
+    assert.ok(await evaluate('document.querySelector("app-settings p").getBoundingClientRect().bottom <= innerHeight - 56'));
+    assert.equal((await evaluate('window.electronAPI.setResolution(-1)')).selected, 720);
+    assert.equal(fs.readFileSync(path.join(scratch, 'layout-height'), 'utf8'), '720');
+    await evaluate('window.electronAPI.setResolution(0)');
+  }
+  win.setContentSize(1000, 700);
+  const resizeDeadline = Date.now() + 4000;
+  while (Date.now() < resizeDeadline) {
+    const [width, height] = win.getContentSize();
+    if (Math.abs(width - height * 16 / 9) <= 1) break;
+    await delay(50);
+  }
+  const [width, height] = win.getContentSize();
+  assert.ok(Math.abs(width - height * 16 / 9) <= 1);
+  win.setContentSize(1280, 720);
+  check('window restores 16:9 and Settings fits the 720p layout');
+  await evaluate(`(async()=>{const p=window.ng.getComponent(document.querySelector('app-settings'));await p.setLanguage('pt-BR');await window.electronAPI.updateSettings('Persisted fixture','5678','en');})()`);
   const reloaded=new Promise(resolve=>win.webContents.once('did-finish-load',resolve));win.webContents.reload();await reloaded;await waitFor(`!!window.ng&&!!document.querySelector('app-home')`);
   const saved=await evaluate(`window.electronAPI.getSettings()`);assert.equal(saved.name,'Persisted fixture');assert.equal(saved.pin,'5678');assert.equal(saved.defaultPlaylistId,id);check('settings/default playlist survive renderer reload');
   await navigate('channels','app-channels');await evaluate(`(async()=>{const p=window.ng.getComponent(document.querySelector('app-channels'));await p.selectCategory({name:'Live',quantity:330},0);})()`);

@@ -30,6 +30,8 @@
     "backgroundFolderHint": "Coloque arquivos de imagem ou vídeo na pasta de planos de fundo e eles aparecerão como opções.",
     "usingDefaultBackground": "Usando plano de fundo padrão",
     "uploadImageOrVideo": "Enviar imagem ou vídeo",
+    "resolution": "Resolução da interface",
+    "automatic": "Automática",
     "language": "Idioma",
     "deleteMoviesHistory": "Apagar histórico de filmes",
     "deleteSeriesHistory": "Apagar histórico de séries",

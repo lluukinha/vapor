@@ -30,6 +30,8 @@
     "backgroundFolderHint": "Place image or video files in the backgrounds folder and they will appear as options.",
     "usingDefaultBackground": "Using default background",
     "uploadImageOrVideo": "Upload image or video",
+    "resolution": "Interface resolution",
+    "automatic": "Automatic",
     "language": "Language",
     "deleteMoviesHistory": "Delete movies history",
     "deleteSeriesHistory": "Delete series history",

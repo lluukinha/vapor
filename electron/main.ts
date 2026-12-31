@@ -1,8 +1,9 @@
 // This side-effect import must stay first: GTK reads its IM module during startup.
 import './util/steam-text-input';
-import { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker, shell } from 'electron';
+import { app, BrowserWindow, dialog, screen, ipcMain, powerSaveBlocker, shell } from 'electron';
 import path from 'path';
 import fs from 'fs';
+import { fitWidescreen, layoutResolutions } from './util/resolution';
 import { systemFfmpeg } from './util/ffmpeg';
 import { killGlobalProcess, proxyServer } from './util/proxy-server';
 import { saveUserData, downloadsDir, ensureDir, isInsideDownloads } from './util/file-storage';
@@ -76,9 +77,76 @@ ipcMain.on('text-input-active', (event, active: unknown) => {
   updateNativeInputActivity();
 });
 
+function configureResolution(window: BrowserWindow) {
+  const file = path.join(app.getPath('userData'), 'layout-height');
+  let preferred = 0;
+  if (fs.existsSync(file)) {
+    try { preferred = Number(fs.readFileSync(file, 'utf8')); }
+    catch (error) { console.warn('Cannot read layout preference', error); }
+  }
+  const state = () => {
+    const display = screen.getDisplayMatching(window.getBounds());
+    return layoutResolutions(display.size, display.scaleFactor, preferred,
+      window.isFullScreen() ? undefined : window.getContentSize()[1]);
+  };
+  const apply = () => {
+    const layout = state();
+    const [, height] = window.getContentSize();
+    if (height > 0) {
+      window.webContents.setZoomFactor(height / (layout.selected || layout.automatic.height));
+    }
+    window.webContents.send('resolution-changed', layout);
+    return layout;
+  };
+  ipcMain.handle('get-resolution', state);
+  ipcMain.handle('set-resolution', (event, height: number) => {
+    if (event.sender !== window.webContents ||
+        (height !== 0 && !state().options.some(option => option.height === height))) return state();
+    fs.writeFileSync(file, String(height));
+    preferred = height;
+    return apply();
+  });
+  window.webContents.on('did-finish-load', apply);
+  // Some compositors ignore aspect hints. Correct the content size after
+  // a resize without fighting the compositor during the drag.
+  let timer: NodeJS.Timeout | undefined;
+  let previous = window.getContentSize();
+  const resize = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const [width, height] = window.getContentSize();
+      if (!window.isFullScreen() && !window.isMaximized() && Math.abs(width - height * 16 / 9) > 1) {
+        const byWidth = Math.abs(width - previous[0]) >= Math.abs(height - previous[1]) * 16 / 9;
+        const display = screen.getDisplayMatching(window.getBounds());
+        const limit = fitWidescreen(display.workAreaSize);
+        const units = Math.min(limit.height / 9, Math.max(1, Math.round(byWidth ? width / 16 : height / 9)));
+        window.setContentSize(units * 16, units * 9);
+      }
+      previous = window.getContentSize();
+      apply();
+    }, 100);
+  };
+  window.on('resize', resize);
+  window.on('enter-full-screen', apply);
+  window.on('leave-full-screen', resize);
+  window.on('move', resize);
+  screen.on('display-metrics-changed', apply);
+  window.once('closed', () => {
+    clearTimeout(timer);
+    screen.off('display-metrics-changed', apply);
+    ipcMain.removeHandler('get-resolution');
+    ipcMain.removeHandler('set-resolution');
+  });
+}
+
 function createWindow() {
   const isDev = !app.isPackaged;
+  const area = screen.getPrimaryDisplay().workAreaSize;
+  const initial = fitWidescreen({ width: Math.min(1280, area.width), height: area.height - 60 });
   win = new BrowserWindow({
+    ...initial,
+    useContentSize: true,
+    maximizable: !isDev,
     fullscreen: !isDev,
     autoHideMenuBar: true,
     title: 'MT-TV IPTV',
@@ -90,6 +158,8 @@ function createWindow() {
     }
   });
 
+  if (isDev) win.setAspectRatio(16 / 9);
+  configureResolution(win);
   win.on('focus', updateNativeInputActivity);
   win.on('blur', () => nativeInput.setActive(false));
   win.on('closed', () => nativeInput.setActive(false));

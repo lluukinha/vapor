@@ -1,11 +1,11 @@
-<div class="flex h-[calc(100%-56px)] flex-col w-full p-8 gap-8">
+<div class="flex h-[calc(100%-56px)] flex-col w-full px-8 py-4 gap-4 overflow-y-auto">
 
   <div class="flex w-full items-center justify-center">
     <span class="text-4xl font-semibold">{{ 'settings.title' | transloco }}</span>
   </div>
 
   <div class="flex flex-col items-center justify-center flex-1">
-    <div class="flex flex-col gap-6 w-full max-w-sm">
+    <div class="flex flex-col gap-4 w-full max-w-sm">
 
       <div class="flex flex-col gap-2">
         <label class="text-gray-400 text-sm uppercase tracking-wider">{{ 'settings.appName' | transloco }}</label>
@@ -50,6 +50,19 @@
             <span class="ml-3 text-gray-400 text-sm">{{ availableLangs.join(' / ').toUpperCase() }}</span>
           }
         </div>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <label for="resolution" class="text-gray-400 text-sm uppercase tracking-wider">{{ 'settings.resolution' | transloco }}</label>
+        <button id="resolution" type="button" (click)="chooseResolution()"
+          class="flex items-center justify-between bg-gray-800 border rounded-sm px-4 py-3 transition-colors cursor-pointer text-lg"
+          [class.border-white]="isActiveItem('resolution')"
+          [class.border-gray-600]="!isActiveItem('resolution')">
+          {{ currentResolution }}
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" class="size-5 text-gray-400">
+            <path d="m5 7 5 5 5-5" stroke-width="1.5" />
+          </svg>
+        </button>
       </div>
 
       <div class="flex flex-col gap-3">

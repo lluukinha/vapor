@@ -4,6 +4,12 @@ import { IChannel } from "../app/models/channel.model";
 
 export {};
 
+export interface LayoutResolution {
+  automatic: { width: number; height: number };
+  options: { width: number; height: number }[];
+  selected: number;
+}
+
 export interface NativeGamepad {
   id: number;
   name: string;
@@ -124,6 +130,9 @@ export interface RecordingStopResult {
 declare global {
   interface Window {
     electronAPI: {
+      getResolution(): Promise<LayoutResolution>;
+      setResolution(height: number): Promise<LayoutResolution>;
+      onResolutionChanged(callback: (layout: LayoutResolution) => void): () => void;
       getNativeInputState(): Promise<NativeInputState>;
       setTextInputActive?(active: boolean): void;
       onNativeInputState(callback: (state: NativeInputState) => void): () => void;

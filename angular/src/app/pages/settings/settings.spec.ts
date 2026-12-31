@@ -34,3 +34,27 @@ describe('background selection',()=>{
     dialog.openMultiChoice.mockResolvedValue(0);await p.chooseBg();expect(api.removeBackground).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('interface resolution', () => {
+  it('opens from the controller, applies the choice and responds to display changes', async () => {
+    const automatic = { width: 1280, height: 800 };
+    const layout = { automatic, selected: 0, options: [{ width: 1152, height: 720 }, automatic] };
+    const onResolutionChanged = vi.fn(() => vi.fn());
+    const setResolution = vi.fn().mockResolvedValue({ ...layout, selected: 720 });
+    const { component, dialog, buttons } = unit(SettingsComponent, { api: {
+      getResolution: vi.fn().mockResolvedValue(layout), onResolutionChanged, setResolution,
+    } });
+    await component.ngOnInit();
+    expect(component.currentResolution).toContain('1280 × 800');
+    dialog.openMultiChoice.mockResolvedValue(1);
+    for (const action of ['down', 'down', 'down', 'confirm']) buttons.next(action);
+    await vi.waitFor(() => expect(component.currentResolution).toBe('1152 × 720'));
+    expect(setResolution).toHaveBeenCalledWith(720);
+    const listener = (onResolutionChanged.mock.calls[0] as any)[0];
+    listener({ ...layout, automatic: { width: 3840, height: 2160 } });
+    expect(component.currentResolution).toContain('3840 × 2160');
+    dialog.openMultiChoice.mockResolvedValue(null);
+    await component.chooseResolution();
+    expect(setResolution).toHaveBeenCalledTimes(1);
+  });
+});
