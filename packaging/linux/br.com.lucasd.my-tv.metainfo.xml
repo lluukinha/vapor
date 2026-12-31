@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>br.com.lucasd.my-tv</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>ISC</project_license>
+  <name>My-tv</name>
+  <summary>Watch live TV and listen to radio from your own playlists</summary>
+  <developer id="br.com.lucasd">
+    <name>Lucas D.S.</name>
+  </developer>
+  <description>
+    <p>Browse live channels, radio stations, movies and series with a controller or keyboard. Bring your own playlist or provider account. My-tv does not include channels or a subscription.</p>
+    <p>Use the program guide to see what is on, save favorite channels and resume watching where you left off. You can also record live TV and download movies and episodes for offline viewing when your provider permits it.</p>
+  </description>
+  <launchable type="desktop-id">br.com.lucasd.my-tv.desktop</launchable>
+  <url type="homepage">https://my-tv.app/</url>
+  <url type="donation">https://buymeacoffee.com/lluukinha</url>
+  <provides>
+    <binary>my-tv</binary>
+  </provides>
+  <supports>
+    <control>keyboard</control>
+    <control>gamepad</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Browse live channels, movies and series from the home screen</caption>
+      <image type="source" width="1280" height="720">https://my-tv.app/screenshots/home.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Preview a live channel and browse the program guide with sample listings</caption>
+      <image type="source" width="1280" height="720">https://my-tv.app/screenshots/channels.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Choose the interface resolution, language and background</caption>
+      <image type="source" width="1280" height="720">https://my-tv.app/screenshots/settings.png</image>
+    </screenshot>
+  </screenshots>
+  <releases>
+    <release version="1.0.0" date="2026-12-31">
+      <description>
+        <p>Choose an interface resolution for your display and open the About dialog to find project updates.</p>
+      </description>
+    </release>
+  </releases>
+</component>

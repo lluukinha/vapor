@@ -10,3 +10,13 @@ resources/ffmpeg-mac/
 resources/native-input/
 test-results/
 angular/coverage/
+
+# Local IPTV provider exports
+/live_streams.json
+/vod_streams.json
+/sample_xtream.json
+/series_info_sample.json
+
+# Local development tool settings
+/.claude/settings.local.json
+/.serena/

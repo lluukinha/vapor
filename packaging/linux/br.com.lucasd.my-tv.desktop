@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=My-tv
+GenericName=IPTV Player
+Comment=Watch live TV and listen to radio from your own playlists
+Exec=my-tv
+Icon=br.com.lucasd.my-tv
+Terminal=false
+Categories=AudioVideo;Video;Player;
+Keywords=IPTV;TV;radio;playlist;streaming;recording;
+StartupWMClass=My-tv
