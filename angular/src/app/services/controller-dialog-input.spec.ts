@@ -5,6 +5,9 @@ import { GamepadService } from './gamepad.service';
 import { SystemService } from './system.service';
 import { PinDialog } from '../components/pin-dialog/pin-dialog';
 import { MultiChoiceDialog } from '../components/multi-choice-dialog/multi-choice-dialog';
+import { ImportPlaylistDialog } from '../components/import-playlist-dialog/import-playlist-dialog';
+import { DialogService } from './dialog.service';
+import { TranslocoService } from '@jsverse/transloco';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 
 describe('Steam desktop keyboard emulation inside controller dialogs', () => {
@@ -30,6 +33,8 @@ describe('Steam desktop keyboard emulation inside controller dialogs', () => {
       { provide: SystemService, useValue: { settings$: new BehaviorSubject({ pin: '1234' }) } },
       { provide: ChangeDetectorRef, useValue: { markForCheck: vi.fn() } },
       { provide: MAT_DIALOG_DATA, useValue: { options: [{ name: 'Options' }] } },
+      { provide: DialogService, useValue: { openInput: vi.fn().mockResolvedValue('My playlist') } },
+      { provide: TranslocoService, useValue: { translate: (key: string) => key } },
     ] });
     service = TestBed.inject(GamepadService);
     send();
@@ -155,5 +160,35 @@ describe('Steam desktop keyboard emulation inside controller dialogs', () => {
     vi.advanceTimersByTime(100);
     expect(local).toHaveBeenCalledTimes(2);
     expect(actions).not.toHaveBeenCalled();
+  });
+  // Without native device access (Flatpak without hidraw), Steam's desktop layout only sends keys.
+  it('A opens the selected import field when only emulated keys are available', async () => {
+    receive({ available: true, active: true, controllers: [] });
+    const ref = { close: vi.fn() };
+    const dialog = TestBed.runInInjectionContext(() => new ImportPlaylistDialog(ref as any));
+    dialogs.push(dialog);
+    container.addEventListener('keydown', event => dialog.onKeyDown(event));
+    emulated('Enter');
+    await Promise.resolve(); await Promise.resolve();
+    expect(TestBed.inject(DialogService).openInput).toHaveBeenCalledWith('', 'importPlaylist.fieldName');
+    expect(dialog.values.name).toBe('My playlist');
+    vi.advanceTimersByTime(201);
+    emulated('Escape');
+    expect(ref.close).toHaveBeenCalledTimes(1);
+  });
+  it('A enters PIN digits when only emulated keys are available', async () => {
+    receive({ available: true, active: true, controllers: [] });
+    const ref = { close: vi.fn() };
+    const dialog = TestBed.runInInjectionContext(() => new PinDialog(ref as any, null));
+    dialog.containerRef = new ElementRef(container);
+    dialogs.push(dialog);
+    container.addEventListener('keydown', event => dialog.onKeyDown(event));
+    for (let digit = 1; digit <= 4; digit++) {
+      dialog.activeKeyIndex = digit - 1;
+      emulated('Enter');
+      vi.advanceTimersByTime(201);
+    }
+    await Promise.resolve();
+    expect(ref.close.mock.calls).toEqual([[true]]);
   });
 });

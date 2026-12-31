@@ -1,6 +1,6 @@
 {
   "name": "my-tv",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "MY-TV IPTV",
   "main": "dist-electron/main.js",
   "build": {

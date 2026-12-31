@@ -30,6 +30,7 @@ export class PinDialog implements AfterViewInit, OnDestroy {
   // 3×4 grid: rows 0-2 are digits 1-9, row 3 is [⌫, 0, ✓]
   public readonly keypad = ['1','2','3','4','5','6','7','8','9','⌫','0','✓'];
   public activeKeyIndex = 0;
+  private _typing = false;
 
   constructor(
     public dialogRef: MatDialogRef<PinDialog>,
@@ -38,6 +39,7 @@ export class PinDialog implements AfterViewInit, OnDestroy {
     this._gamepad.buttonPressed$
       .pipe(takeUntil(this._destroy$))
       .subscribe(button => {
+        this._typing = false;
         switch (button) {
           case 'up':        this._moveKey(0, -1); break;
           case 'down':      this._moveKey(0,  1); break;
@@ -89,10 +91,15 @@ export class PinDialog implements AfterViewInit, OnDestroy {
   onKeyDown(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing) return;
     if (/^\d$/.test(event.key)) {
+      this._typing = true;
       this.pressKey(event.key);
     } else if (event.key === 'Backspace') {
+      this._typing = true;
       this.pressKey('⌫');
     } else if (event.key === 'Enter') {
+      // Unless digits were typed, Enter may be a controller's A button: let
+      // GamepadService map it, so it can press the highlighted key.
+      if (!this._typing) return;
       this.pressKey('✓');
     } else if (event.key === 'Escape') {
       this.cancel();

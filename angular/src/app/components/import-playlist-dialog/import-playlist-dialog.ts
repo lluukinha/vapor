@@ -178,12 +178,11 @@ export class ImportPlaylistDialog implements AfterViewInit, OnDestroy {
   }
 
   onKeyDown(event: KeyboardEvent) {
+    // Enter is left to GamepadService: it edits the selected field in the Steam
+    // desktop profile (A sends Enter) and imports in the ordinary keyboard profile.
     if (event.key === 'Escape') {
       event.stopPropagation();
       this.closeDialog();
-    } else if (event.key === 'Enter') {
-      event.stopPropagation();
-      this.import();
     }
   }
 
