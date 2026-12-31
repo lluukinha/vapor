@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { getFfmpegPath } from './ffmpeg';
 import { app } from 'electron';
 import path from 'path';
@@ -15,7 +16,6 @@ const durationCache = new Map<string, number>();
 
 const VIDEO_EXTENSIONS = ['.mp4', '.mkv', '.avi', '.mov', '.webm'];
 
-
 export const killGlobalProcess = async () => {
   if (!!currentFfmpeg) await killProcess(currentFfmpeg);
 }
@@ -26,15 +26,15 @@ const isVod = (url: string): boolean => {
 }
 
 const handleDurationEndpoint = async (req: http.IncomingMessage, res: http.ServerResponse) => {
-  const url = new URL(req.url ?? '', `http://localhost:${3333}`);
+  const url = new URL(req.url ?? '', 'http://127.0.0.1');
   const target = url.searchParams.get('url');
 
-  res.setHeader('Access-Control-Allow-Origin', '*');
   if (!target) {
     res.writeHead(400);
     return res.end();
   }
 
+  if (!isRemoteUrl(target)) return res.writeHead(403).end();
   try {
     const duration = !durationCache.has(target) ? await probeWithRetry(target) : durationCache.get(target);
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -48,7 +48,7 @@ const handleDurationEndpoint = async (req: http.IncomingMessage, res: http.Serve
 };
 
 const handleStreamEndpoint = async (req: http.IncomingMessage, res: http.ServerResponse) => {
-  const url = new URL(req.url ?? '', `http://localhost:${3333}`);
+  const url = new URL(req.url ?? '', 'http://127.0.0.1');
   const target = url.searchParams.get('url');
   const seekTo = parseFloat(url.searchParams.get('seek') || '0');
 
@@ -57,9 +57,6 @@ const handleStreamEndpoint = async (req: http.IncomingMessage, res: http.ServerR
     return res.end('Missing url');
   }
 
-  // Downloaded videos are played from disk through this endpoint, but nothing else may be:
-  // the server listens on every interface with `Access-Control-Allow-Origin: *`, so without
-  // this any web page or LAN host could stream arbitrary local media out of the machine.
   if (!isRemoteUrl(target) && !isInsideDownloads(target)) {
     res.writeHead(403);
     return res.end();
@@ -79,7 +76,7 @@ const handleStreamEndpoint = async (req: http.IncomingMessage, res: http.ServerR
 };
 
 const handleRadioStreamEndpoint = async (req: http.IncomingMessage, res: http.ServerResponse) => {
-  const url = new URL(req.url ?? '', `http://localhost:${3333}`);
+  const url = new URL(req.url ?? '', 'http://127.0.0.1');
   const target = url.searchParams.get('url');
 
   if (!target) {
@@ -87,6 +84,7 @@ const handleRadioStreamEndpoint = async (req: http.IncomingMessage, res: http.Se
     return res.end('Missing url');
   }
 
+  if (!isRemoteUrl(target)) return res.writeHead(403).end();
   const myGeneration = ++radioStreamGeneration;
 
   await killProcess(currentRadioFfmpeg);
@@ -115,7 +113,6 @@ const handleRadioStreamEndpoint = async (req: http.IncomingMessage, res: http.Se
 
   res.writeHead(200, {
     'Content-Type': 'audio/mpeg',
-    'Access-Control-Allow-Origin': '*',
     'Cache-Control': 'no-cache',
     'Connection': 'keep-alive',
   });
@@ -125,6 +122,7 @@ const handleRadioStreamEndpoint = async (req: http.IncomingMessage, res: http.Se
   });
 
   ffmpeg.once('error', () => res.destroy());
+  ffmpeg.stderr.resume();
   ffmpeg.stdout.pipe(res);
 
   ffmpeg.on('close', () => {
@@ -133,17 +131,16 @@ const handleRadioStreamEndpoint = async (req: http.IncomingMessage, res: http.Se
 };
 
 const handleSavePlaylistEndpoint = async (req: http.IncomingMessage, res: http.ServerResponse) => {
-  const url = new URL(req.url ?? '', `http://localhost:${3333}`);
-  console.log(url);
+  const url = new URL(req.url ?? '', 'http://127.0.0.1');
   const target = url.searchParams.get('url');
   const name = url.searchParams.get('name') || 'iptv';
 
-  res.setHeader('Access-Control-Allow-Origin', '*');
   if (!target) {
     res.writeHead(400);
     return res.end('Missing url');
   }
 
+  if (!isRemoteUrl(target)) return res.writeHead(403).end();
   const response = await fetch(target);
   if (response.ok) {
     const body = await response.text();
@@ -157,7 +154,6 @@ const handleSavePlaylistEndpoint = async (req: http.IncomingMessage, res: http.S
 };
 
 const handleUploadPlaylistEndpoint = (req: http.IncomingMessage, res: http.ServerResponse) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
 
   if (req.method !== 'POST') {
     res.writeHead(405);
@@ -206,12 +202,9 @@ const handleUploadPlaylistEndpoint = (req: http.IncomingMessage, res: http.Serve
   });
 };
 
-
 const handleGetLocalPlaylistEndpoint = async (req: http.IncomingMessage, res: http.ServerResponse) => {
-  const url = new URL(req.url ?? '', `http://localhost:${3333}`);
+  const url = new URL(req.url ?? '', 'http://127.0.0.1');
   const name = url.searchParams.get('name') || 'iptv';
-
-  res.setHeader('Access-Control-Allow-Origin', '*');
 
   if (!fs.existsSync(getPlaylistFilePath(name))) {
     res.writeHead(404, { 'Content-Type': 'application/json' });
@@ -238,10 +231,8 @@ const IMAGE_CONTENT_TYPES: Record<string, string> = {
 // Serves posters saved next to a downloaded video. The renderer runs from file:// (production)
 // or http://localhost:4200 (dev), so it cannot point an <img> at a local path directly.
 const handleLocalImageEndpoint = (req: http.IncomingMessage, res: http.ServerResponse) => {
-  const url = new URL(req.url ?? '', `http://localhost:${3333}`);
+  const url = new URL(req.url ?? '', 'http://127.0.0.1');
   const target = url.searchParams.get('path');
-
-  res.setHeader('Access-Control-Allow-Origin', '*');
 
   if (!target || !isInsideDownloads(target) || !fs.existsSync(target)) {
     res.writeHead(404);
@@ -274,10 +265,8 @@ const VIDEO_CONTENT_TYPES: Record<string, string> = {
 // decodes itself (see readMediaHeader). <video> then seeks on its own by requesting another
 // range, where /stream has to kill and respawn a transcode for every seek.
 const handleLocalFileEndpoint = (req: http.IncomingMessage, res: http.ServerResponse) => {
-  const url = new URL(req.url ?? '', `http://localhost:${3333}`);
+  const url = new URL(req.url ?? '', 'http://127.0.0.1');
   const target = url.searchParams.get('path');
-
-  res.setHeader('Access-Control-Allow-Origin', '*');
 
   // Same rule as /stream: nothing outside Downloads may be read through this server.
   if (!target || !isInsideDownloads(target)) {
@@ -295,12 +284,11 @@ const handleLocalFileEndpoint = (req: http.IncomingMessage, res: http.ServerResp
 };
 
 const handleBackgroundEndpoint = (req: http.IncomingMessage, res: http.ServerResponse) => {
-  const url = new URL(req.url ?? '', 'http://localhost:3333');
+  const url = new URL(req.url ?? '', 'http://127.0.0.1');
   const name = url.searchParams.get('name');
   if (!name || path.basename(name)!==name) return res.writeHead(404).end();
   const contentType = VIDEO_CONTENT_TYPES[path.extname(name).toLowerCase()] ?? IMAGE_CONTENT_TYPES[path.extname(name).toLowerCase()];
   if (!contentType) return res.writeHead(415).end();
-  res.setHeader('Access-Control-Allow-Origin','*');
   return serveRangedFile(req,res,path.join(app.getPath('userData'),'backgrounds',name),contentType);
 };
 
@@ -347,51 +335,78 @@ const serveRangedFile = (req: http.IncomingMessage, res: http.ServerResponse, ta
   pipeline(fs.createReadStream(target, { start, end }), res, () => {});
 };
 
+// Media elements cannot send custom authorization headers. Use a fresh private
+// URL per launch, including for requests that have no Origin header.
+const sessionPath = '/' + randomBytes(32).toString('hex');
+let development = false;
+
+export async function startProxy(isDev = false): Promise<string> {
+  development = isDev;
+  await new Promise<void>((resolve, reject) => {
+    proxyServer.once('error', reject);
+    proxyServer.listen(0, '127.0.0.1', () => {
+      proxyServer.off('error', reject);
+      resolve();
+    });
+  });
+  const address = proxyServer.address();
+  if (!address || typeof address === 'string') throw new Error('Media proxy failed to start');
+  return `http://127.0.0.1:${address.port}${sessionPath}`;
+}
+
 export const proxyServer = http.createServer(async (req, res) => {
+  const origin = req.headers.origin;
+  if (!req.url?.startsWith(sessionPath + '/') ||
+      (origin && origin !== 'null' && origin !== 'file://' && !(development && origin === 'http://localhost:4200'))) {
+    res.writeHead(403).end();
+    return;
+  }
+  if (origin) res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Cache-Control', 'no-store');
+  req.url = req.url.slice(sessionPath.length);
   try {
-  if ((req.method === 'GET' || req.method === 'HEAD') && req.url?.startsWith('/background?')) return handleBackgroundEndpoint(req,res);
-  if (req.url === '/kill-ffmpeg') {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    if (!!currentFfmpeg) await killProcess(currentFfmpeg);
-    currentFfmpeg = null;
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ ok: true }));
-  }
+    if ((req.method === 'GET' || req.method === 'HEAD') && req.url?.startsWith('/background?')) return handleBackgroundEndpoint(req,res);
+    if (req.url === '/kill-ffmpeg') {
+      if (!!currentFfmpeg) await killProcess(currentFfmpeg);
+      currentFfmpeg = null;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ ok: true }));
+    }
 
-  if (req.method === 'GET' && req.url?.startsWith('/duration')) {
-    return handleDurationEndpoint(req, res);
-  }
+    if (req.method === 'GET' && req.url?.startsWith('/duration')) {
+      return await handleDurationEndpoint(req, res);
+    }
 
-  if (req.method === 'GET' && req.url?.startsWith('/playlist')) {
-    return handleSavePlaylistEndpoint(req, res);
-  }
+    if (req.method === 'GET' && req.url?.startsWith('/playlist')) {
+      return await handleSavePlaylistEndpoint(req, res);
+    }
 
-  if (req.url?.startsWith('/upload-playlist')) {
-    return handleUploadPlaylistEndpoint(req, res);
-  }
+    if (req.url?.startsWith('/upload-playlist')) {
+      return handleUploadPlaylistEndpoint(req, res);
+    }
 
-  if (req.method === 'GET' && req.url?.startsWith('/localPlaylist')) {
-    return handleGetLocalPlaylistEndpoint(req, res);
-  }
+    if (req.method === 'GET' && req.url?.startsWith('/localPlaylist')) {
+      return handleGetLocalPlaylistEndpoint(req, res);
+    }
 
-  if (req.method === 'GET' && req.url?.startsWith('/local-image')) {
-    return handleLocalImageEndpoint(req, res);
-  }
+    if (req.method === 'GET' && req.url?.startsWith('/local-image')) {
+      return handleLocalImageEndpoint(req, res);
+    }
 
-  if ((req.method === 'GET' || req.method === 'HEAD') && req.url?.startsWith('/local-file')) {
-    return handleLocalFileEndpoint(req, res);
-  }
+    if ((req.method === 'GET' || req.method === 'HEAD') && req.url?.startsWith('/local-file')) {
+      return handleLocalFileEndpoint(req, res);
+    }
 
-  if (req.url?.startsWith('/radio-stream')) {
-    return await handleRadioStreamEndpoint(req, res);
-  }
+    if (req.url?.startsWith('/radio-stream')) {
+      return await handleRadioStreamEndpoint(req, res);
+    }
 
-  if (req.url?.startsWith('/stream')) {
-    return await handleStreamEndpoint(req, res);
-  }
+    if (req.url?.startsWith('/stream')) {
+      return await handleStreamEndpoint(req, res);
+    }
 
-  res.writeHead(404);
-  return res.end();
+    res.writeHead(404);
+    return res.end();
   } catch {
     if (!res.destroyed) { if (!res.headersSent) res.writeHead(500); res.end(); }
   }
@@ -519,7 +534,6 @@ const getFlags = (url: string, seekTo: number) => {
 }
 
 const startNewFfmpeg = (target: string, res: http.ServerResponse, seekTo: number) => {
-  console.log('🎬 Iniciando FFmpeg para:', target);
   const ffmpegPath = getFfmpegPath();
 
   const ffmpeg = spawn(ffmpegPath, getFlags(target, seekTo));
@@ -528,7 +542,6 @@ const startNewFfmpeg = (target: string, res: http.ServerResponse, seekTo: number
 
   res.writeHead(200, {
     'Content-Type': 'video/mp4',
-    'Access-Control-Allow-Origin': '*',
     'Accept-Ranges': 'bytes',
     'Cache-Control': 'no-cache',
     'Connection': 'keep-alive'
@@ -541,16 +554,13 @@ const startNewFfmpeg = (target: string, res: http.ServerResponse, seekTo: number
   });
 
   ffmpeg.once('error', () => res.destroy());
+  ffmpeg.stderr.resume();
   ffmpeg.stdout.pipe(res);
 
-  ffmpeg.on('close', (code) => {
-    console.log(`⚰️ FFmpeg morreu (code ${code ?? 'null'})`);
+  ffmpeg.on('close', () => {
     if (currentFfmpeg === ffmpeg) currentFfmpeg = null;
   });
 
-  ffmpeg.stderr.on('data', (data) => {
-    if (process.platform === 'darwin') console.log('[ffmpeg]', data.toString());
-  });
 }
 
 const probeWithRetry = async (target: string, retries = 5, delayMs = 500): Promise<number> => {
@@ -558,12 +568,10 @@ const probeWithRetry = async (target: string, retries = 5, delayMs = 500): Promi
 
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
-      console.log(`🔍 Probe tentativa ${attempt}/${retries}`);
       const duration = await probeDuration(target);
       return duration;
     } catch (err) {
       lastError = err;
-      console.warn(`⚠️ Probe falhou (${attempt}/${retries})`);
 
       if (attempt < retries) {
         await new Promise(res => setTimeout(res, delayMs));
@@ -573,7 +581,6 @@ const probeWithRetry = async (target: string, retries = 5, delayMs = 500): Promi
 
   throw lastError;
 };
-
 
 export const probeDuration = async (target: string): Promise<number> => {
   return new Promise((resolve, reject) => {
@@ -598,15 +605,12 @@ export const probeDuration = async (target: string): Promise<number> => {
       '-'
     ];
 
-    console.log('🔍 Iniciando probe (timeout 10s)');
-
     const ffmpeg = spawn(ffmpegPath, flags);
     let duration = 0;
     let found = false;
 
     ffmpeg.stderr.on('data', data => {
       const line = data.toString();
-      // console.log('PROBE:', line);
 
       const match = line.match(/Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/);
       if (match && !found) {
@@ -616,7 +620,6 @@ export const probeDuration = async (target: string): Promise<number> => {
         duration = h * 3600 + m * 60 + s;
         found = true;
         durationCache.set(target, duration);
-        console.log('⏱️ Duration FINAL:', duration);
         ffmpeg.kill('SIGKILL');  // 🔥 MATA IMEDIATO!
         resolve(duration);
       }
@@ -624,10 +627,8 @@ export const probeDuration = async (target: string): Promise<number> => {
 
     // Timeout safety
     const timeout = setTimeout(() => {
-      console.log('fim 10s')
       if (!found) {
         ffmpeg.kill('SIGKILL');
-        console.log('fim 10s 2')
         reject(new Error('Probe timeout'));
       }
     }, 10000);

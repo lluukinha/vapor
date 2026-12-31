@@ -4,8 +4,9 @@ import { app, BrowserWindow, dialog, screen, ipcMain, powerSaveBlocker, shell } 
 import path from 'path';
 import fs from 'fs';
 import { fitWidescreen, layoutResolutions } from './util/resolution';
+import { detectLaunchContext } from './util/launch-context';
 import { systemFfmpeg } from './util/ffmpeg';
-import { killGlobalProcess, proxyServer } from './util/proxy-server';
+import { killGlobalProcess, startProxy } from './util/proxy-server';
 import { saveUserData, downloadsDir, ensureDir, isInsideDownloads } from './util/file-storage';
 import {
   cancelDownload,
@@ -33,33 +34,19 @@ import Database from 'better-sqlite3';
 import { CatalogueWorker, CATALOGUE_CHANNELS } from './util/catalogue-worker-client';
 import { NativeInput } from './util/native-input';
 
+// Avoid provider URLs, credentials and raw exception text even in development.
+function reportFailure(operation: string) {
+  if (!app.isPackaged) console.warn(`[${operation}] failed`);
+}
+
 const SESSION_FILE = 'session.json';
 const dbDir = app.getPath('userData');
 const dbPath = path.join(dbDir, 'app.db');
 fs.mkdirSync(dbDir, { recursive: true }); // usually already exists, but safe
 
-const errorLogsDir = path.join(dbDir, 'error-logs');
-fs.mkdirSync(errorLogsDir, { recursive: true });
-
-function logError(context: string, error: unknown, extra?: Record<string, string>) {
-  try {
-    const isTimeout = error instanceof Error && error.name === 'AbortError';
-    const message = error instanceof Error ? error.message : String(error);
-    const lines = [
-      `[${new Date().toISOString()}] ${context}`,
-      `Type   : ${isTimeout ? 'TIMEOUT' : 'ERROR'}`,
-      `Message: ${message}`,
-      ...(extra ? Object.entries(extra).map(([k, v]) => `${k.padEnd(7)}: ${v}`) : []),
-      '---',
-    ];
-    const logFile = path.join(errorLogsDir, `${new Date().toISOString().slice(0, 10)}.txt`);
-    fs.appendFileSync(logFile, lines.join('\n') + '\n');
-  } catch {}
-}
-
 const db = new Database(dbPath);
 db.pragma('journal_mode = WAL');
-const catalogue = new CatalogueWorker(dbDir);
+const catalogue = new CatalogueWorker(dbDir, !app.isPackaged);
 for (const channel of CATALOGUE_CHANNELS) {
   ipcMain.handle(channel, (_event, ...args) => catalogue.call(channel, ...args));
 }
@@ -82,7 +69,7 @@ function configureResolution(window: BrowserWindow) {
   let preferred = 0;
   if (fs.existsSync(file)) {
     try { preferred = Number(fs.readFileSync(file, 'utf8')); }
-    catch (error) { console.warn('Cannot read layout preference', error); }
+    catch { /* Use the automatic layout. */ }
   }
   const state = () => {
     const display = screen.getDisplayMatching(window.getBounds());
@@ -139,6 +126,8 @@ function configureResolution(window: BrowserWindow) {
   });
 }
 
+let proxyBase: string;
+
 function createWindow() {
   const isDev = !app.isPackaged;
   const area = screen.getPrimaryDisplay().workAreaSize;
@@ -154,9 +143,24 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
-      nodeIntegration: true
+      nodeIntegration: false,
+      sandbox: true
     }
   });
+
+  // The sandboxed preload cannot read files or load local Node modules.
+  let osRelease = '';
+  if (process.platform === 'linux') {
+    try { osRelease = fs.readFileSync('/etc/os-release', 'utf8'); } catch {}
+  }
+  const launchContext = detectLaunchContext(process.platform, process.env, osRelease);
+  ipcMain.on('renderer-bootstrap', event => {
+    event.returnValue = event.sender === win?.webContents && event.senderFrame === event.sender.mainFrame
+      ? { launchContext, proxyBase } : null;
+  });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', event => event.preventDefault());
+  win.webContents.on('will-redirect', event => event.preventDefault());
 
   if (isDev) win.setAspectRatio(16 / 9);
   configureResolution(win);
@@ -224,7 +228,6 @@ ipcMain.handle('remove-session', async () => {
 
   if (fs.existsSync(filePath)) {
     fs.unlinkSync(filePath);
-    console.log('🗑️ Sessão removida:', filePath);
   }
 
   return true;
@@ -245,12 +248,18 @@ async function seedDefaultBackgrounds() {
   } catch {}
 }
 
+const backgroundExtensions = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.mp4', '.webm', '.mkv', '.avi', '.mov', '.m4v']);
+function validBackground(name: unknown): name is string {
+  return typeof name === 'string' && path.basename(name) === name && backgroundExtensions.has(path.extname(name).toLowerCase());
+}
+
 ipcMain.handle('save-background', (_, filename: string, buffer: ArrayBuffer) => {
+  if (!validBackground(filename)) return false;
   const dir = bgDir();
   fs.mkdirSync(dir, { recursive: true });
 
   const existing = db.prepare(`SELECT backgroundFile FROM settings`).get() as any;
-  if (existing?.backgroundFile) {
+  if (validBackground(existing?.backgroundFile)) {
     const oldPath = path.join(dir, existing.backgroundFile);
     if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
   }
@@ -268,10 +277,10 @@ ipcMain.handle('remove-background', () => {
 ipcMain.handle('get-background', async () => {
   const settings = db.prepare('SELECT backgroundFile FROM settings').get() as any;
   const name = settings?.backgroundFile;
-  if (!name || path.basename(name)!==name) return null;
+  if (!validBackground(name)) return null;
   try {
     const stat = await fs.promises.stat(path.join(bgDir(),name));
-    return { filename:name, url:`http://localhost:3333/background?name=${encodeURIComponent(name)}&v=${stat.mtimeMs}` };
+    return { filename:name, url:`${proxyBase}/background?name=${encodeURIComponent(name)}&v=${stat.mtimeMs}` };
   } catch { return null; }
 });
 
@@ -284,15 +293,11 @@ ipcMain.handle('open-backgrounds-folder', () => {
 ipcMain.handle('list-backgrounds', () => {
   const dir = bgDir();
   fs.mkdirSync(dir, { recursive: true });
-  const IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp']);
-  const VIDEO_EXTS = new Set(['.mp4', '.webm', '.mkv', '.avi', '.mov', '.m4v']);
-  return fs.readdirSync(dir).filter(f => {
-    const ext = path.extname(f).toLowerCase();
-    return IMAGE_EXTS.has(ext) || VIDEO_EXTS.has(ext);
-  });
+  return fs.readdirSync(dir).filter(validBackground);
 });
 
 ipcMain.handle('set-background', (_, filename: string) => {
+  if (!validBackground(filename)) return false;
   db.prepare(`UPDATE settings SET backgroundFile = ?`).run(filename);
   return true;
 });
@@ -326,10 +331,6 @@ app.on('before-quit', async (event) => {
   app.exit(0);
 });
 
-proxyServer.listen(3333, () => {
-  console.log(`🎥 FFmpeg stream proxy em http://localhost:${3333}`);
-});
-
 async function warnMissingFfmpeg(parent: BrowserWindow) {
   const url = 'https://ffmpeg.org/download.html';
   const { response } = await dialog.showMessageBox(parent, {
@@ -344,6 +345,7 @@ async function warnMissingFfmpeg(parent: BrowserWindow) {
 
 app.whenReady().then(async () => {
   await catalogue.ready;
+  proxyBase = await startProxy(!app.isPackaged);
   createWindow();
   nativeInput.start();
   setImmediate(() => seedDefaultBackgrounds());
@@ -351,9 +353,9 @@ app.whenReady().then(async () => {
   setImmediate(() => cleanupPartials());
   // Leave interrupted captures untouched until FFmpeg is available to finalize them.
   if (systemFfmpeg()) {
-    setImmediate(() => void recoverStrayRecordings().catch(console.error));
+    setImmediate(() => void recoverStrayRecordings().catch(() => reportFailure('Recording recovery')));
   } else if (win) {
-    void warnMissingFfmpeg(win).catch(console.error);
+    void warnMissingFfmpeg(win).catch(() => reportFailure('FFmpeg help'));
   }
 
   // The renderer needs to know when a recording stops on its own (stream ended, disk full).
@@ -377,7 +379,7 @@ ipcMain.handle('download-vod', async (_, items: DownloadItem[]) => {
       if (win && !win.isDestroyed()) win.webContents.send('download-progress', progress);
     });
   } catch (e) {
-    logError('download-vod', e);
+    reportFailure('download-vod');
     return { completed: [], failed: items.map(i => i.meta?.name ?? i.fileName), cancelled: false };
   }
 });
@@ -426,7 +428,7 @@ ipcMain.handle('start-recording', async (_, channelName: string, url: string, lo
   try {
     return await startRecording(channelName, url, logo);
   } catch (e) {
-    logError('start-recording', e, { url });
+    reportFailure('start-recording');
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
 });
@@ -435,7 +437,7 @@ ipcMain.handle('stop-recording', async () => {
   try {
     return await stopRecording();
   } catch (e) {
-    logError('stop-recording', e);
+    reportFailure('stop-recording');
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
 });

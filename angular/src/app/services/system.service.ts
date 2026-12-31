@@ -151,7 +151,6 @@ export class SystemService {
 
   async importPlaylist(playlistInfo: IPlaylistInfo, file: any) {
     const playlistId = await this._electron.savePlaylist(playlistInfo, file);
-    console.log('Playlist Id added: ' + playlistId);
 
     if (!!playlistId) {
       this.loadPlaylists();

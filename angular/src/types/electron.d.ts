@@ -130,6 +130,7 @@ export interface RecordingStopResult {
 declare global {
   interface Window {
     electronAPI: {
+      readonly proxyBase: string;
       getResolution(): Promise<LayoutResolution>;
       setResolution(height: number): Promise<LayoutResolution>;
       onResolutionChanged(callback: (layout: LayoutResolution) => void): () => void;

@@ -69,7 +69,7 @@ export class DownloadsComponent implements OnInit, OnDestroy {
   /** Local posters cannot be read from an <img> directly, so they go through the proxy. */
   posterUrl(video: LocalVideo): string {
     if (!video.poster) return this.notFoundImage;
-    return `http://localhost:3333/local-image?path=${encodeURIComponent(video.poster)}`;
+    return `${window.electronAPI.proxyBase}/local-image?path=${encodeURIComponent(video.poster)}`;
   }
 
   onPosterError(event: Event) {

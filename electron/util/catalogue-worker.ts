@@ -14,24 +14,11 @@ const ipcMain = { handle: (name: string, handler: (event: any, ...args: any[]) =
 const categoryCache = new Map<string, any[]>();
 const refreshJobs = new Map<number, Promise<any>>();
 const readOnly = new Set(['get-channel-page','get-series-info','get-playlists','get-settings','get-home','get-categories','get-channels','get-show-episodes','get-series-info-map','get-resume-channels','get-epg-programs','get-epg-day','get-vod-info']);
-const errorLogsDir = path.join(dbDir, 'error-logs');
-fs.mkdirSync(errorLogsDir, { recursive: true });
-
-function logError(context: string, error: unknown, extra?: Record<string, string>) {
-  try {
-    const isTimeout = error instanceof Error && error.name === 'AbortError';
-    const message = error instanceof Error ? error.message : String(error);
-    const lines = [
-      `[${new Date().toISOString()}] ${context}`,
-      `Type   : ${isTimeout ? 'TIMEOUT' : 'ERROR'}`,
-      `Message: ${message}`,
-      ...(extra ? Object.entries(extra).map(([k, v]) => `${k.padEnd(7)}: ${v}`) : []),
-      '---',
-    ];
-    const logFile = path.join(errorLogsDir, `${new Date().toISOString().slice(0, 10)}.txt`);
-    fs.appendFileSync(logFile, lines.join('\n') + '\n');
-  } catch {}
+// Never log the exception, provider payload or URL. They can all contain credentials.
+function reportFailure(operation: string) {
+  if (workerData.development) console.warn(`[${operation}] failed`);
 }
+
 
   db.prepare(`PRAGMA foreign_keys = ON;`).run();
   db.prepare(`
@@ -420,12 +407,12 @@ ipcMain.handle('fetch-series-episodes', async (_, playlistId: number, channelId:
     if (!res.ok) return { success: false };
     info = await res.json();
   } catch (e) {
-    logError('fetch-series-episodes', e, { url });
+    reportFailure('fetch-series-episodes');
     return { success: false };
   }
 
   if (!info?.episodes) {
-    logError('fetch-series-episodes', new Error('no episodes in response'), { url, show: channel.show ?? '' });
+    reportFailure('fetch-series-episodes');
     return { success: false };
   }
 
@@ -460,7 +447,7 @@ ipcMain.handle('fetch-series-episodes', async (_, playlistId: number, channelId:
       db.prepare('UPDATE series_info SET episodesFetched=1 WHERE playlistId=? AND seriesId=?').run(playlistId,seriesId);
     })();
   } catch (e) {
-    logError('fetch-series-episodes:db', e, { url, show: channel.show ?? '', seriesId });
+    reportFailure('fetch-series-episodes:db');
     return { success: false };
   }
 
@@ -569,7 +556,6 @@ ipcMain.handle('refresh-playlist', async (_, playlistId: number, force = false) 
   if (!playlist || playlist.isFile) return { success: false };
 
   if (!force && playlist.last_refreshed && (Date.now() - playlist.last_refreshed) < 24 * 60 * 60 * 1000) {
-    console.log(`[refresh-playlist] skipping — last refreshed ${Math.round((Date.now() - playlist.last_refreshed) / 3600000)}h ago`);
     return { success: false };
   }
 
@@ -577,54 +563,38 @@ ipcMain.handle('refresh-playlist', async (_, playlistId: number, force = false) 
   let seriesInfo: any[] | undefined;
   try {
     if (playlist.host && playlist.login) {
-      console.log(`[refresh-playlist] trying Xtream API for ${playlist.host}`);
       const result = await fetchXtreamChannels(playlist.host, playlist.login, playlist.password);
       if (result) {
         if (!result.complete) return { success: false };
         channels = result.channels;
         seriesInfo = result.seriesInfo;
-        console.log(`[refresh-playlist] Xtream API: ${channels.length} channels`);
-      } else {
-        console.error(`[refresh-playlist] Xtream API failed — falling back to direct URL`);
       }
     }
 
     if (!channels) {
-      console.log(`[refresh-playlist] fetching direct URL: ${playlist.url}`);
       const response = await fetch(playlist.url, { headers: { 'User-Agent': 'okhttp/4.9.2' }, signal: AbortSignal.timeout(60000) });
-      console.log(`[refresh-playlist] response status: ${response.status}`);
       if (response.ok) {
         const data = await response.text();
-        console.log(`[refresh-playlist] got ${data.length} bytes`);
         if (data.trimStart().startsWith('#EXTM3U')) {
           channels = parseM3U(data);
-          console.log(`[refresh-playlist] parsed M3U: ${channels.length} channels`);
         } else {
           try {
             const json = JSON.parse(data);
             if (Array.isArray(json)) {
               channels = parseXtreamJSON(json, playlist.host, playlist.login, playlist.password, 'live');
-              console.log(`[refresh-playlist] parsed Xtream JSON: ${channels.length} channels`);
-            } else {
-              console.error(`[refresh-playlist] response is not an array:`, json);
             }
           } catch (e) {
-            console.error(`[refresh-playlist] failed to parse response as JSON:`, e);
-            logError('refresh-playlist: JSON parse', e, { url: playlist.url });
+            reportFailure('refresh-playlist: JSON parse');
           }
         }
-      } else {
-        console.error(`[refresh-playlist] direct URL failed with status ${response.status}`);
       }
     }
   } catch (e) {
-    console.error(`[refresh-playlist] unexpected error:`, e);
-    logError('refresh-playlist', e, { url: playlist.url ?? '' });
+    reportFailure('refresh-playlist');
     return { success: false };
   }
 
   if (!channels) {
-    console.error(`[refresh-playlist] no channels resolved — aborting`);
     return { success: false };
   }
 
@@ -647,54 +617,38 @@ ipcMain.handle('save-playlist', async (_, playlistInfo, data) => {
   if (!playlistInfo.isFile) {
     try {
       if (playlistInfo.host && playlistInfo.login) {
-        console.log(`[save-playlist] trying Xtream API for ${playlistInfo.host}`);
         const result = await fetchXtreamChannels(playlistInfo.host, playlistInfo.login, playlistInfo.password);
         if (result) {
           channels = result.channels;
           xtreamSeriesInfo = result.seriesInfo;
-          console.log(`[save-playlist] Xtream API: ${channels.length} channels`);
-        } else {
-          console.error(`[save-playlist] Xtream API failed — falling back to direct URL`);
         }
       }
 
       if (!channels) {
-        console.log(`[save-playlist] fetching direct URL: ${playlistInfo.url}`);
         const response = await fetch(playlistInfo.url, { headers: { 'User-Agent': 'okhttp/4.9.2' }, signal: AbortSignal.timeout(60000) });
-        console.log(`[save-playlist] response status: ${response.status}`);
         if (response.ok) {
           data = await response.text();
-          console.log(`[save-playlist] got ${data.length} bytes`);
           if (data.trimStart().startsWith('#EXTM3U')) {
             channels = parseM3U(data);
-            console.log(`[save-playlist] parsed M3U: ${channels.length} channels`);
           } else {
             try {
               const json = JSON.parse(data);
               if (Array.isArray(json)) {
                 channels = parseXtreamJSON(json, playlistInfo.host, playlistInfo.login, playlistInfo.password, 'live');
-                console.log(`[save-playlist] parsed Xtream JSON: ${channels.length} channels`);
-              } else {
-                console.error(`[save-playlist] response is not an array:`, json);
               }
             } catch (e) {
-              console.error(`[save-playlist] failed to parse response as JSON:`, e);
-              logError('save-playlist: JSON parse', e, { url: playlistInfo.url ?? '' });
+              reportFailure('save-playlist: JSON parse');
             }
           }
-        } else {
-          console.error(`[save-playlist] direct URL failed with status ${response.status}`);
         }
       }
     } catch (e) {
-      console.error(`[save-playlist] unexpected error:`, e);
-      logError('save-playlist', e, { url: playlistInfo.url ?? '' });
+      reportFailure('save-playlist');
     }
   }
 
   if (!channels) {
     if (!data) {
-      console.error(`[save-playlist] no channels and no raw data — aborting`);
       return null;
     }
     channels = parseM3U(data);
@@ -816,31 +770,23 @@ ipcMain.handle('download-epg', async (_, playlistId: number) => {
   if (!playlist || playlist.isFile) return;
   const now = Date.now();
   if (playlist.epg_last_downloaded && (now - playlist.epg_last_downloaded) < 24 * 60 * 60 * 1000) {
-    console.log(`[download-epg] skipping — last downloaded ${Math.round((now - playlist.epg_last_downloaded) / 3600000)}h ago (cache valid for 24h)`);
     return;
   }
   const host = (playlist.host ?? '').replace(/\/$/, '');
   if (!host || !playlist.login || !playlist.password) {
-    console.error(`[download-epg] missing host/login/password for playlist ${playlistId}`);
     return;
   }
   const url = `${host}/xmltv.php?username=${playlist.login}&password=${playlist.password}`;
-  console.log(`[download-epg] fetching ${url}`);
   try {
     const res = await fetch(url, { headers: { 'User-Agent': 'okhttp/4.9.2' }, signal: AbortSignal.timeout(120000) });
-    console.log(`[download-epg] response status: ${res.status}`);
     if (!res.ok) {
-      console.error(`[download-epg] failed with status ${res.status}`);
       return;
     }
     const xml = await res.text();
-    console.log(`[download-epg] got ${xml.length} bytes, saving to ${epgPath(playlistId)}`);
     fs.writeFileSync(epgPath(playlistId), xml, 'utf-8');
     db.prepare(`UPDATE playlists SET epg_last_downloaded = ? WHERE id = ?`).run(now, playlistId);
-    console.log(`[download-epg] done`);
   } catch (e) {
-    console.error(`[download-epg] unexpected error:`, e);
-    logError('download-epg', e, { url });
+    reportFailure('download-epg');
   }
 });
 
@@ -849,27 +795,20 @@ ipcMain.handle('force-download-epg', async (_, playlistId: number) => {
   if (!playlist || playlist.isFile) return { success: false };
   const host = (playlist.host ?? '').replace(/\/$/, '');
   if (!host || !playlist.login || !playlist.password) {
-    console.error(`[force-download-epg] missing host/login/password for playlist ${playlistId}`);
     return { success: false };
   }
   const url = `${host}/xmltv.php?username=${playlist.login}&password=${playlist.password}`;
-  console.log(`[force-download-epg] fetching ${url}`);
   try {
     const res = await fetch(url, { headers: { 'User-Agent': 'okhttp/4.9.2' }, signal: AbortSignal.timeout(120000) });
-    console.log(`[force-download-epg] response status: ${res.status}`);
     if (!res.ok) {
-      console.error(`[force-download-epg] failed with status ${res.status}`);
       return { success: false };
     }
     const xml = await res.text();
-    console.log(`[force-download-epg] got ${xml.length} bytes, saving to ${epgPath(playlistId)}`);
     fs.writeFileSync(epgPath(playlistId), xml, 'utf-8');
     db.prepare(`UPDATE playlists SET epg_last_downloaded = ? WHERE id = ?`).run(Date.now(), playlistId);
-    console.log(`[force-download-epg] done`);
     return { success: true };
   } catch (e) {
-    console.error(`[force-download-epg] unexpected error:`, e);
-    logError('force-download-epg', e, { url });
+    reportFailure('force-download-epg');
     return { success: false };
   }
 });
@@ -895,7 +834,7 @@ ipcMain.handle('get-vod-info', async (_, playlistId: number, vodUrl: string) => 
     vodInfoCache.set(cacheKey,{ value,expires:Date.now()+(value ? 600000 : 10000) });
     return value;
   } catch (e) {
-    logError('get-vod-info', e, { url });
+    reportFailure('get-vod-info');
     return null;
   }
 });

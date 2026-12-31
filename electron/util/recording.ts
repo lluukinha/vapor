@@ -132,8 +132,7 @@ export const startRecording = async (
     stopping: false,
   };
 
-  let stderr = '';
-  ffmpeg.stderr.on('data', data => { stderr += data.toString(); });
+  ffmpeg.stderr.resume();
 
   // A dead channel (some return 403) fails within a moment; report that instead of showing a
   // REC badge over a recording that was never running.
@@ -141,7 +140,7 @@ export const startRecording = async (
     const settle = setTimeout(() => resolve(null), 1500);
     ffmpeg.once('exit', code => {
       clearTimeout(settle);
-      resolve(`FFmpeg exited with ${code}: ${stderr.trim().slice(0, 300)}`);
+      resolve(`FFmpeg exited with ${code}`);
     });
     ffmpeg.once('error', err => {
       clearTimeout(settle);
@@ -223,11 +222,9 @@ const remuxToMp4 = async (tempPath: string, targetPath: string, keepSeconds?: nu
       '-y', workPath,
     ]);
 
-    let stderr = '';
-    ffmpeg.stderr.on('data', data => { stderr += data.toString(); });
+    ffmpeg.stderr.resume();
     ffmpeg.once('error', () => resolve(false));
     ffmpeg.once('close', code => {
-      if (code !== 0) console.error('⏺️ Remux failed:', stderr.trim().slice(0, 300));
       resolve(code === 0);
     });
   });
@@ -360,13 +357,11 @@ export const recoverStrayRecordings = async () => {
         startedAt = started.getTime();
       }
 
-      console.log('⏺️ Recovering interrupted recording:', file);
       const result = await finalize(tempPath, targetPath, channelName, null, startedAt);
 
       if (!result.ok && fs.existsSync(tempPath)) {
         // Park it under a name recovery ignores, so a permanently unremuxable capture is not
         // retried (with its 15 s probe) on every single launch. The bytes are still there.
-        console.error('⏺️ Could not recover', file, result.error);
         await renameWithRetry(tempPath, path.join(dir, `${base}.failed.ts`));
       }
     }

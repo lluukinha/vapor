@@ -59,7 +59,7 @@ electron/main.ts          ← Electron main process
 electron/preload.ts       ← IPC bridge (contextIsolation)
 angular/src/              ← Renderer process (Angular SPA)
 electron/util/
-  proxy-server.ts         ← HTTP server on :3333 (FFmpeg, playlists)
+  proxy-server.ts         ← loopback HTTP server on a dynamic port (FFmpeg, playlists)
   catalogue-worker.ts     ← SQLite catalogue/import/refresh + EPG processing
   catalogue-worker-client.ts ← Main-process RPC bridge to the worker
   file-storage.ts         ← User data persistence to userData/
@@ -72,7 +72,9 @@ The renderer talks to main via `window.electronAPI` (exposed in `preload.ts`). A
 2. Exposed via `contextBridge.exposeInMainWorld(...)` in `preload.ts`
 3. Declared in `angular/src/types/electron.d.ts`
 
-### Proxy Server (`:3333`)
+### Proxy Server
+
+Use `window.electronAPI.proxyBase` for the loopback address and per-launch session path. Never log the base URL or provider URLs.
 
 `electron/util/proxy-server.ts` is a local HTTP server that:
 - `/stream?url=&seek=` — spawns FFmpeg to transcode and pipe to response. Also plays **downloaded

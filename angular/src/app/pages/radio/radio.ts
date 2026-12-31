@@ -118,7 +118,7 @@ export class RadioComponent implements OnInit, AfterViewInit, OnDestroy {
     this._cdr.markForCheck();
 
     const myPlayId = ++this._playId;
-    const proxyUrl = `http://localhost:3333/radio-stream?url=${encodeURIComponent(channel.url)}`;
+    const proxyUrl = `${window.electronAPI.proxyBase}/radio-stream?url=${encodeURIComponent(channel.url)}`;
 
     audio.onplaying = null;
     audio.onerror = null;

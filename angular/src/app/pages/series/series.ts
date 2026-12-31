@@ -563,8 +563,8 @@ export class SeriesComponent implements OnInit, OnDestroy {
     let result: { success: boolean } | null = null;
     try {
       result = await window.electronAPI.fetchSeriesEpisodes(playlistId, placeholder.id);
-    } catch (e) {
-      console.error('[_ensureEpisodes] fetchSeriesEpisodes threw:', e);
+    } catch {
+      // The failed result below shows the retry state.
     }
 
     this.loadingSeriesIndex = null;

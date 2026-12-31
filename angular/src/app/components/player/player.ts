@@ -150,7 +150,6 @@ export class PlayerComponent implements OnDestroy {
     this.seekOffset = seconds;
 
     if (!this.isVod || !this.channelInfo?.url) return;
-    console.log(`🎬 Restart VOD em ${seconds}s`);
     // Atualiza UI (sem depender do <video>)
     this.currentPlayerTime = seconds;
     // Novo play como se fosse outro filme
@@ -179,12 +178,11 @@ export class PlayerComponent implements OnDestroy {
     const myPlayId = ++this.playId;
     this.remainingAttempts = this.attempts;
     const video = this.videoRef.nativeElement;
-    console.log('▶️ Tocando via proxy:', this.channelInfo?.url);
     this.videoStatus = VideoStatus.LOADING;
 
     const proxyUrl = isDirect
-      ? `http://localhost:3333/local-file?path=${encodeURIComponent(url)}`
-      : `http://localhost:3333/stream?url=${encodeURIComponent(url)}&seek=${seconds}`;
+      ? `${window.electronAPI.proxyBase}/local-file?path=${encodeURIComponent(url)}`
+      : `${window.electronAPI.proxyBase}/stream?url=${encodeURIComponent(url)}&seek=${seconds}`;
     const sourceUrl = proxyUrl;
 
     if (!video.paused || !!video.src) {
@@ -245,19 +243,16 @@ export class PlayerComponent implements OnDestroy {
     };
 
     video.onplaying = () => {
-      console.log('▶️ playing');
       this.remainingAttempts = this.attempts;
     };
 
     video.onerror = async () => {
       if (myPlayId !== this.playId) return;
-      console.error('❌ video error', video.error);
 
       if (this.remainingAttempts === 0) {
         this.videoStatus = VideoStatus.ERROR;
         this._cdr.detectChanges();
       } else {
-        console.log('Retrying to play')
         this.videoStatus = VideoStatus.LOADING;
         this._cdr.detectChanges();
         this.remainingAttempts -= 1;
@@ -272,19 +267,17 @@ export class PlayerComponent implements OnDestroy {
         if (myPlayId !== this.playId) return;
         video.src = proxyUrl + `&r=${this.remainingAttempts}`;
         video.load();
-        video.play().catch(console.error);
+        video.play().catch(() => { /* onerror handles playback failure. */ });
       }
     };
 
     video.play()
-      .catch(async err => {
+      .catch(async () => {
         if (myPlayId !== this.playId) return;
-        console.error('❌ play() failed', err);
         if (this.remainingAttempts === 0) {
           this.videoStatus = VideoStatus.ERROR;
           this._cdr.detectChanges();
         } else {
-          console.log('Retrying to play')
           this.videoStatus = VideoStatus.LOADING;
           this._cdr.detectChanges();
           this.remainingAttempts -= 1;
@@ -297,7 +290,7 @@ export class PlayerComponent implements OnDestroy {
           if (myPlayId !== this.playId) return;
           video.src = proxyUrl + `&r=${this.remainingAttempts}`;
           video.load();
-          video.play().catch(console.error);
+          video.play().catch(() => { /* onerror handles playback failure. */ });
         }
       });
   }

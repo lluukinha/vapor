@@ -3,15 +3,28 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { profile, server, fixture } = require('./helpers/environment.cjs');
-const { proxyServer, killGlobalProcess, probeDuration } = require('../dist-electron/util/proxy-server');
+const { startProxy, proxyServer, killGlobalProcess, probeDuration } = require('../dist-electron/util/proxy-server');
 
 test('real proxy: live/movie/radio output, duration, range serving and path boundaries', { timeout: 45000 }, async t => {
   const directory = profile(t); const movie = fixture(directory); const bytes = fs.readFileSync(movie);
   const requests = [];
   const provider = await server(t, (req, res) => { requests.push(req.url); res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': bytes.length }); res.end(bytes); });
-  await new Promise((resolve, reject) => { proxyServer.once('error', reject); proxyServer.listen(0, '127.0.0.1', resolve); });
+  const origin = await startProxy();
   t.after(async () => { await killGlobalProcess(); await new Promise(resolve => { proxyServer.close(resolve); proxyServer.closeAllConnections(); }); });
-  const origin = `http://127.0.0.1:${proxyServer.address().port}`;
+  await t.test('proxy requires the private session URL and rejects unrelated origins', async () => {
+    assert.equal(proxyServer.address().address, '127.0.0.1');
+    assert.equal((await fetch(new URL(origin).origin + '/stream')).status, 403);
+    for (const Origin of ['https://example.invalid', 'http://localhost:4200']) {
+      const response = await fetch(origin + '/stream', { headers: { Origin } });
+      assert.equal(response.status, 403);
+      assert.equal(response.headers.get('access-control-allow-origin'), null);
+    }
+    const response = await fetch(origin + '/stream', { headers: { Origin: 'null' } });
+    assert.equal(response.status, 400);
+    assert.equal(response.headers.get('access-control-allow-origin'), 'null');
+    assert.equal((await fetch(origin + '/radio-stream?url=file:///invalid')).status, 403);
+    assert.equal(requests.length, 0);
+  });
   await t.test('missing/forbidden sources fail without opening provider connections', async () => {
     assert.equal((await fetch(origin + '/stream')).status, 400);
     assert.equal((await fetch(origin + '/stream?url=' + encodeURIComponent(movie))).status, 403);

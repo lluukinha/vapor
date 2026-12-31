@@ -1,12 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { readFileSync } from 'node:fs';
-import { detectLaunchContext } from './util/launch-context';
-
-let osRelease = '';
-if (process.platform === 'linux') {
-  try { osRelease = readFileSync('/etc/os-release', 'utf8'); } catch {}
-}
-const launchContext = detectLaunchContext(process.platform, process.env, osRelease);
+const { launchContext, proxyBase } = ipcRenderer.sendSync('renderer-bootstrap');
 
 contextBridge.exposeInMainWorld('iptv', {
   fetchText: async (url: string) => {
@@ -17,6 +10,7 @@ contextBridge.exposeInMainWorld('iptv', {
 
 contextBridge.exposeInMainWorld('electronAPI', {
   launchContext,
+  proxyBase,
   getResolution: () => ipcRenderer.invoke('get-resolution'),
   setResolution: (height: number) => ipcRenderer.invoke('set-resolution', height),
   onResolutionChanged: (callback: (layout: unknown) => void) => {

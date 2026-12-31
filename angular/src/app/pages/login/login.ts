@@ -80,8 +80,7 @@ export class LoginComponent {
       isFile: this.loginType === LoginTypeEnum.FILE
     }
 
-    const playlistId = await this._electron.savePlaylist(playlistInfo, this._selectedFile ? await this._selectedFile!.text() : null);
-    console.log(playlistId);
+    await this._electron.savePlaylist(playlistInfo, this._selectedFile ? await this._selectedFile!.text() : null);
 
     this._router.navigateByUrl('/home');
   }

@@ -33,11 +33,11 @@ export class ElectronService {
     );
 
   fetchText(url: string): Promise<Response> {
-    return fetch(`http://localhost:3333/playlist?name=teste&url=${encodeURIComponent(url)}`);
+    return fetch(`${window.electronAPI.proxyBase}/playlist?name=teste&url=${encodeURIComponent(url)}`);
   }
 
   getPlaylist(name: string): Promise<Response> {
-    return fetch(`http://localhost:3333/localPlaylist?name=${name}`);
+    return fetch(`${window.electronAPI.proxyBase}/localPlaylist?name=${name}`);
   }
 
   saveFile(name: string, file: any) : Promise<Response> {
@@ -45,7 +45,7 @@ export class ElectronService {
     formData.append('name', name);
     formData.append('file', file);
 
-    return fetch('http://localhost:3333/upload-playlist', {
+    return fetch(`${window.electronAPI.proxyBase}/upload-playlist`, {
       method: 'POST',
       body: formData,
     });
@@ -82,7 +82,6 @@ export class ElectronService {
 
   async loadSession() {
     if (!this.isElectron()) {
-      console.warn('Electron API não disponível (SSR / browser)');
       return null;
     }
 

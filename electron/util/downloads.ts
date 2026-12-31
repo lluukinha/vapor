@@ -186,7 +186,6 @@ export const renameWithRetry = async (from: string, to: string, attempts = 4): P
       return true;
     } catch (e) {
       if (attempt === attempts) {
-        console.error('⬇️ Could not rename', from, '->', to, (e as Error).message);
         return false;
       }
       await new Promise(resolve => setTimeout(resolve, 200 * attempt));
@@ -412,8 +411,6 @@ const downloadViaRemux = async (
     const ffmpeg = spawn(getFfmpegPath(), flags);
     if (activeJob) activeJob.ffmpeg = ffmpeg;
 
-    let stderr = '';
-
     ffmpeg.stdout.on('data', data => {
       // -progress emits key=value lines; out_time_us against the probed duration gives the percent.
       for (const line of data.toString().split('\n')) {
@@ -431,7 +428,7 @@ const downloadViaRemux = async (
       }
     });
 
-    ffmpeg.stderr.on('data', data => { stderr += data.toString(); });
+    ffmpeg.stderr.resume();
 
     ffmpeg.on('error', reject);
 
@@ -439,7 +436,7 @@ const downloadViaRemux = async (
       if (activeJob?.ffmpeg === ffmpeg) activeJob.ffmpeg = undefined;
       if (activeJob?.cancelled) return reject(new Error('cancelled'));
       if (code === 0) return resolve();
-      reject(new Error(`FFmpeg exited with ${code}: ${stderr.trim().slice(0, 300)}`));
+      reject(new Error(`FFmpeg exited with ${code}`));
     });
   });
 };
@@ -547,11 +544,9 @@ export const startDownload = async (
         onProgress({ index, total: items.length, name: item.meta.name, mode: 'http', received: 0, size: 0, percent: -1 });
         await downloadViaHttp(item, partPath, makeReporter('http'));
         ok = true;
-      } catch (httpError) {
+      } catch {
         safeUnlink(partPath);
         if (activeJob.cancelled) break;
-
-        console.log(`⬇️ Raw copy failed for "${item.meta.name}", retrying with FFmpeg:`, (httpError as Error).message);
 
         // Matroska takes any codec combination -c copy can produce, unlike mp4.
         target = uniquePath(dateDir, base, '.mkv');
@@ -562,10 +557,9 @@ export const startDownload = async (
           onProgress({ index, total: items.length, name: item.meta.name, mode: 'remux', received: 0, size: 0, percent: -1 });
           await downloadViaRemux(item, partPath, makeReporter('remux'));
           ok = true;
-        } catch (remuxError) {
+        } catch {
           safeUnlink(partPath);
           if (!activeJob.cancelled) {
-            console.error(`⬇️ Remux also failed for "${item.meta.name}":`, (remuxError as Error).message);
             result.failed.push(item.meta.name);
           }
         }

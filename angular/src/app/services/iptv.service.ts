@@ -13,6 +13,6 @@ export class IptvService {
   }
 
   getDuration(url: string) {
-    return this._http.get<{ duration: number; live: boolean }>(`http://localhost:3333/duration`, { params: { url } });
+    return this._http.get<{ duration: number; live: boolean }>(`${window.electronAPI.proxyBase}/duration`, { params: { url } });
   }
 }

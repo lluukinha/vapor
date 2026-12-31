@@ -2,14 +2,14 @@
 // Launch with Electron (not ELECTRON_RUN_AS_NODE). No user profile or IPTV account is read.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {spawn,spawnSync}=require('node:child_process');
-const electron=require('electron');const {app,BrowserWindow,session}=electron;
+const electron=require('electron');const {app,BrowserWindow}=electron;
 const root=path.resolve(__dirname,'..'),scratch=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'vapor-e2e-'));
 fs.chmodSync(scratch,0o700);app.setPath('userData',scratch);app.disableHardwareAcceleration();app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');
 app.on('window-all-closed',()=>{});
 const seconds=Number(process.env.VAPOR_E2E_SECONDS||15);
 assert.ok(Number.isFinite(seconds)&&seconds>=5&&seconds<=3600,'VAPOR_E2E_SECONDS must be 5–3600');
 const report={profileIsolated:true,checks:[],rendererErrors:[],mediaRequests:{live:0,radio:0,movie:0},observationSeconds:seconds};
-const children=new Set();let provider,win,proxy,proxyPort,exitCode=1,mainLoaded=false;
+const children=new Set();let provider,win,proxy,exitCode=1,mainLoaded=false;
 const binary = require('../dist-electron/util/ffmpeg').getFfmpegPath();
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const evaluate=script=>win.webContents.executeJavaScript(script);
@@ -67,8 +67,6 @@ async function run(){
   await new Promise((resolve,reject)=>{provider.once('error',reject);provider.listen(0,'127.0.0.1',resolve);});
   const origin='http://127.0.0.1:'+provider.address().port;
   ({proxyServer:proxy}=require('../dist-electron/util/proxy-server'));
-  const listen=proxy.listen.bind(proxy);proxy.listen=(_port,callback)=>listen(0,'127.0.0.1',()=>{proxyPort=proxy.address().port;callback?.();});
-  session.defaultSession.webRequest.onBeforeRequest({urls:['http://localhost:3333/*']},(details,callback)=>{const u=new URL(details.url);callback({redirectURL:'http://127.0.0.1:'+proxyPort+u.pathname+u.search});});
   // Keep the actual main/preload intact. Adapt only its development-server/window launch.
   const Module=require('module'),load=Module._load;const mainFile=path.join(root,'dist-electron/main.js');
   class TestWindow extends BrowserWindow{
@@ -82,6 +80,20 @@ async function run(){
   require(mainFile);mainLoaded=true;Module._load=load;
   const deadline=Date.now()+15000;while(!win){if(Date.now()>deadline)throw new Error('Main did not create a window');await delay(50);}
   await waitFor(`!!window.ng&&!!window.electronAPI&&!!document.querySelector('app-home')`);
+  const prefs = win.webContents.getLastWebPreferences();
+  assert.ok(prefs.sandbox && prefs.contextIsolation && !prefs.nodeIntegration);
+  assert.equal(await evaluate("typeof require === 'undefined' && typeof process === 'undefined' && !!window.electronAPI.launchContext"), true);
+  assert.equal(proxy.address().address, '127.0.0.1');
+  assert.equal(await evaluate("window.electronAPI.setBackground('../outside.mp4')"), false);
+  assert.equal(await evaluate("window.electronAPI.saveBackground('../outside.mp4', new ArrayBuffer(8))"), false);
+  assert.equal(await evaluate("window.electronAPI.saveBackground('demo.mp4', new Uint8Array([1,2,3]).buffer)"), true);
+  assert.deepEqual(await evaluate(`(async () => {
+    const {url} = await window.electronAPI.getBackground();
+    const response = await fetch(url);
+    return Array.from(new Uint8Array(await response.arrayBuffer()));
+  })()`), [1,2,3]);
+  await evaluate("window.electronAPI.removeBackground()");
+  check('sandboxed renderer uses the preload bridge and private loopback background URL');
   assert.equal(await evaluate(`window.electronAPI.loadSession()`),null);
   await evaluate(`window.electronAPI.saveSession({fixture:true})`);assert.deepEqual(await evaluate(`window.electronAPI.loadSession()`),{fixture:true});await evaluate(`window.electronAPI.removeSession()`);assert.equal(await evaluate(`window.electronAPI.loadSession()`),null);check('real preload/main session persistence');
   await navigate('playlists','app-playlists');await evaluate(`void window.ng.getComponent(document.querySelector('app-playlists')).importPlaylist()`);await waitFor(`!!document.querySelector('app-import-playlist-dialog')`);
@@ -188,6 +200,7 @@ async function run(){
   await evaluate(`window.ng.getComponent(document.querySelector('app-series')).goToNextEpisode(42)`);await waitFor(`window.ng.getComponent(document.querySelector('app-series')).selectedChannel.episode===2`);
   await evaluate(`window.ng.getComponent(document.querySelector('app-series')).goToNextEpisode(43)`);await waitFor(`window.ng.getComponent(document.querySelector('app-series')).selectedChannel.season===2`);check('series fetch/info dialog/playback and next episode across seasons');
   await navigate('home','app-home');await idle();await evaluate(`window.electronAPI.deletePlaylist(${id})`);assert.equal((await evaluate(`window.electronAPI.getPlaylists()`)).length,0);check('playlist deletion through real preload/main/worker');
+  assert.equal(fs.existsSync(path.join(scratch, 'error-logs')), false);
   assert.deepEqual(report.rendererErrors,[],'Unexpected renderer errors');exitCode=0;
 }
 const watchdog=setTimeout(()=>{console.error('E2E watchdog timeout');finish(1);},180000+seconds*3000);

@@ -3,7 +3,10 @@ import path from "path";
 import fs from "fs";
 
 const SESSION_FILE = "session.json";
-const getConvertedPlaylistName = (name: string) => `${name}.playlist.vaportv`;
+const getConvertedPlaylistName = (name: string) => {
+  if (!name || path.basename(name) !== name) throw new Error('Invalid playlist name');
+  return `${name}.playlist.vaportv`;
+};
 
 export const VIDEO_EXTENSIONS = ['.mp4', '.mkv', '.avi', '.mov', '.webm'];
 

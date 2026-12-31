@@ -9,8 +9,8 @@ export class CatalogueWorker {
   private failure?: Error;
   readonly ready: Promise<void>;
 
-  constructor(dbDir: string) {
-    this.worker = new Worker(path.join(__dirname, 'catalogue-worker.js'), { workerData: { dbDir } });
+  constructor(dbDir: string, development = false) {
+    this.worker = new Worker(path.join(__dirname, 'catalogue-worker.js'), { workerData: { dbDir, development } });
     let readyResolve!: () => void;
     let readyReject!: (error: Error) => void;
     this.ready = new Promise<void>((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
