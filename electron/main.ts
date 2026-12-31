@@ -237,15 +237,17 @@ ipcMain.handle('remove-session', async () => {
 
 const bgDir = () => path.join(app.getPath('userData'), 'backgrounds');
 
-async function seedDefaultBackgrounds() {
-  const dest = bgDir();
-  const src = app.isPackaged ? path.join(process.resourcesPath, 'backgrounds') : path.join(process.cwd(), 'backgrounds');
-  try {
-    await fs.promises.mkdir(dest, { recursive: true });
-    for (const file of await fs.promises.readdir(src)) {
-      try { await fs.promises.copyFile(path.join(src,file),path.join(dest,file),fs.constants.COPYFILE_EXCL); } catch {}
+function installBackgroundInstructions() {
+  const root = app.isPackaged ? process.resourcesPath : process.cwd();
+  const source = path.join(root, 'backgrounds', 'readme.txt');
+  for (const dir of [bgDir(), downloadsDir()]) {
+    try {
+      fs.copyFileSync(source, path.join(ensureDir(dir), 'readme.txt'), fs.constants.COPYFILE_EXCL);
+    } catch (error) {
+      // Preserve existing files and allow startup even if a folder is read-only.
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') reportFailure('Installing background instructions');
     }
-  } catch {}
+  }
 }
 
 const backgroundExtensions = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.mp4', '.webm', '.mkv', '.avi', '.mov', '.m4v']);
@@ -345,10 +347,10 @@ async function warnMissingFfmpeg(parent: BrowserWindow) {
 
 app.whenReady().then(async () => {
   await catalogue.ready;
+  installBackgroundInstructions();
   proxyBase = await startProxy(!app.isPackaged);
   createWindow();
   nativeInput.start();
-  setImmediate(() => seedDefaultBackgrounds());
   // A hard quit mid-download leaves *.part behind — clear it before the Downloads page reads the folder.
   setImmediate(() => cleanupPartials());
   // Leave interrupted captures untouched until FFmpeg is available to finalize them.

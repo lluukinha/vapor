@@ -14,6 +14,7 @@ grep -Fq "<release version=\"$version\"" "$metadata" || {
 desktop-file-validate "$desktop"
 appstreamcli validate --no-net --strict "$metadata"
 share=dist/my-tv/share
+install -Dm644 LICENSE "$share/licenses/$id/LICENSE"
 install -Dm644 "$desktop" "$share/applications/$id.desktop"
 install -Dm644 "$metadata" "$share/metainfo/$id.metainfo.xml"
 for size in 64 128 256 512; do
@@ -22,7 +23,7 @@ for size in 64 128 256 512; do
 done
 cd dist
 archive="my-tv-$version-linux-x86_64.tar.gz"
-tar --exclude=my-tv/resources/app-update.yml --exclude=my-tv/add-to-steam.sh \
+tar --owner=0 --group=0 --mode='go-w' --exclude=my-tv/resources/app-update.yml --exclude=my-tv/add-to-steam.sh \
   --exclude=my-tv/steam-artwork -czf "$archive" my-tv
 sha256sum "$archive" > "$archive.sha256"
 sha256sum -c "$archive.sha256"

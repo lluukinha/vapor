@@ -80,6 +80,13 @@ async function run(){
   require(mainFile);mainLoaded=true;Module._load=load;
   const deadline=Date.now()+15000;while(!win){if(Date.now()>deadline)throw new Error('Main did not create a window');await delay(50);}
   await waitFor(`!!window.ng&&!!window.electronAPI&&!!document.querySelector('app-home')`);
+  for (const dir of ['Downloads', 'backgrounds']) {
+    assert.equal(fs.readFileSync(path.join(scratch, dir, 'readme.txt'), 'utf8'),
+      fs.readFileSync(path.join(root, 'backgrounds/readme.txt'), 'utf8'));
+  }
+  assert.deepEqual(await evaluate('window.electronAPI.listBackgrounds()'), []);
+  assert.deepEqual(await evaluate('window.electronAPI.listDownloads()'), []);
+  check('background instructions are installed and excluded from both media lists');
   const prefs = win.webContents.getLastWebPreferences();
   assert.ok(prefs.sandbox && prefs.contextIsolation && !prefs.nodeIntegration);
   assert.equal(await evaluate("typeof require === 'undefined' && typeof process === 'undefined' && !!window.electronAPI.launchContext"), true);

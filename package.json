@@ -18,6 +18,10 @@
       {
         "from": "resources/native-input",
         "to": "native-input"
+      },
+      {
+        "from": "backgrounds/readme.txt",
+        "to": "backgrounds/readme.txt"
       }
     ],
     "linux": {
@@ -26,26 +30,14 @@
       "target": [
         "dir"
       ],
-      "category": "Video",
-      "extraResources": [
-        {
-          "from": "backgrounds",
-          "to": "backgrounds"
-        }
-      ]
+      "category": "Video"
     },
     "mac": {
       "icon": "build/icons/icon.icns",
       "target": [
         "dmg"
       ],
-      "category": "public.app-category.entertainment",
-      "extraResources": [
-        {
-          "from": "backgrounds",
-          "to": "backgrounds"
-        }
-      ]
+      "category": "public.app-category.entertainment"
     },
     "win": {
       "icon": "build/icons/icon.ico",
@@ -55,12 +47,6 @@
           "arch": [
             "x64"
           ]
-        }
-      ],
-      "extraResources": [
-        {
-          "from": "backgrounds",
-          "to": "backgrounds"
         }
       ]
     },
