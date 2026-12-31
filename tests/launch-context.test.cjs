@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { detectLaunchContext } = require('../dist-electron/util/launch-context.js');
+const { detectLaunchContext, readOsRelease } = require('../dist-electron/util/launch-context.js');
 const steamOS = 'NAME="SteamOS"\nID=steamos\nVARIANT_ID=steamdeck\n';
 
 test('SteamOS desktop development uses the desktop controller fallback', () => {
@@ -41,4 +41,13 @@ test('other operating systems retain ordinary keyboard shortcuts', () => {
 test('a custom Steam desktop layout can override the automatic profile', () => {
   assert.equal(detectLaunchContext('linux', { VAPOR_INPUT_PROFILE: 'keyboard' }, steamOS).inputProfile, 'keyboard');
   assert.equal(detectLaunchContext('linux', { VAPOR_INPUT_PROFILE: 'invalid' }, steamOS).inputProfile, 'steam-desktop');
+});
+
+test('Flatpak reads the host os-release instead of the runtime one', () => {
+  const files = { '/etc/os-release': 'ID=org.freedesktop.platform\n', '/run/host/os-release': steamOS };
+  const read = file => files[file];
+  assert.equal(readOsRelease(read, () => true), steamOS);
+  assert.equal(readOsRelease(read, () => false), files['/etc/os-release']);
+  assert.equal(detectLaunchContext('linux', { XDG_CURRENT_DESKTOP: 'KDE' }, readOsRelease(read, () => true)).inputProfile, 'steam-desktop');
+  assert.equal(readOsRelease(() => { throw new Error('ENOENT'); }, () => true), '');
 });

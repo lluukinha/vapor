@@ -4,7 +4,7 @@ import { app, BrowserWindow, dialog, screen, ipcMain, powerSaveBlocker, shell } 
 import path from 'path';
 import fs from 'fs';
 import { fitWidescreen, layoutResolutions } from './util/resolution';
-import { detectLaunchContext } from './util/launch-context';
+import { detectLaunchContext, readOsRelease } from './util/launch-context';
 import { systemFfmpeg } from './util/ffmpeg';
 import { killGlobalProcess, startProxy } from './util/proxy-server';
 import { saveUserData, downloadsDir, ensureDir, isInsideDownloads } from './util/file-storage';
@@ -149,10 +149,7 @@ function createWindow() {
   });
 
   // The sandboxed preload cannot read files or load local Node modules.
-  let osRelease = '';
-  if (process.platform === 'linux') {
-    try { osRelease = fs.readFileSync('/etc/os-release', 'utf8'); } catch {}
-  }
+  const osRelease = process.platform === 'linux' ? readOsRelease() : '';
   const launchContext = detectLaunchContext(process.platform, process.env, osRelease);
   ipcMain.on('renderer-bootstrap', event => {
     event.returnValue = event.sender === win?.webContents && event.senderFrame === event.sender.mainFrame

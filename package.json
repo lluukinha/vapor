@@ -76,6 +76,7 @@
     "dist:mac": "npm run build && npm run build:renderer && electron-builder --mac && node scripts/copy-steam-assets.js mac",
     "test": "npm run test:native && npm run test:renderer",
     "rebuild": "npm rebuild better-sqlite3",
+    "native:source": "node scripts/build-native-from-source.js",
     "test:native": "npm run electron:build && node scripts/run-native-tests.js",
     "test:renderer": "npm --prefix angular test -- --watch=false",
     "test:e2e:build": "cd angular && npx ng build --configuration development --base-href index.html --deploy-url ./ --output-path dist/e2e",

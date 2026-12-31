@@ -1,8 +1,19 @@
+import fs from 'node:fs';
+
 export interface LaunchContext {
   sessionMode: 'gaming' | 'desktop';
   isSteamOS: boolean;
   launchedBySteam: boolean;
   inputProfile: 'keyboard' | 'steam-desktop';
+}
+
+/** Reads the host's os-release: inside Flatpak, /etc/os-release describes the runtime instead. */
+export function readOsRelease(
+  readFile: (file: string) => string = file => fs.readFileSync(file, 'utf8'),
+  isFlatpak: () => boolean = () => fs.existsSync('/.flatpak-info'),
+): string {
+  try { return readFile(isFlatpak() ? '/run/host/os-release' : '/etc/os-release'); }
+  catch { return ''; }
 }
 
 export function detectLaunchContext(
