@@ -195,6 +195,12 @@ function createWindow() {
   }
 }
 
+ipcMain.handle('open-external', (event, url: string) => {
+  if (event.sender !== win?.webContents ||
+      !['https://www.my-tv.app', 'https://www.lucasd.com.br'].includes(url)) return;
+  return shell.openExternal(url);
+});
+
 ipcMain.handle('fetch-text', async (_, url: string) => {
   const res = await fetch(url);
   return res.text();

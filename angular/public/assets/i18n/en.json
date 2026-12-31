@@ -37,6 +37,11 @@
     "deleteSeriesHistory": "Delete series history",
     "deleteHistoryConfirm": "Are you sure? This will clear all watch progress.",
     "history": "History",
+    "about": "About",
+    "aboutDescription": "I developed My-tv independently, thanks to the incredible support of my community and everyone who purchased it in its early stages.\nIf you'd like to support my work financially, consider purchasing one of my paid apps.\nYour support helps me continue developing and maintaining free apps for everyone.\nYou can explore my projects and follow future updates using the links below.",
+    "appUpdates": "My-tv updates",
+    "moreSoftware": "More software by me",
+    "openWebsite": "Open website",
     "openBackgroundsFolder": "Open backgrounds folder"
   },
   "playlists": {

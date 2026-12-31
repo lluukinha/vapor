@@ -37,6 +37,11 @@
     "deleteSeriesHistory": "Apagar histórico de séries",
     "deleteHistoryConfirm": "Tem certeza? Isso vai limpar todo o progresso assistido.",
     "history": "Histórico",
+    "about": "Sobre",
+    "aboutDescription": "Desenvolvi o My-tv de forma independente, graças ao apoio incrível da minha comunidade e de todos que compraram o aplicativo logo no início.\nSe quiser apoiar meu trabalho financeiramente, considere comprar um dos meus aplicativos pagos.\nCom o seu apoio, posso continuar desenvolvendo e mantendo aplicativos gratuitos para todos.\nNos links abaixo, você pode conhecer meus projetos e acompanhar as próximas atualizações.",
+    "appUpdates": "Atualizações do My-tv",
+    "moreSoftware": "Meus outros projetos",
+    "openWebsite": "Abrir site",
     "openBackgroundsFolder": "Abrir pasta de backgrounds"
   },
   "playlists": {

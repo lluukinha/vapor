@@ -96,7 +96,7 @@ async function run(){
   if (layout.options.some(o => o.height === 720)) {
     await evaluate('window.electronAPI.setResolution(720)');
     await waitFor('Math.abs(innerHeight - 720) <= 1 && document.querySelector("#resolution")?.textContent.includes("720")', 4000);
-    assert.ok(await evaluate('document.querySelector("app-settings p").getBoundingClientRect().bottom <= innerHeight - 56'));
+    assert.ok(await evaluate('document.querySelector("app-settings #about").getBoundingClientRect().bottom <= innerHeight - 56'));
     assert.equal((await evaluate('window.electronAPI.setResolution(-1)')).selected, 720);
     assert.equal(fs.readFileSync(path.join(scratch, 'layout-height'), 'utf8'), '720');
     await evaluate('window.electronAPI.setResolution(0)');

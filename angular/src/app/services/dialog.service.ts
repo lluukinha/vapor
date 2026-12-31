@@ -41,6 +41,14 @@ export class DialogService {
     return firstValueFrom(ref.afterClosed());
   }
 
+  async openAbout(): Promise<void> {
+    const { AboutDialog } = await import('../components/about-dialog/about-dialog');
+    const ref = this._dialog.open(AboutDialog, {
+      width: '640px', maxWidth: '95vw', ariaLabelledBy: 'about-title', autoFocus: 'dialog',
+    });
+    await firstValueFrom(ref.afterClosed());
+  }
+
   async openMultiChoice(categoryName: string, channel: IChannel | null, options: IDialogOption[]): Promise<number | null> {
     const { MultiChoiceDialog } = await import('../components/multi-choice-dialog/multi-choice-dialog');
     const ref = this._dialog.open(MultiChoiceDialog, {

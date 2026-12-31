@@ -12,7 +12,7 @@ import { ControllerActionComponent } from "../../components/controller-action/co
 
 import type { LayoutResolution } from '../../../types/electron';
 
-type NavItem = 'resolution' | 'name' | 'pin' | 'language' | 'deleteMoviesHistory' | 'deleteSeriesHistory' | 'chooseBg' | 'openFolder';
+type NavItem = 'resolution' | 'name' | 'pin' | 'language' | 'deleteMoviesHistory' | 'deleteSeriesHistory' | 'chooseBg' | 'openFolder' | 'about';
 
 @Component({
   standalone: true,
@@ -37,7 +37,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
   public readonly availableLangs = this._transloco.getAvailableLangs() as string[];
   public readonly MediaTypeEnum = MediaTypeEnum;
 
-  private readonly _navItems: NavItem[] = ['name', 'pin', 'language', 'resolution', 'chooseBg', 'openFolder'];
+  private readonly _navItems: NavItem[] = ['name', 'pin', 'language', 'resolution', 'chooseBg', 'openFolder', 'about'];
 
   public activeSettingIndex = 0;
   public systemName$ = this._system.systemName$;
@@ -143,6 +143,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
       case 'deleteMoviesHistory':  this.deleteHistory(MediaTypeEnum.VOD); break;
       case 'deleteSeriesHistory':  this.deleteHistory(MediaTypeEnum.SERIES); break;
       case 'chooseBg':   this.chooseBg(); break;
+      case 'about':      this.openAbout(); break;
       case 'openFolder': this.openFolder(); break;
     }
   }
@@ -213,6 +214,16 @@ export class SettingsComponent implements OnInit, OnDestroy {
       await window.electronAPI.setBackground(files[result - 1]);
     }
     this._system.loadSettings();
+  }
+
+  async openAbout() {
+    if (!this._canInput$.value) return;
+    this._canInput$.next(false);
+    try {
+      await this._dialogService.openAbout();
+    } finally {
+      this._canInput$.next(true);
+    }
   }
 
   openFolder() {

@@ -16,6 +16,21 @@ describe('persistent settings', () => {
   it('cancelling the new PIN leaves it unchanged', async () => {
     const { p, dialog, system } = await setup(); dialog.openPin.mockResolvedValue(true); await p.editPin(); expect(system.updateSettings).not.toHaveBeenCalled(); expect(p.pin).toBe('1234');
   });
+  it('opens About from the final controller item and pauses Settings navigation', async () => {
+    const pending = deferred();
+    const openAbout = vi.fn(() => pending.promise);
+    const { component, buttons } = unit(SettingsComponent, { dialog: { openAbout } });
+    await component.ngOnInit();
+    for (let i = 0; i < 7; i++) buttons.next('down');
+    buttons.next('confirm');
+    buttons.next('up');
+    expect(openAbout).toHaveBeenCalledOnce();
+    expect(component.isActiveItem('about')).toBe(true);
+    pending.resolve(null);
+    await Promise.resolve();
+    buttons.next('up');
+    expect(component.isActiveItem('openFolder')).toBe(true);
+  });
   it('changes language and persists it with the other settings', async () => {
     const { p, translate, system } = await setup(); await p.setLanguage('pt-BR'); expect(translate.setActiveLang).toHaveBeenCalledWith('pt-BR'); expect(system.updateSettings).toHaveBeenCalledWith('Fixture','1234','pt-BR');
   });

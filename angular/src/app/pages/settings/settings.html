@@ -1,11 +1,11 @@
-<div class="flex h-[calc(100%-56px)] flex-col w-full px-8 py-4 gap-4 overflow-y-auto">
+<div class="flex h-[calc(100%-56px)] flex-col w-full px-8 py-3 gap-3 overflow-y-auto">
 
   <div class="flex w-full items-center justify-center">
     <span class="text-4xl font-semibold">{{ 'settings.title' | transloco }}</span>
   </div>
 
   <div class="flex flex-col items-center justify-center flex-1">
-    <div class="flex flex-col gap-4 w-full max-w-sm">
+    <div class="flex flex-col gap-3 w-full max-w-sm">
 
       <div class="flex flex-col gap-2">
         <label class="text-gray-400 text-sm uppercase tracking-wider">{{ 'settings.appName' | transloco }}</label>
@@ -90,6 +90,12 @@
 
           <p class="text-xs text-gray-500">{{ 'settings.backgroundFolderHint' | transloco }}</p>
 
+        <button id="about" type="button" (click)="openAbout()"
+          class="w-full py-2 rounded-sm border transition-colors text-gray-300 cursor-pointer"
+          [class.border-white]="isActiveItem('about')"
+          [class.text-white]="isActiveItem('about')"
+          [class.border-gray-500]="!isActiveItem('about')"
+        >{{ 'settings.about' | transloco }}</button>
       </div>
 
     </div>

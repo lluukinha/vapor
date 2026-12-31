@@ -1,0 +1,29 @@
+<section class="bg-gray-950 text-white p-7 text-center">
+  <h2 id="about-title" class="text-2xl font-semibold">{{ 'settings.about' | transloco }} My-tv</h2>
+  <p class="mt-2 mb-6 whitespace-pre-line text-base text-gray-300">{{ 'settings.aboutDescription' | transloco }}</p>
+
+  <div class="grid grid-cols-2 gap-4">
+    @for (site of sites; track site.host) {
+      <button type="button" class="flex flex-col items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-colors"
+        [class.border-white]="active() === $index" [class.bg-gray-800]="active() === $index"
+        [class.border-gray-700]="active() !== $index" [class.bg-gray-900]="active() !== $index"
+        (mouseenter)="active.set($index)" (focus)="active.set($index)" (click)="open($index)">
+        <span class="font-semibold text-lg">{{ site.label | transloco }}</span>
+        <img [src]="'assets/images/' + site.qr" alt="" width="185" height="185" class="rounded-md max-w-full" />
+        <span class="flex items-center gap-2 text-sm text-sky-300">
+          {{ site.host }}
+          <svg aria-hidden="true" viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M6 3H2v11h11v-4M8 2h6v6M14 2 7 9"/>
+          </svg>
+        </span>
+      </button>
+    }
+  </div>
+
+  <div class="mt-6 flex justify-center items-center gap-6 text-sm">
+    <span class="flex items-center gap-2"><app-controller-action action="confirm" />{{ 'settings.openWebsite' | transloco }}</span>
+    <button type="button" class="flex items-center gap-2 cursor-pointer hover:underline" (click)="dialog.close()">
+      <app-controller-action action="cancel" />{{ 'actionBar.back' | transloco }}
+    </button>
+  </div>
+</section>
