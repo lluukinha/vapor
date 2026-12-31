@@ -71,6 +71,10 @@ npm run dev
 
 Packaging requires **SDL 3.4.10 or newer** for the target platform. See the [controller guide](CONTROLLER_INPUT.md) for library paths and hardware tests. The Linux archive step also requires `desktop-file-validate` and `appstreamcli`. Build outputs go to `dist/`.
 
+## Development history
+
+I started building My-tv in December 2025. Before it was open source, I offered a free version and a paid Pro version. The free version was downloaded more than 300 times on GitHub, and the Pro version sold some copies on Gumroad. On December 31, 2026, I released My-tv as open source.
+
 ## AI disclosure
 
 I've been developing apps since 2010. In March 2026, I started using AI tools, Claude and Codex, to help me build My-tv.
