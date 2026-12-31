@@ -38,6 +38,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.0.1" date="2026-12-31">
+      <description>
+        <p>My-tv now detects SteamOS when installed as a Flatpak and selects the matching controller profile in Desktop Mode.</p>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-31">
       <description>
         <p>Choose an interface resolution for your display and open the About dialog to find project updates.</p>
