@@ -2,7 +2,7 @@ import path from 'path';
 import fs from 'fs';
 import { ChildProcess, spawn } from 'child_process';
 import { downloadsDir, ensureDir } from './file-storage';
-import { getFfmpegPath } from './proxy-server';
+import { getFfmpegPath } from './ffmpeg';
 import { readMediaHeader } from './media-header';
 import {
   downloadPoster,

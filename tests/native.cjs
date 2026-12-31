@@ -1,4 +1,5 @@
 require('./helpers/environment.cjs');
+require('./ffmpeg.test.cjs');
 require('./launch-context.test.cjs');
 require('./steam-text-input.test.cjs');
 require('./native-input.test.cjs');

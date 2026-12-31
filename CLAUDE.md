@@ -91,7 +91,7 @@ The renderer talks to main via `window.electronAPI` (exposed in `preload.ts`). A
   the Downloads folder). The renderer runs from `file://`, so it cannot load local images directly
 - `/kill-ffmpeg` — terminates active FFmpeg process
 
-FFmpeg binaries are bundled in `resources/ffmpeg-win/` and `resources/ffmpeg-mac/`, then placed in `process.resourcesPath` at build time.
+Install FFmpeg separately for development, tests and playback. The app checks PATH and common installation directories at startup.
 
 ### Database (SQLite)
 

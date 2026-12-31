@@ -29,10 +29,6 @@
       "category": "Video",
       "extraResources": [
         {
-          "from": "resources/ffmpeg-linux",
-          "to": "ffmpeg-linux"
-        },
-        {
           "from": "backgrounds",
           "to": "backgrounds"
         }
@@ -45,10 +41,6 @@
       ],
       "category": "public.app-category.entertainment",
       "extraResources": [
-        {
-          "from": "resources/ffmpeg-mac",
-          "to": "ffmpeg-mac"
-        },
         {
           "from": "backgrounds",
           "to": "backgrounds"
@@ -66,10 +58,6 @@
         }
       ],
       "extraResources": [
-        {
-          "from": "resources/ffmpeg-win/bin",
-          "to": "ffmpeg-win"
-        },
         {
           "from": "backgrounds",
           "to": "backgrounds"

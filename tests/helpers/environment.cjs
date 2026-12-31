@@ -4,7 +4,7 @@ const path = require('node:path');
 const http = require('node:http');
 const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '../..');
-const binary = path.join(root, 'resources', process.platform === 'win32' ? 'ffmpeg-win/bin/ffmpeg.exe' : process.platform === 'darwin' ? 'ffmpeg-mac/ffmpeg' : 'ffmpeg-linux/ffmpeg');
+const binary = require('../../dist-electron/util/ffmpeg').getFfmpegPath();
 let userData;const profiles=[];
 require('node:test').after(()=>{for(const directory of profiles)fs.rmSync(directory,{recursive:true,force:true});});
 // Node-mode Electron has no app object. Supply only the profile/path API used by utilities.
@@ -22,7 +22,6 @@ async function server(t, handler) {
   return { instance, origin: `http://127.0.0.1:${instance.address().port}` };
 }
 function fixture(directory, seconds = 6, extension = '.mp4') {
-  if (!fs.existsSync(binary)) throw new Error('Required bundled FFmpeg is missing: ' + binary);
   const filename = path.join(directory, 'fixture' + extension);
   const result = spawnSync(binary, ['-hide_banner','-loglevel','error','-f','lavfi','-i','testsrc2=size=320x180:rate=25','-f','lavfi','-i','sine=frequency=440:sample_rate=44100','-t',String(seconds),'-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-c:a','aac',...(extension === '.mp4' ? ['-movflags','+faststart'] : []),'-y',filename], { timeout: 30000, encoding: 'utf8' });
   if (result.status !== 0) throw new Error('Fixture generation failed: ' + result.stderr);

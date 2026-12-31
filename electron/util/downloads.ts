@@ -4,7 +4,8 @@ import http from 'http';
 import https from 'https';
 import { ChildProcess, spawn } from 'child_process';
 import { downloadsDir, ensureDir, isInsideDownloads, VIDEO_EXTENSIONS } from './file-storage';
-import { getFfmpegPath, probeDuration } from './proxy-server';
+import { probeDuration } from './proxy-server';
+import { getFfmpegPath } from './ffmpeg';
 import { readMediaHeader } from './media-header';
 
 const PART_SUFFIX = '.part';

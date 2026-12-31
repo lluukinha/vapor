@@ -1,3 +1,4 @@
+import { getFfmpegPath } from './ffmpeg';
 import { app } from 'electron';
 import path from 'path';
 import http from 'http';
@@ -22,32 +23,6 @@ export const killGlobalProcess = async () => {
 const isVod = (url: string): boolean => {
   const lower = url.toLowerCase();
   return VIDEO_EXTENSIONS.some(ext => lower.endsWith(ext));
-}
-
-export const getFfmpegPath = (): string => {
-  const isDev = !app.isPackaged;
-
-  let resolved: string;
-
-  if (process.platform === 'darwin') {
-    resolved = isDev
-      ? path.join(process.cwd(), 'resources', 'ffmpeg-mac', 'ffmpeg')
-      : path.join(process.resourcesPath, 'ffmpeg-mac', 'ffmpeg');
-  } else if (process.platform === 'win32') {
-    resolved = isDev
-      ? path.join(process.cwd(), 'resources', 'ffmpeg-win', 'bin', 'ffmpeg.exe')
-      : path.join(process.resourcesPath, 'ffmpeg-win', 'ffmpeg.exe');
-  } else {
-    resolved = isDev
-      ? path.join(process.cwd(), 'resources', 'ffmpeg-linux', 'ffmpeg')
-      : path.join(process.resourcesPath, 'ffmpeg-linux', 'ffmpeg');
-  }
-
-  if (!fs.existsSync(resolved)) {
-    throw new Error(`FFmpeg binary not found at: ${resolved}`);
-  }
-
-  return resolved;
 }
 
 const handleDurationEndpoint = async (req: http.IncomingMessage, res: http.ServerResponse) => {
@@ -149,6 +124,7 @@ const handleRadioStreamEndpoint = async (req: http.IncomingMessage, res: http.Se
     if (ffmpeg && !ffmpeg.killed) await killProcess(ffmpeg);
   });
 
+  ffmpeg.once('error', () => res.destroy());
   ffmpeg.stdout.pipe(res);
 
   ffmpeg.on('close', () => {
@@ -564,6 +540,7 @@ const startNewFfmpeg = (target: string, res: http.ServerResponse, seekTo: number
     }
   });
 
+  ffmpeg.once('error', () => res.destroy());
   ffmpeg.stdout.pipe(res);
 
   ffmpeg.on('close', (code) => {
@@ -655,6 +632,10 @@ export const probeDuration = async (target: string): Promise<number> => {
       }
     }, 10000);
 
+    ffmpeg.once('error', error => {
+      clearTimeout(timeout);
+      reject(error);
+    });
     ffmpeg.once('exit', (code) => {
       clearTimeout(timeout);
       if (!found) reject(new Error(`Probe exited with code ${code}`));

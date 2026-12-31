@@ -1,8 +1,9 @@
 // This side-effect import must stay first: GTK reads its IM module during startup.
 import './util/steam-text-input';
-import { app, BrowserWindow, ipcMain, powerSaveBlocker, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker, shell } from 'electron';
 import path from 'path';
 import fs from 'fs';
+import { systemFfmpeg } from './util/ffmpeg';
 import { killGlobalProcess, proxyServer } from './util/proxy-server';
 import { saveUserData, downloadsDir, ensureDir, isInsideDownloads } from './util/file-storage';
 import {
@@ -253,6 +254,18 @@ proxyServer.listen(3333, () => {
   console.log(`🎥 FFmpeg stream proxy em http://localhost:${3333}`);
 });
 
+async function warnMissingFfmpeg(parent: BrowserWindow) {
+  const url = 'https://ffmpeg.org/download.html';
+  const { response } = await dialog.showMessageBox(parent, {
+    type: 'warning',
+    message: 'FFmpeg is missing or could not start',
+    detail: 'Streaming, recording and some downloads require FFmpeg. Install it, add its folder to your PATH and restart My-tv.\n\n' + url,
+    buttons: ['Open download page', 'Continue without FFmpeg'],
+    cancelId: 1,
+  });
+  if (response === 0) await shell.openExternal(url);
+}
+
 app.whenReady().then(async () => {
   await catalogue.ready;
   createWindow();
@@ -260,8 +273,12 @@ app.whenReady().then(async () => {
   setImmediate(() => seedDefaultBackgrounds());
   // A hard quit mid-download leaves *.part behind — clear it before the Downloads page reads the folder.
   setImmediate(() => cleanupPartials());
-  // An interrupted recording is salvageable, so it is finalized rather than deleted.
-  setImmediate(() => void recoverStrayRecordings());
+  // Leave interrupted captures untouched until FFmpeg is available to finalize them.
+  if (systemFfmpeg()) {
+    setImmediate(() => void recoverStrayRecordings().catch(console.error));
+  } else if (win) {
+    void warnMissingFfmpeg(win).catch(console.error);
+  }
 
   // The renderer needs to know when a recording stops on its own (stream ended, disk full).
   // The destroyed check matters on the quit path: closing the window destroys it before

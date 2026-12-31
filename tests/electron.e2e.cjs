@@ -10,7 +10,7 @@ const seconds=Number(process.env.VAPOR_E2E_SECONDS||15);
 assert.ok(Number.isFinite(seconds)&&seconds>=5&&seconds<=3600,'VAPOR_E2E_SECONDS must be 5–3600');
 const report={profileIsolated:true,checks:[],rendererErrors:[],mediaRequests:{live:0,radio:0,movie:0},observationSeconds:seconds};
 const children=new Set();let provider,win,proxy,proxyPort,exitCode=1,mainLoaded=false;
-const binary=path.join(root,'resources',process.platform==='win32'?'ffmpeg-win/bin/ffmpeg.exe':process.platform==='darwin'?'ffmpeg-mac/ffmpeg':'ffmpeg-linux/ffmpeg');
+const binary = require('../dist-electron/util/ffmpeg').getFfmpegPath();
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const evaluate=script=>win.webContents.executeJavaScript(script);
 async function waitFor(script,timeout=30000){const deadline=Date.now()+timeout;while(Date.now()<deadline){if(await evaluate(script))return;await delay(100);}throw new Error('Timed out: '+script);}
