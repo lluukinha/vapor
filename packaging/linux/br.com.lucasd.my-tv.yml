@@ -53,8 +53,8 @@ modules:
     sources:
       - type: git
         url: https://github.com/lluukinha/vapor.git
-        tag: v1.0.0
-        commit: e561338f8003f0f8febccdddc6b0b30b9e44adbe
+        tag: v1.0.1
+        commit: 8cfcd5c16b1404f4fc949d08c062c834b4ee56aa
         dest: main
       - generated-sources.json
       # Wrapper to launch the app
