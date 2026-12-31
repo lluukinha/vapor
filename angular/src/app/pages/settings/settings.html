@@ -5,9 +5,9 @@
   </div>
 
   <div class="flex flex-col items-center justify-center flex-1">
-    <div class="flex flex-col gap-3 w-full max-w-sm">
+    <div class="flex flex-col gap-2 w-full max-w-sm">
 
-      <div class="flex flex-col gap-2">
+      <div class="flex flex-col gap-1">
         <label class="text-gray-400 text-sm uppercase tracking-wider">{{ 'settings.appName' | transloco }}</label>
         <div
           class="flex items-center justify-between bg-gray-800 border rounded-sm px-4 py-3 transition-colors"
@@ -22,7 +22,7 @@
         </div>
       </div>
 
-      <div class="flex flex-col gap-2">
+      <div class="flex flex-col gap-1">
         <label class="text-gray-400 text-sm uppercase tracking-wider">{{ 'settings.pin' | transloco }}</label>
         <div
           class="flex items-center justify-between bg-gray-800 border rounded-sm px-4 py-3 transition-colors"
@@ -37,7 +37,7 @@
         </div>
       </div>
 
-      <div class="flex flex-col gap-2">
+      <div class="flex flex-col gap-1">
         <label class="text-gray-400 text-sm uppercase tracking-wider">{{ 'settings.language' | transloco }}</label>
         <div
           class="flex items-center justify-between bg-gray-800 border rounded-sm px-4 py-3 transition-colors cursor-pointer"
@@ -52,7 +52,7 @@
         </div>
       </div>
 
-      <div class="flex flex-col gap-2">
+      <div class="flex flex-col gap-1">
         <label for="resolution" class="text-gray-400 text-sm uppercase tracking-wider">{{ 'settings.resolution' | transloco }}</label>
         <button id="resolution" type="button" (click)="chooseResolution()"
           class="flex items-center justify-between bg-gray-800 border rounded-sm px-4 py-3 transition-colors cursor-pointer text-lg"
@@ -65,15 +65,20 @@
         </button>
       </div>
 
-      <div class="flex flex-col gap-3">
-        <button
-          (click)="chooseBg()"
-          class="py-2 rounded-sm border transition-colors text-gray-300"
+      <div class="flex flex-col gap-1 min-w-0">
+        <label for="background" class="text-gray-400 text-sm uppercase tracking-wider">{{ 'settings.background' | transloco }}</label>
+        <button id="background" type="button" (click)="chooseBg()"
+          class="flex items-center justify-between bg-gray-800 border rounded-sm px-4 py-3 transition-colors cursor-pointer text-lg"
           [class.border-white]="isActiveItem('chooseBg')"
-          [class.text-white]="isActiveItem('chooseBg')"
-          [class.border-gray-500]="!isActiveItem('chooseBg')"
-        >{{ (backgroundFile$ | async) || ('settings.defaultBackground' | transloco) }}</button>
+          [class.border-gray-600]="!isActiveItem('chooseBg')">
+          <span class="truncate mr-3">{{ (backgroundFile$ | async) || ('settings.defaultBackground' | transloco) }}</span>
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" class="size-5 shrink-0 text-gray-400">
+            <path d="m5 7 5 5 5-5" stroke-width="1.5" />
+          </svg>
+        </button>
+      </div>
 
+      <div class="flex flex-col gap-3">
         <button
             (click)="openFolder()"
             title="Open backgrounds folder"

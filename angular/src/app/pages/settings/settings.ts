@@ -201,19 +201,24 @@ export class SettingsComponent implements OnInit, OnDestroy {
   }
 
   async chooseBg() {
+    if (!this._canInput$.value) return;
     this._canInput$.next(false);
-    const files = await window.electronAPI.listBackgrounds();
-    const allOptions = ['Default background', ...files];
-    const options = allOptions.map(f => ({ name: f, callback: async () => {} }));
-    const result = await this._dialogService.openMultiChoice('Background', null, options);
-    this._canInput$.next(true);
-    if (result === null) return;
-    if (result === 0) {
-      await window.electronAPI.removeBackground();
-    } else {
-      await window.electronAPI.setBackground(files[result - 1]);
+    try {
+      const [files, current] = await Promise.all([
+        window.electronAPI.listBackgrounds(), firstValueFrom(this.backgroundFile$),
+      ]);
+      const options = [null, ...files].map(file => ({
+        name: (file === current ? '✓ ' : '') + (file ?? this._transloco.translate('settings.defaultBackground')),
+        callback: () => file === null ? window.electronAPI.removeBackground() : window.electronAPI.setBackground(file),
+      }));
+      const result = await this._dialogService.openMultiChoice(
+        this._transloco.translate('settings.background'), null, options);
+      if (result == null) return;
+      await options[result].callback();
+      this._system.loadSettings();
+    } finally {
+      this._canInput$.next(true);
     }
-    this._system.loadSettings();
   }
 
   async openAbout() {
